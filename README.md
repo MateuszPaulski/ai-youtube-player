@@ -83,10 +83,10 @@ state=BUFFERING
 music ready after=…s fetched=…/…MB chunks=… slowest=…s first=206 redirected=…
 ready
 state=PLAYING
-music source=itag140 duration=… avDuration=… clock=1.00x rate=44100 taps=… peak=… bar=… time=…
+music source=itag140 duration=… avDuration=… clock=1.00x rate=44100 taps=… peak=… bar=… bars=28 tallest=… time=…
 ```
 
-It fails unless audio samples reached the tap (`taps`, `peak`), the player is playing and its clock runs at about real time. `avDuration` is what AVPlayer reports, `duration` what the app uses. Like a native run, it reads from YouTube, so keep such runs few.
+It fails unless audio samples reached the tap (`taps`, `peak`), the bars were drawn above their 2 pt baseline (`tallest`, in points, from one frame of the same render step the display link runs), the player is playing and its clock runs at about real time. `chunks` in the `music ready` line counts the HTTP requests, each a 1 MiB chunk; `avDuration` is what AVPlayer reports, `duration` what the app uses. Like a native run, it reads from YouTube, so keep such runs few.
 
 `-musicSource http://127.0.0.1:<port>/<file>?dur=<seconds>` (smoke runs only; the host must be `127.0.0.1` or `localhost`) plays a local file instead and never reads YouTube. It prints `extract skipped: -musicSource` and `source=local`, and anything else fails the run at once. `-url` is still needed but is not fetched. The server answers Range requests, which `python3 -m http.server` does not:
 
