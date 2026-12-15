@@ -1,0 +1,69 @@
+Raw measurements, 2026-12-15 14:02-14:16 CET, arm64 macOS 27, home broadband. Sanitized: no signed URLs,
+no IP, no visitor data, CDN node ids masked. All runs headless (curl or ytprobe; no window, volume 0).
+Network testing was stopped at 14:16 on the coordinator's instruction, so most rows are single samples.
+
+Requests sent in total
+  InnerTube /player ............ 7   (1 curl without visitor data -> LOGIN_REQUIRED; 3 by YouTubeKit -> OK; 3 direct with visitor data -> OK)
+  watch page ................... 1   (YouTubeKit)
+  player JS .................... 1   (YouTubeKit)
+  www.youtube.com/generate_204 . 2   (preconnect)
+  HLS playlists via curl ....... 3   (1 master, 2 media)
+  HLS segments via curl ........ 7
+  HLS playback via AVPlayer .... 1 run (master + playlists + ~20 segment requests)
+  googlevideo range requests ... 19 via curl, 26 via AVPlayer resource loader (2 runs x 13)
+  HTTP 429 / captcha ........... none
+
+1. Bare request, no visitor data, no sts, no watch page (player-request.sh visionos M7lc1UVf-VE), 14:02
+  http=200 bytes=687 dns=0.002 connect=0.036 tls=0.085 ttfb=0.209 total=0.210
+  playabilityStatus: LOGIN_REQUIRED  reason="Sign in to confirm you’re not a bot"  streamingData: absent
+  responseContext.visitorData: present (a new visitor id is minted in the refusal)
+
+2. YouTubeKit 0.4.12, cold process, traced (ytprobe ytk M7lc1UVf-VE livestreams+streams --trace), 14:06
+  [0.022-1.370] GET youtube.com/watch                         1348 ms  1755745 bytes
+  [1.392-2.188] GET /s/player/6a2b8527/tv-player-ias.js        797 ms  2728611 bytes
+  [2.226-2.449] POST /youtubei/v1/player x3 concurrently       222-224 ms each
+        TVHTML5/5.20260707   sts=20796 visitor header present  -> OK, no hlsManifestUrl, adaptive urls carry n (need JS)
+        VISIONOS/1.02        sts=20796 visitor header present  -> OK, hlsManifestUrl present, adaptive urls plain, no n
+        WEB/2.20260708.00.00 sts=20796 visitor header present  -> OK, no urls at all (SABR only)
+  livestreams took 2445 ms, count=1 (the visionOS manifest)
+  streams (same instance, no further network request) took 3831 ms -> 21 streams, itag 140 c=TVHTML5 n=present(solved)
+  total for streams from a cold start: 6.28 s
+
+3. Direct visionOS request with visitor data, no sts, no watch page (ytprobe direct / e2e)
+  M7lc1UVf-VE  visitor from watch page         cold connection   1078 ms  OK  hls present, 140 plain url (c=VISIONOS, no n, no pot)
+  dQw4w9WgXcQ  visitor from previous OK reply  warm connection     83 ms  OK  same shape (request->first byte 78 ms, h2, reused)
+  aqz-KE-bpKQ  visitor from the refusal in (1) warm connection    159 ms  OK  same shape (request->first byte 156 ms, h2, reused)
+  preconnect (HEAD generate_204, cold): 89 ms and 134 ms (dns 1, connect 63/94, tls 42/60)
+  adPlacements=0 adSlots=0 in all three visionOS replies; attestation.playerAttestationRenderer.challenge present in all.
+
+4. HLS manifest from the visionOS reply (M7lc1UVf-VE, curl)
+  master: 200 application/vnd.apple.mpegurl 3936 bytes 0.26 s; path has no /n/ and no /pot/
+  13 variants: avc1 144p-720p and vp09 144p-720p (the video's top quality), demuxed audio groups 233 (mp4a.40.5) and 234 (mp4a.40.2), vtt subtitles
+  first listed variant: 426x240 avc1 (AVPlayer starts there)
+  media playlists: VOD, 243 MPEG-TS segments of <=7 s, 0.61 s and 0.45 s to fetch
+  segments: #1 0.23 s, #2 0.16 s, #200 0.17 s, #201 0.17 s (visionOS UA), #120 0.53 s (AppleCoreMedia UA), audio #1 0.15 s, #240 0.18 s; all 200, 53-145 KB
+
+5. itag 140 url from the visionOS reply (M7lc1UVf-VE, 21.7 MB, range-test.sh)
+  bounded 0-1MiB            206  0.31 s  3.4 MB/s
+  bounded 1-2MiB            206  0.49 s  2.2 MB/s
+  bounded 10-11MiB          206  0.31 s  3.4 MB/s
+  bounded 12-16MiB (4MiB)   206  0.79 s  5.3 MB/s
+  suffix range bytes=-262144 416
+  open-ended bytes=0-       206  245760 bytes in 8.0 s = 30.7 KB/s (about 1.9x the stream's bitrate)
+  open-ended bytes=5MiB-    206  229376 bytes in 8.0 s = 28.7 KB/s
+  no Range header           200  245760 bytes in 8.0 s = 30.7 KB/s
+  with the visionOS user agent: 3 x bounded 1MiB in 0.25 s each (4.1-4.2 MB/s)
+  for comparison, YouTubeKit's itag 140 url (c=TVHTML5, n solved): bounded 1MiB 1.04 / 0.40 / 0.58 s, then 302 to another host (not followed)
+
+6. End to end, headless AVPlayer, clock starts when the id is known and the connection is already open
+  HLS   dQw4w9WgXcQ: player request 83 ms + AVPlayer 1993 ms to first frame/playing = 2.08 s; started 426x240, 1920x1080 (4.69 Mbit/s) 3 s later, 0 stalls
+  audio aqz-KE-bpKQ: player request 159 ms + AVPlayer 2304 ms = 2.47 s; replay of the same url 1883 ms
+        (the bounded-range loader in ytprobe hands AVPlayer the whole 10.3 MB file, 13 x 1 MB in 92-378 ms each, before it reports ready)
+        AVPlayer reported duration 1269.2 s for this 635 s track.
+  AVPlayer startup here is a cold AVFoundation in a fresh command-line process with no layer.
+
+7. JavaScriptCore JIT (ytprobe jsbench, offline; meriyah parsing 1.3 MB of JS, and a 3e7-iteration loop)
+  ad-hoc signed, no entitlement              parse 225-230 ms   loop 1274 ms
+  hardened runtime, no entitlement           parse 224-231 ms   loop 1294 ms
+  hardened runtime + cs.allow-jit            parse 12-38 ms     loop 44 ms
+  The app (hardened runtime, sandbox, no allow-jit) is in the second row.
