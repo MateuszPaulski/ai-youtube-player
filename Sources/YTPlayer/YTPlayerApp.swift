@@ -1,6 +1,17 @@
 import SwiftUI
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
+    /// A prohibited app cannot become active, so a harness run can never take the keyboard focus.
+    func applicationWillFinishLaunching(_ notification: Notification) {
+        if Handover.requested { NSApp.setActivationPolicy(.prohibited) }
+    }
+
+    func applicationDidBecomeActive(_ notification: Notification) {
+        guard Handover.requested else { return }
+        Log.event("activated")
+        exit(86)
+    }
+
     func applicationDidFinishLaunching(_ notification: Notification) { Spike.shared.start() }
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
 }
@@ -13,7 +24,11 @@ struct YTPlayerApp: App {
 
     var body: some Scene {
         Window("YT Player", id: "main") {
-            ContentView().environment(model)
+            if Handover.requested {
+                HandoverHost().ignoresSafeArea()
+            } else {
+                ContentView().environment(model)
+            }
         }
         .windowStyle(.hiddenTitleBar)
         .defaultSize(width: 854, height: 480)
