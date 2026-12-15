@@ -21,11 +21,11 @@ final class PlayerModel {
     var phase: Phase = .input(error: nil)
     let smokeTest: Bool
 
-    /// Launch arguments arrive through the UserDefaults argument domain: `-url <string> -smokeTest YES`.
+    /// Read from the argument domain only, so a stored default can't change a normal launch: `-url <string> -smokeTest YES`.
     init() {
-        let defaults = UserDefaults.standard
-        smokeTest = defaults.bool(forKey: "smokeTest")
-        if let url = defaults.string(forKey: "url"), let request = YouTubeURL.parse(url) {
+        let arguments = UserDefaults.standard.volatileDomain(forName: UserDefaults.argumentDomain)
+        smokeTest = (arguments["smokeTest"] as? String).map { NSString(string: $0).boolValue } ?? false
+        if let url = arguments["url"] as? String, let request = YouTubeURL.parse(url) {
             phase = .playing(request)
         }
     }

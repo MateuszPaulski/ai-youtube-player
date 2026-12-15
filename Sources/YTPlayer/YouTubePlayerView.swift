@@ -12,6 +12,7 @@ struct YouTubePlayerView: NSViewRepresentable {
         let config = WKWebViewConfiguration()
         config.mediaTypesRequiringUserActionForPlayback = []
         config.preferences.isElementFullscreenEnabled = true
+        config.preferences.javaScriptCanOpenWindowsAutomatically = false
         config.userContentController.add(context.coordinator, name: "player")
         let webView = WKWebView(frame: .zero, configuration: config)
         webView.underPageBackgroundColor = .black
@@ -65,7 +66,8 @@ struct YouTubePlayerView: NSViewRepresentable {
         }
 
         func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
-            guard let body = message.body as? [String: Any], let event = body["event"] as? String else { return }
+            guard message.frameInfo.isMainFrame,
+                  let body = message.body as? [String: Any], let event = body["event"] as? String else { return }
             let data = body["data"] as? Int
             switch event {
             case "state":
@@ -81,8 +83,11 @@ struct YouTubePlayerView: NSViewRepresentable {
                 Log.event("ready")
                 // Once the player is up, a live premiere, consent prompt or pre-roll ad may legitimately delay PLAYING.
                 if !model.smokeTest { stop() }
+            case "apiLoadError", "jsError":
+                let data = (body["data"] as? String ?? "").replacingOccurrences(of: "\n", with: " ").replacingOccurrences(of: "\r", with: " ")
+                Log.event("event=\(event) data=\(data.prefix(200))")
             default:
-                Log.event("event=\(event) data=\(body["data"].map { "\($0)" } ?? "")")
+                break
             }
         }
 
@@ -118,7 +123,7 @@ struct YouTubePlayerView: NSViewRepresentable {
         func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction) async -> WKNavigationActionPolicy {
             guard action.targetFrame?.isMainFrame ?? true, let url = action.request.url else { return .allow }
             if url.absoluteString == origin + "/" { return .allow }
-            Self.openExternally(url)
+            if action.navigationType == .linkActivated { Self.openExternally(url) }
             return .cancel
         }
 

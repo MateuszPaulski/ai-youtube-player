@@ -42,6 +42,9 @@ final class YouTubeURLTests: XCTestCase {
         request("youtu.be/\(id)?t=abc", start: 0)
         request("youtu.be/\(id)?t=1x", start: 0)
         request("youtu.be/\(id)?t=", start: 0)
+        request("youtu.be/\(id)?t=9223372036854775807h", start: 0)
+        request("youtu.be/\(id)?t=99999999999999999999", start: 0)
+        request("youtu.be/\(id)?t=999999999h999999999h", start: 0)
     }
 
     func testRejected() {

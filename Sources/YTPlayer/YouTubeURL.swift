@@ -10,6 +10,7 @@ enum YouTubeURL {
         "youtube.com", "www.youtube.com", "m.youtube.com", "music.youtube.com",
         "youtube-nocookie.com", "www.youtube-nocookie.com", "youtu.be",
     ]
+    private static let cap = 1_000_000_000
     private static let idPathPrefixes: Set<String> = ["shorts", "live", "embed", "v"]
 
     static func parse(_ input: String) -> VideoRequest? {
@@ -43,20 +44,21 @@ enum YouTubeURL {
         s.utf8.count == 11 && s.utf8.allSatisfy { ($0 >= 48 && $0 <= 57) || ($0 >= 65 && $0 <= 90) || ($0 >= 97 && $0 <= 122) || $0 == 95 || $0 == 45 }
     }
 
-    /// "90", "90s", "1m30s", "1h2m3s"; anything else is 0.
+    /// "90", "90s", "1m30s", "1h2m3s"; anything else, including values over ~31 years, is 0.
     private static func seconds(_ s: String?) -> Int {
         guard let s, !s.isEmpty else { return 0 }
-        if let n = Int(s) { return max(n, 0) }
+        if let n = Int(s) { return (0..<cap).contains(n) ? n : 0 }
         var total = 0, digits = ""
         for ch in s {
             if ch.isASCII, ch.isNumber { digits.append(ch); continue }
-            guard let n = Int(digits) else { return 0 }
+            guard digits.count <= 9, let n = Int(digits) else { return 0 }
             switch ch {
             case "h": total += n * 3600
             case "m": total += n * 60
             case "s": total += n
             default: return 0
             }
+            guard total < cap else { return 0 }
             digits = ""
         }
         return digits.isEmpty ? total : 0
