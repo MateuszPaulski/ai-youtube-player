@@ -56,10 +56,11 @@ state=PLAYING
 embed controls=0 iframe=true
 window titled=… alpha=0.0 policy=prohibited muted=true everActive=false …
 drag monitor=installed hitContent=true hitControls=false
+teardown ok
 smoke ok
 ```
 
-`embed controls=0 iframe=true` is read back from the embedded player's own address, so a build that failed to hide YouTube's bar fails the run. `hitContent` says a click at the centre of the video would reach the player, `hitControls` that a click on the control bar (forced visible in a smoke run) would not; the run fails if either is wrong.
+`teardown ok` comes after the player has been torn down as it is when you switch players, followed by a 300 ms wait for cancellations and callbacks to land; a crash there fails the run. `embed controls=0 iframe=true` is read back from the embedded player's own address, so a build that failed to hide YouTube's bar fails the run. `hitContent` says a click at the centre of the video would reach the player, `hitControls` that a click on the control bar (forced visible in a smoke run) would not; the run fails if either is wrong.
 
 With `-player native` the run loads the video's stream instead of the embed and, besides the lines above, logs:
 

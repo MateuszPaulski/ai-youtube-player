@@ -126,6 +126,10 @@ final class PlayerSession {
         let hitControls = backend.view.receivesClick(at: NSPoint(x: frame.midX, y: frame.minY + PlayerControls.height / 2))
         dump(window, muted: backend.state.isMuted, hitContent: hitContent, hitControls: hitControls)
         guard inputMonitorInstalled, hitContent, !hitControls else { return fail("smoke check: input") }
+        // No other run ever reaches a backend's `tearDown`; the pause lets cancellations and AVFoundation's callbacks land, so a crash there fails the run.
+        tearDown()
+        try? await Task.sleep(for: .milliseconds(300))
+        Log.event("teardown ok")
         Log.event("smoke ok")
         exit(0)
     }
