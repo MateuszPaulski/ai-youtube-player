@@ -3,26 +3,35 @@ import XCTest
 final class ByteRangeTests: XCTestCase {
     private let mebi: Int64 = 1 << 20
 
-    func testFirstChunkIsOneMebibyte() {
-        XCTAssertEqual(ByteRange.next(offset: 0, end: nil, total: 5 * mebi), 0...(mebi - 1))
+    func testChunksAreAligned() {
+        XCTAssertEqual(ByteRange.chunk(containing: 0, total: nil), 0...(mebi - 1))
+        XCTAssertEqual(ByteRange.chunk(containing: mebi - 1, total: nil), 0...(mebi - 1))
+        XCTAssertEqual(ByteRange.chunk(containing: mebi, total: nil), mebi...(2 * mebi - 1))
+        XCTAssertEqual(ByteRange.chunk(containing: 5_006_148, total: 9_806_435), (4 * mebi)...(5 * mebi - 1))
     }
 
     func testLastChunkIsShortAndClampsToTotal() {
-        XCTAssertEqual(ByteRange.next(offset: 4 * mebi, end: nil, total: 4 * mebi + 100), (4 * mebi)...(4 * mebi + 99))
+        XCTAssertEqual(ByteRange.chunk(containing: 4 * mebi + 5, total: 4 * mebi + 100), (4 * mebi)...(4 * mebi + 99))
+        XCTAssertEqual(ByteRange.chunk(containing: 0, total: 1000), 0...999)
     }
 
-    func testRequestedEndIsHonoured() {
-        XCTAssertEqual(ByteRange.next(offset: 10, end: 99, total: 5 * mebi), 10...99)
+    func testNothingPastTheEnd() {
+        XCTAssertNil(ByteRange.chunk(containing: 1000, total: 1000))
+        XCTAssertNil(ByteRange.chunk(containing: 2000, total: 1000))
+        XCTAssertNil(ByteRange.chunk(containing: -1, total: nil))
     }
 
-    func testNothingLeftIsNil() {
-        XCTAssertNil(ByteRange.next(offset: 100, end: 99, total: nil))
-        XCTAssertNil(ByteRange.next(offset: 1000, end: nil, total: 1000))
-        XCTAssertNil(ByteRange.next(offset: 2000, end: nil, total: 1000))
+    func testSliceServesTheRequestedPartOfAChunk() {
+        XCTAssertEqual(ByteRange.slice(offset: 100, end: nil, chunkStart: 0, length: 1000), 100..<1000)
+        XCTAssertEqual(ByteRange.slice(offset: 100, end: 199, chunkStart: 0, length: 1000), 100..<200)
+        XCTAssertEqual(ByteRange.slice(offset: 1_048_600, end: 2_000_000, chunkStart: 1_048_576, length: 1000), 24..<1000)
+        XCTAssertEqual(ByteRange.slice(offset: 0, end: 1, chunkStart: 0, length: 1000), 0..<2)
     }
 
-    func testUnknownTotalWithoutEndIsOneChunk() {
-        XCTAssertEqual(ByteRange.next(offset: 0, end: nil, total: nil), 0...(mebi - 1))
+    func testSliceIsNilWhenTheChunkHoldsNothingOfIt() {
+        XCTAssertNil(ByteRange.slice(offset: 1000, end: nil, chunkStart: 0, length: 1000))
+        XCTAssertNil(ByteRange.slice(offset: 5, end: 4, chunkStart: 0, length: 1000))
+        XCTAssertNil(ByteRange.slice(offset: 0, end: nil, chunkStart: 1000, length: 1000))
     }
 
     func testTotalFromContentRange() {

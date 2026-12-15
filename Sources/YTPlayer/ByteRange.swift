@@ -1,10 +1,18 @@
 enum ByteRange {
-    /// The next chunk to fetch from `offset`; `end` is the inclusive last byte wanted (nil: to the end of the resource), `total` the resource size if known. Nil once nothing is left.
-    static func next(offset: Int64, end: Int64?, total: Int64?, chunk: Int64 = 1 << 20) -> ClosedRange<Int64>? {
-        var last = offset + chunk - 1
-        if let end { last = min(last, end) }
-        if let total { last = min(last, total - 1) }
-        return offset <= last ? offset...last : nil
+    static let chunkSize: Int64 = 1 << 20
+
+    /// The aligned chunk (`size` bytes, clamped to the resource once `total` is known) that holds `offset`; nil past the end.
+    static func chunk(containing offset: Int64, total: Int64?, size: Int64 = chunkSize) -> ClosedRange<Int64>? {
+        guard offset >= 0, total.map({ offset < $0 }) ?? true else { return nil }
+        let first = offset / size * size
+        return first...min(first + size - 1, (total ?? .max) - 1)
+    }
+
+    /// The part of a chunk's `length` bytes, which start at `chunkStart`, that serves a read from `offset` to `end` (inclusive; nil: to the end of the resource). Nil when it holds none of them.
+    static func slice(offset: Int64, end: Int64?, chunkStart: Int64, length: Int) -> Range<Int>? {
+        let lo = Int(offset - chunkStart)
+        let hi = min(length, end.map { Int($0 - chunkStart) + 1 } ?? length)
+        return 0 <= lo && lo < hi ? lo..<hi : nil
     }
 
     /// The resource size from `bytes 0-1023/21700000`; nil for `bytes */100`, garbage or no header.
