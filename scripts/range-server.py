@@ -68,10 +68,11 @@ class Handler(BaseHTTPRequestHandler):
             self.end_headers()
             step = max(int(rate / 20), 1) if rate else len(body) or 1
             for i in range(0, len(body), step):
-                self.wfile.write(body[i:i + step])
-                sent += min(step, len(body) - i)
+                piece = body[i:i + step]
+                self.wfile.write(piece)
+                sent += len(piece)
                 if rate:
-                    time.sleep(step / rate)
+                    time.sleep(len(piece) / rate)
         except (BrokenPipeError, ConnectionResetError):
             pass
         print(f"GET range={rng or '-'} -> {status} bytes={sent} ms={(time.monotonic() - started) * 1000:.0f}", file=sys.stderr, flush=True)
