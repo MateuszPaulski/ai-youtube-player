@@ -5,3 +5,4 @@ Hard-to-reverse decisions, one record per file in `docs/adr/`.
 | ADR | Date | Status | Decision |
 | --- | --- | --- | --- |
 | [ADR-0001](docs/adr/0001-youtube-embed-in-wkwebview.md) | 2026-12-15 | accepted | Play video through the official YouTube embed in WKWebView |
+| [ADR-0002](docs/adr/0002-own-controls-behind-player-backend.md) | 2026-12-15 | accepted | Own control bar over the embed, behind a PlayerBackend protocol |
