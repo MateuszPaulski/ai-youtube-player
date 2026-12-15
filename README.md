@@ -23,6 +23,8 @@ Tests: `xcodebuild -project YTPlayer.xcodeproj -scheme YTPlayerTests -destinatio
 | Opt+Cmd+T | Toggle Always on Top (remembered between launches) |
 | Cmd+W / Cmd+Q | Close / quit |
 
+The menu-bar icon (a play-rectangle symbol) offers Open URL… (brings the window to the front, ready for typing), Always on Top (the same setting as in the Window menu) and Quit YT Player.
+
 ## Launch arguments
 
 `YTPlayer.app/Contents/MacOS/YTPlayer -url "https://youtu.be/dQw4w9WgXcQ"` starts playing straight away. `-alwaysOnTop YES|NO` overrides the stored preference for that run (the menu toggle has no effect during such a run).

@@ -18,7 +18,7 @@ struct YTPlayerApp: App {
         .defaultSize(width: 854, height: 480)
         .commands {
             CommandGroup(replacing: .newItem) {
-                Button("Open URL…") { model.phase = .input(error: nil) }
+                Button("Open URL…") { model.showURLField() }
                     .keyboardShortcut("l")
             }
             CommandGroup(after: .windowArrangement) {
@@ -26,5 +26,12 @@ struct YTPlayerApp: App {
                     .keyboardShortcut("t", modifiers: [.command, .option])
             }
         }
+        MenuBarExtra("YT Player", systemImage: "play.rectangle") {
+            Button("Open URL…") { model.showURLField() }
+            Toggle("Always on Top", isOn: $alwaysOnTop)
+            Divider()
+            Button("Quit YT Player") { NSApp.terminate(nil) }
+        }
+        .menuBarExtraStyle(.menu)
     }
 }

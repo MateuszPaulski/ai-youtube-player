@@ -1,4 +1,4 @@
-import Foundation
+import AppKit
 import Observation
 import os
 
@@ -30,6 +30,13 @@ final class PlayerModel {
         } else if smokeTest {
             fail("-smokeTest needs a valid -url.")
         }
+    }
+
+    /// Back to the URL field, with the window in front and ready for typing even if another app was active.
+    func showURLField() {
+        phase = .input(error: nil)
+        NSApp.activate()
+        NSApp.windows.first(where: \.canBecomeMain)?.makeKeyAndOrderFront(nil)
     }
 
     func fail(_ message: String) {
