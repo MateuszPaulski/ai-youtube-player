@@ -245,20 +245,20 @@ final class Spike {
 
     private var proxies: [RangeProxy] = []
 
-    private func attachTapLateHLS(_ item: AVPlayerItem, player p: AVPlayer) async throws {
-        p.play()
+    private func attachTapLateHLS(_ item: AVPlayerItem) async throws {
         for _ in 0..<80 { if item.status == .readyToPlay { break }; try await Task.sleep(nanoseconds: 100_000_000) }
         let at = try await item.asset.loadTracks(withMediaType: .audio)
-        Log.event("SPIKE hls late: status=\(item.status.rawValue) asset audio tracks=\(at.count) item.tracks=\(item.tracks.count) item audio assetTrack=\(item.tracks.compactMap { $0.assetTrack }.filter { $0.mediaType == .audio }.count)")
+        let itemAudio = item.tracks.compactMap { $0.assetTrack }.filter { $0.mediaType == .audio }
+        Log.event("SPIKE hls late: status=\(item.status.rawValue) asset audio tracks=\(at.count) item.tracks=\(item.tracks.count) item audio assetTrack=\(itemAudio.count) trackIDs=\(itemAudio.map { $0.trackID })")
         let stats = TapStats()
         guard let tap = makeTap(stats: stats) else { fail("tap creation failed") }
-        let params: AVMutableAudioMixInputParameters
-        if let t = at.first ?? item.tracks.compactMap({ $0.assetTrack }).first(where: { $0.mediaType == .audio }) { params = AVMutableAudioMixInputParameters(track: t) } else { params = AVMutableAudioMixInputParameters(); Log.event("SPIKE hls late: using trackless params (trackID invalid)") }
+        tapStats = stats
+        guard let t = itemAudio.first else { fail("hls: no audio assetTrack on item.tracks") }
+        let params = AVMutableAudioMixInputParameters(track: t)
         params.audioTapProcessor = tap
         let mix = AVMutableAudioMix(); mix.inputParameters = [params]
         item.audioMix = mix
-        tapStats = stats
-        Log.event("SPIKE tap attached late to HLS item")
+        Log.event("SPIKE tap attached late to HLS item (single player, after readyToPlay)")
     }
 
     private func makeAsset(_ url: URL) -> AVURLAsset {
@@ -368,8 +368,7 @@ final class Spike {
             guard let l = ls.first else { fail("no HLS manifest for this video") }
             let hitem = AVPlayerItem(url: l.url)
             hitem.preferredMaximumResolution = CGSize(width: 3840, height: 2160)
-            if arg("spikeTap") != nil { let tp = AVPlayer(playerItem: hitem); tp.volume = 0; try await attachTapLateHLS(hitem, player: tp); tp.pause() }
-            play(item: hitem, label: "hls", streamURLs: [l.url])
+            play(item: hitem, label: "hls", streamURLs: [l.url], lateTap: arg("spikeTap") != nil)
         case "single":
             let muxed = natively.filter { $0.includesVideoAndAudioTrack }
             let forced = arg("spikeItag")
@@ -432,7 +431,7 @@ final class Spike {
 
     // MARK: playback
 
-    private func play(item: AVPlayerItem, label: String, streamURLs: [URL]) {
+    private func play(item: AVPlayerItem, label: String, streamURLs: [URL], lateTap: Bool = false) {
         let p = AVPlayer(playerItem: item)
         p.volume = 0
         player = p
@@ -446,6 +445,7 @@ final class Spike {
         window = w
         let tPlay = Date()
         p.play()
+        if lateTap { Task { @MainActor in do { try await attachTapLateHLS(item) } catch { Log.event("SPIKE late tap error \(error)") } } }
         Log.event("SPIKE play label=\(label) sinceLaunch=\(since(t0)) url0=\(host(streamURLs[0]))")
 
         let seekTarget = Double(arg("spikeSeek") ?? "")
