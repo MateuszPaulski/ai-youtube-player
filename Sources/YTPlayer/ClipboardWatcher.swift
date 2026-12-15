@@ -25,9 +25,9 @@ final class ClipboardWatcher {
     var playingID: () -> String? = { nil }
     var onOffer: (VideoRequest) -> Void = { _ in }
 
-    private(set) var isWatching = false
+    var isWatching: Bool { timer != nil }
     private var enabled: Bool?
-    private var timer: Timer? { didSet { isWatching = timer != nil } }
+    private var timer: Timer?
     private var lastCount = 0
     private var isChecking = false
 

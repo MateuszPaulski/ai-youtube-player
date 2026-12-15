@@ -18,7 +18,7 @@ final class PlayerModel {
     var clipboardOffer: VideoRequest?
     let smokeTest: Bool
     @ObservationIgnored weak var window: NSWindow?
-    @ObservationIgnored let clipboard = ClipboardWatcher()
+    let clipboard = ClipboardWatcher()
     @ObservationIgnored private var offerTimeout: Task<Void, Never>?
 
     /// Read from the argument domain only, so a stored default can't change a normal launch: `-url <string> -smokeTest YES`.
@@ -63,7 +63,7 @@ final class PlayerModel {
             self?.dismissOffer(reason: "timeout")
         }
         // Raises the window without activating the app, so typing elsewhere is not interrupted.
-        if !wasShowing, let window, !window.isMiniaturized, !smokeTest { window.orderFrontRegardless() }
+        if !wasShowing, let window, !window.isMiniaturized { window.orderFrontRegardless() }
     }
 
     func acceptOffer() {

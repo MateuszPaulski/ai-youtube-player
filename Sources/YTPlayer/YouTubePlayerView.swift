@@ -44,7 +44,7 @@ struct YouTubePlayerView: NSViewRepresentable {
         weak var webView: WKWebView?
         var loadedRequest: VideoRequest?
         private var watchdog: Task<Void, Never>?
-        private var playerMuted: Bool?
+        private var playerMuted = false
         private var dragMonitor: Any?
         private var pendingDown: NSEvent?
         private let origin = "https://" + (Bundle.main.bundleIdentifier ?? "local.yt-player.YTPlayer").lowercased()
@@ -131,7 +131,7 @@ struct YouTubePlayerView: NSViewRepresentable {
             let data = body["data"] as? Int
             switch event {
             case "state":
-                playerMuted = body["muted"] as? Bool
+                playerMuted = body["muted"] as? Bool ?? false
                 let state = data ?? -2
                 Log.event("state=\(Self.stateNames[state] ?? String(state))")
                 if state == 1 { didStartPlaying() }
@@ -161,7 +161,7 @@ struct YouTubePlayerView: NSViewRepresentable {
             }
             if let webView, let window = webView.window {
                 let centre = webView.convert(NSPoint(x: webView.bounds.midX, y: webView.bounds.midY), to: nil)
-                Self.dump(window, dragMonitor: dragMonitor != nil, hitWeb: hitsWebView(at: centre, in: window), muted: playerMuted ?? false)
+                Self.dump(window, dragMonitor: dragMonitor != nil, hitWeb: hitsWebView(at: centre, in: window), muted: playerMuted)
             }
             Log.event("smoke ok")
             exit(0)

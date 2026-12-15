@@ -47,10 +47,6 @@ final class ClipboardWatcherTests: XCTestCase {
     private var watcher: ClipboardWatcher!
 
     override func setUp() async throws {
-        count = 5
-        reads = 0
-        link = nil
-        offers = []
         watcher = ClipboardWatcher()
         watcher.changeCount = { [unowned self] in count }
         watcher.readLink = { [unowned self] in reads += 1; return link }
