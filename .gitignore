@@ -3,3 +3,4 @@
 *.xcodeproj/
 build/
 DerivedData/
+.build/
