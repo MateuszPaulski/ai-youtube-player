@@ -1,0 +1,96 @@
+Per-phase CPU, % of one core, from ps samples of the app and its own WebKit helpers (scripts/ho-cpu.py).
+Window at alpha 0, page hidden: nothing is composited, so these are lower bounds. The in-app 'CPU phase' lines in the logs cover the app process only.
+
+== dry1
+load                                                  2.16s  app=9% gpu=12% networking=6% webcontent=11%  sum=39%
+embedQuiet                                            2.08s  app=2% gpu=6% networking=3% webcontent=2%  sum=12%
+
+== dry2
+load                                                  1.19s  app=12% gpu=11% networking=8% webcontent=6%  sum=36%
+embedQuiet                                            2.12s  app=2% gpu=7% networking=6% webcontent=2%  sum=17%
+embedProbed                                           1.51s  app=3% gpu=5% networking=3% webcontent=6%  sum=17%
+nativePrep                                            5.04s  app=8% gpu=5% networking=3% webcontent=3%  sum=19%
+bothProbed                                            2.52s  app=9% gpu=5% networking=2% webcontent=3%  sum=19%
+bothQuiet                                             2.01s  app=5% gpu=5% networking=6% webcontent=1%  sum=16%
+trials                                                9.63s  app=9% gpu=4% networking=1% webcontent=3%  sum=17%
+nativeOnlyQuiet(embed paused, web view detached)      2.00s  app=5% gpu=1% networking=1% webcontent=0%  sum=8%
+
+== dry3
+load                                                  2.08s  app=8% gpu=12% networking=7% webcontent=10%  sum=36%
+embedQuiet                                            2.03s  app=2% gpu=11% networking=7% webcontent=2%  sum=22%
+embedProbed                                           1.49s  app=4% gpu=6% networking=4% webcontent=5%  sum=18%
+nativePrep                                            5.12s  app=12% gpu=6% networking=5% webcontent=5%  sum=27%
+bothProbed                                            2.53s  app=11% gpu=5% networking=2% webcontent=3%  sum=22%
+bothQuiet                                             2.01s  app=8% gpu=4% networking=0% webcontent=0%  sum=13%
+trials                                                9.63s  app=10% gpu=5% networking=1% webcontent=4%  sum=19%
+nativeOnlyQuiet(embed paused, web view detached)      2.00s  app=3% gpu=1% networking=1% webcontent=0%  sum=4%
+
+== dry4
+load                                                  1.23s  app=12% gpu=15% networking=7% webcontent=15%  sum=49%
+embedQuiet                                            2.10s  app=2% gpu=5% networking=2% webcontent=2%  sum=10%
+embedProbed                                           1.51s  app=2% gpu=5% networking=1% webcontent=6%  sum=15%
+nativePrep                                            1.60s  app=14% gpu=5% networking=2% webcontent=3%  sum=24%
+bothProbed                                            2.53s  app=12% gpu=5% networking=2% webcontent=3%  sum=22%
+bothQuiet                                             2.01s  app=8% gpu=4% networking=2% webcontent=1%  sum=15%
+trials                                                9.61s  app=9% gpu=4% networking=2% webcontent=3%  sum=18%
+nativeOnlyQuiet(embed paused, web view detached)      2.00s  app=3% gpu=0% networking=0% webcontent=0%  sum=4%
+
+== dry5
+load                                                  2.02s  app=8% gpu=9% networking=5% webcontent=4%  sum=25%
+embedQuiet                                            2.08s  app=1% gpu=9% networking=8% webcontent=2%  sum=20%
+embedProbed                                           1.48s  app=4% gpu=8% networking=7% webcontent=4%  sum=22%
+nativePrep                                            4.34s  app=12% gpu=5% networking=2% webcontent=4%  sum=23%
+bothProbed                                            2.53s  app=14% gpu=5% networking=1% webcontent=4%  sum=23%
+bothQuiet                                             5.86s  app=10% gpu=4% networking=1% webcontent=3%  sum=18%
+
+== dry6
+load                                                  3.05s  app=6% gpu=8% networking=5% webcontent=7%  sum=25%
+embedQuiet                                            1.59s  app=2% gpu=8% networking=2% webcontent=2%  sum=14%
+embedProbed                                           1.49s  app=4% gpu=5% networking=3% webcontent=5%  sum=17%
+nativePrep                                            5.98s  app=7% gpu=5% networking=2% webcontent=3%  sum=17%
+bothProbed                                            2.04s  app=9% gpu=5% networking=2% webcontent=3%  sum=20%
+bothQuiet                                             1.50s  app=6% gpu=4% networking=3% webcontent=1%  sum=15%
+trials                                                6.99s  app=11% gpu=5% networking=2% webcontent=3%  sum=20%
+
+== dry7
+load                                                  2.99s  app=7% gpu=9% networking=5% webcontent=9%  sum=29%
+embedQuiet                                            1.07s  app=3% gpu=5% networking=2% webcontent=2%  sum=13%
+embedProbed                                           1.49s  app=3% gpu=5% networking=2% webcontent=4%  sum=13%
+nativePrep                                            2.77s  app=10% gpu=5% networking=2% webcontent=4%  sum=20%
+bothProbed                                            1.52s  app=12% gpu=6% networking=3% webcontent=4%  sum=25%
+bothQuiet                                             1.01s  app=6% gpu=3% networking=2% webcontent=1%  sum=12%
+trials                                                7.01s  app=11% gpu=5% networking=2% webcontent=3%  sum=21%
+
+== dry8-fast
+
+== dry9-fast
+load                                                  3.94s  app=5% gpu=3% networking=2% webcontent=2%  sum=13%
+
+== embed1-M7lc
+load                                                  2.36s  app=8% gpu=8% networking=9% webcontent=32%  sum=57%
+embedQuiet                                            1.60s  app=1% gpu=3% networking=1% webcontent=9%  sum=15%
+embedProbed                                           1.48s  app=5% gpu=4% networking=1% webcontent=15%  sum=25%
+nativePrep                                            1.52s  app=12% gpu=3% networking=1% webcontent=8%  sum=24%
+bothProbed                                            2.03s  app=9% gpu=3% networking=1% webcontent=10%  sum=23%
+bothQuiet                                             1.51s  app=6% gpu=3% networking=0% webcontent=4%  sum=13%
+trials                                                7.03s  app=10% gpu=3% networking=1% webcontent=8%  sum=21%
+
+== embed2-dQw4
+load                                                  3.48s  app=6% gpu=6% networking=5% webcontent=24%  sum=41%
+embedQuiet                                            1.57s  app=1% gpu=5% networking=3% webcontent=14%  sum=23%
+embedProbed                                           1.50s  app=3% gpu=4% networking=2% webcontent=19%  sum=28%
+nativePrep                                            5.58s  app=8% gpu=3% networking=1% webcontent=10%  sum=22%
+trials                                                5.76s  app=11% gpu=2% networking=1% webcontent=6%  sum=21%
+
+== embed3-aqz
+load                                                  1.46s  app=13% gpu=13% networking=12% webcontent=53%  sum=91%
+embedQuiet                                            1.58s  app=1% gpu=5% networking=1% webcontent=7%  sum=14%
+embedProbed                                           1.51s  app=3% gpu=5% networking=1% webcontent=15%  sum=24%
+nativePrep                                            1.55s  app=15% gpu=5% networking=1% webcontent=10%  sum=30%
+bothProbed                                            2.04s  app=9% gpu=5% networking=2% webcontent=11%  sum=27%
+bothQuiet                                             1.50s  app=7% gpu=5% networking=0% webcontent=4%  sum=16%
+trials                                                6.98s  app=13% gpu=5% networking=1% webcontent=8%  sum=27%
+
+== poster1-M7lc
+
+== poster2-dQw4

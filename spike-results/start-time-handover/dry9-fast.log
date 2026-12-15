@@ -1,0 +1,58 @@
+HO +0.001 start id=none mode=dry native=standin pid=3722 epoch=1797342034.535 policy=2 alpha=0.00 ignoresMouse=true frame={{853, 465}, {854, 480}}
+HO +0.001 PIDS app=3722  epoch=1797342034.536 next=load
+HO +0.033 page mute SPI applied
+HO +0.055 embed load issued dry=true
+HO +0.189 frame hello embed=false main=true vis=hidden href=about:blank
+HO +0.190 frame hello embed=true main=false vis=hidden href=data:text/html;base64,PCFkb2N0eXBlIGh0bWw+PGh0bWw+PGhlYWQ+PG1ldGEgbmFtZT0icmVmZXJyZXIiIGNv
+HO +0.191 frame videoFound ct=0.000 size=0x0
+HO +0.193 embed ready
+HO +0.203 frame v:waiting ct=0.000 size=0x0
+HO +0.203 embed state=3 muted=true
+HO +1.021 frame v:resize ct=0.000 size=0x0
+HO +2.061 STANDIN stream url available (simulated end of extraction)
+HO +3.463 frame v:resize ct=0.000 size=480x270
+HO +3.771 frame v:loadeddata ct=0.000 size=480x270
+HO +3.771 frame firstVideoFrame ct=0.000 size=480x270
+HO +3.937 frame v:playing ct=0.000 size=480x270
+HO +3.937 embed state=1 muted=true
+HO +3.939 RESULT embed ready=+0.193 playing=+3.937 windowVisible=false
+HO +3.939 CPU phase=load dur=3.94s app=4.4% web=n/a gpu=n/a net=n/a sum=4.4%
+HO +3.939 PIDS app=3722 gpu=3754 net=3760 web=3756 epoch=1797342038.474 next=embedQuiet
+HO +3.939 CPU phase=embedQuiet dur=0.00s app=104.0% web=n/a gpu=n/a net=n/a sum=104.0%
+HO +3.939 PIDS app=3722 gpu=3754 net=3760 web=3756 epoch=1797342038.474 next=embedProbed
+HO +3.939 CPU phase=embedProbed dur=0.00s app=106.0% web=n/a gpu=n/a net=n/a sum=106.0%
+HO +3.939 PIDS app=3722 gpu=3754 net=3760 web=3756 epoch=1797342038.474 next=nativePrep
+HO +3.943 frame v:waiting ct=0.000 size=480x270
+HO +3.943 embed state=3 muted=true
+HO +3.945 frame v:playing ct=0.000 size=480x270
+HO +3.945 embed state=1 muted=true
+HO +6.007 NATIVE item status=1 1.984s after creation error=none
+HO +6.076 HANDOVER native playing hidden=true 2052ms after creation at t=1.104 (asked 1.079); uncorrected native-minus-embed=-1028ms
+HO +6.142 TRIAL handover#1 lead=0.35s target=2.483 seek(zero tol)=true in 66ms landed-0.0ms preroll=true in 0ms readyForDisplay=true slack=284ms => minimum lead 66ms; embed clock n=37 rms=0.27ms slope=0.99999
+HO +6.427 CPU phase=nativePrep dur=2.49s app=9.0% web=n/a gpu=n/a net=n/a sum=9.0%
+HO +6.427 PIDS app=3722 gpu=3754 net=3760 web=3756 epoch=1797342040.962 next=bothProbed
+HO +6.427 TRIAL handover#1 SWAP at +6.427 (0.6ms after the pinned start) = handover time, 2403ms after the native player was created; native status=2
+HO +7.612 frame v:resize ct=3.668 size=640x360
+HO +7.934 CPU phase=bothProbed dur=1.51s app=7.3% web=n/a gpu=n/a net=n/a sum=7.3%
+HO +7.934 PIDS app=3722 gpu=3754 net=3760 web=3756 epoch=1797342042.469 next=bothQuiet
+HO +7.934 SEAM handover#1 native-minus-embed: n=36 mean=-0.0ms sd=0.3 min=-0.5 max=0.4 first=[-0@0.00s 0@0.04s 0@0.08s 0@0.13s] drift=-0.02ms/s
+HO +7.934 FRAMES handover#1 stillBeforeStart=1 (pts-16ms vs target) firstNewFrame=5ms after start, pts+1ms framesInFirstSecond=60 gap n=59 mean=16.6ms sd=1.7 min=13.8 max=20.4 frame pts minus timebase n=60 mean=-2.0ms sd=1.2 min=-4.0 max=-0.0 size=960x540
+HO +8.940 CPU phase=bothQuiet dur=1.01s app=5.3% web=n/a gpu=n/a net=n/a sum=5.3%
+HO +8.940 PIDS app=3722 gpu=3754 net=3760 web=3756 epoch=1797342043.475 next=trials
+HO +10.047 SEAM after-quiet native-minus-embed: n=14 mean=-0.0ms sd=0.3 min=-0.5 max=0.5 first=[0@0.00s 0@0.05s 0@0.09s 0@0.13s] drift=-0.68ms/s
+HO +11.321 SEAM reanchor-while-playing (asked for +200ms) native-minus-embed: n=24 mean=200.0ms sd=0.3 min=199.6 max=200.5 first=[200@0.00s 200@0.04s 200@0.08s 200@0.13s] drift=0.06ms/s
+HO +11.395 TRIAL timed-2 lead=0.50s target=7.878 seek(zero tol)=true in 74ms landed-0.0ms preroll=true in 0ms readyForDisplay=true slack=426ms => minimum lead 74ms; embed clock n=62 rms=0.30ms slope=1.00000
+HO +11.822 TRIAL timed-2 SWAP at +11.822 (0.9ms after the pinned start) = handover time; native status=2
+HO +12.662 SEAM timed-2 native-minus-embed: n=20 mean=0.1ms sd=0.3 min=-0.5 max=0.5 first=[0@0.00s -0@0.05s 0@0.09s 0@0.13s] drift=0.34ms/s
+HO +12.826 FRAMES timed-2 stillBeforeStart=1 (pts-11ms vs target) firstNewFrame=9ms after start, pts+5ms framesInFirstSecond=60 gap n=59 mean=16.7ms sd=1.8 min=13.9 max=20.5 frame pts minus timebase n=60 mean=-2.0ms sd=1.2 min=-4.1 max=-0.1 size=960x540
+HO +12.900 TRIAL timed-3 lead=0.30s target=9.182 seek(zero tol)=true in 74ms landed-0.0ms preroll=true in 0ms readyForDisplay=true slack=226ms => minimum lead 74ms; embed clock n=56 rms=0.26ms slope=0.99992
+HO +13.127 TRIAL timed-3 SWAP at +13.127 (1.1ms after the pinned start) = handover time; native status=2
+HO +13.964 SEAM timed-3 native-minus-embed: n=20 mean=-0.1ms sd=0.3 min=-0.5 max=0.4 first=[-0@0.00s 0@0.04s 0@0.09s -0@0.13s] drift=-0.26ms/s
+HO +14.127 FRAMES timed-3 stillBeforeStart=1 (pts-16ms vs target) firstNewFrame=3ms after start, pts+1ms framesInFirstSecond=60 gap n=59 mean=16.6ms sd=1.7 min=14.0 max=20.3 frame pts minus timebase n=60 mean=-2.1ms sd=1.1 min=-4.1 max=-0.1 size=960x540
+HO +15.285 TRIAL naive-default-warm api position was 840ms behind the element; seek=true in 67ms landed-0ms from request, playing=true 150ms after the position read
+HO +15.285 SEAM naive-default-warm native-minus-embed: n=24 mean=-967.1ms sd=0.3 min=-967.6 max=-966.6 first=[-967@0.00s -967@0.04s -967@0.08s -967@0.12s] drift=-0.04ms/s
+HO +15.920 VOLCMD setVolume -> element volumechange: n=4 mean=-0.4ms sd=0.2 min=-0.6 max=-0.2 changes=["0.40", "1.00", "0.60", "1.00"]
+HO +15.920 CPU phase=trials dur=6.98s app=10.8% web=n/a gpu=n/a net=n/a sum=10.8%
+HO +15.920 PIDS app=3722 gpu=3754 net=3760 web=3756 epoch=1797342050.455 next=end
+HO +15.921 native end size=960x540 status=0 indicatedBitrate=2227464 stalls=0
+HO +15.921 done code=0 appActive=false frontIsMe=false clockViolations=0 evalErrors=0

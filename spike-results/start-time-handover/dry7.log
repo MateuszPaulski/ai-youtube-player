@@ -44,7 +44,7 @@ HO +7.969 HANDOVER native playing hidden=true 2422ms after creation at t=3.550 (
 HO +8.049 TRIAL handover#1 lead=0.35s target=5.300 seek(zero tol)=true in 80ms landed-0.0ms preroll=true in 0ms readyForDisplay=true slack=270ms => minimum lead 80ms; embed clock n=36 rms=0.28ms slope=0.99992
 HO +8.320 CPU phase=nativePrep dur=2.77s app=10.4% web=n/a gpu=n/a net=n/a sum=10.4%
 HO +8.320 PIDS app=95663 gpu=95694 net=95708 web=95695 epoch=1797341762.087 next=bothProbed
-HO +8.320 TRIAL handover#1 SWAP at +8.319 (0.5ms after the pinned start) = handover time, 2773ms after the stream url was available; native status=2
+HO +8.320 TRIAL handover#1 SWAP at +8.319 (0.5ms after the pinned start) = handover time, 2773ms after the native player was created; native status=2
 HO +9.122 frame v:resize ct=6.101 size=1280x720
 HO +9.837 CPU phase=bothProbed dur=1.52s app=12.6% web=n/a gpu=n/a net=n/a sum=12.6%
 HO +9.837 PIDS app=95663 gpu=95694 net=95708 web=95695 epoch=1797341763.605 next=bothQuiet

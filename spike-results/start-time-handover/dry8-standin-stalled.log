@@ -1,0 +1,19 @@
+HO +0.001 start id=none mode=dry native=standin pid=767 epoch=1797341976.020 policy=2 alpha=0.00 ignoresMouse=true frame={{853, 465}, {854, 480}}
+HO +0.001 PIDS app=767  epoch=1797341976.021 next=load
+HO +0.031 page mute SPI applied
+HO +0.064 embed load issued dry=true
+HO +0.122 frame hello embed=false main=true vis=hidden href=about:blank
+HO +0.191 frame hello embed=true main=false vis=hidden href=data:text/html;base64,PCFkb2N0eXBlIGh0bWw+PGh0bWw+PGhlYWQ+PG1ldGEgbmFtZT0icmVmZXJyZXIiIGNv
+HO +0.191 frame videoFound ct=0.000 size=0x0
+HO +0.193 embed ready
+HO +0.207 frame v:waiting ct=0.000 size=0x0
+HO +0.207 embed state=3 muted=true
+HO +0.803 frame v:resize ct=0.000 size=0x0
+HO +1.687 frame v:resize ct=0.000 size=960x540
+HO +1.688 frame v:loadeddata ct=0.000 size=960x540
+HO +1.703 frame firstVideoFrame ct=0.000 size=960x540
+HO +2.071 STANDIN stream url available (simulated end of extraction)
+HO +8.388 frame v:stalled ct=0.000 size=960x540
+HO +25.064 RESULT embed did not reach PLAYING ready=+0.193 error=none
+HO +25.067 frame at failure: ad=0 adNodes=0 buf=0 cls=html5-video-player dry ct=1e-06 dropped=0 dur=600 h=540 hasV=1 muted=1 nFrames=2 paused=0 pn2=1797342001085 pn=1797342001085 rate=1 rs=2 total=0 vis=hidden vol=1 w=960
+HO +25.068 done code=0 appActive=false frontIsMe=false clockViolations=0 evalErrors=0

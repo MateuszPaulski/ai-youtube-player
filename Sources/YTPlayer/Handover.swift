@@ -638,7 +638,7 @@ final class Handover: NSObject, WKScriptMessageHandler {
         let swap = HostClock.now()
         if created != nil { showNative() }
         if cpu { cpuMark("bothProbed") }
-        log(String(format: "TRIAL %@ SWAP at %@ (%.1fms after the pinned start) = handover time%@; native status=%d", label, rel(swap), (swap - startHost) * 1000, created.map { String(format: ", %.0fms after the stream url was available", (swap - $0) * 1000) } ?? "", player.timeControlStatus.rawValue))
+        log(String(format: "TRIAL %@ SWAP at %@ (%.1fms after the pinned start) = handover time%@; native status=%d", label, rel(swap), (swap - startHost) * 1000, created.map { String(format: ", %.0fms after the native player was created", (swap - $0) * 1000) } ?? "", player.timeControlStatus.rawValue))
         let deltas = await collectDeltas(for: hold, from: startHost)
         if cpu { cpuMark("bothQuiet") }
         report(label, deltas)
@@ -755,7 +755,8 @@ final class Handover: NSObject, WKScriptMessageHandler {
         _ = await waitUntil(timeout: 15) { self.playerLayer.isReadyForDisplay }
         log("NATIVE first frame ready for display")
         _ = await waitUntil(timeout: 15) { player.timeControlStatus == .playing && player.currentTime().seconds > 0.02 }
-        log(String(format: "NATIVE playing t=%.2f size=%dx%d => poster can cross-fade out here", player.currentTime().seconds, Int(item.presentationSize.width), Int(item.presentationSize.height)))
+        log(String(format: "NATIVE playing t=%.2f size=%dx%d => poster fades out here", player.currentTime().seconds, Int(item.presentationSize.width), Int(item.presentationSize.height)))
+        await NSAnimationContext.runAnimationGroup { $0.duration = 0.25; self.posterView.animator().alphaValue = 0 }
         await pause(1.5)
     }
 
