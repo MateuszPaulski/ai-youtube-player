@@ -8,16 +8,17 @@ struct ContentView: View {
     @State private var parseError: String?
     @FocusState private var focused: Bool
 
-    private var isCompact: Bool {
-        if case .playing = model.phase { true } else { false }
+    private let kind = PlayerKind.embed
+
+    private var layout: PlayerLayout? {
+        if case .playing = model.phase { kind.layout } else { nil }
     }
 
     var body: some View {
         Group {
             switch model.phase {
             case .playing(let request):
-                YouTubePlayerView(request: request, model: model)
-                    .ignoresSafeArea()
+                PlayerScreen(request: request, kind: kind, model: model)
             case .input(let phaseError):
                 VStack(spacing: 6) {
                     TextField("Paste YouTube URL", text: $text)
@@ -37,7 +38,7 @@ struct ContentView: View {
         .overlay(alignment: .top) {
             if model.clipboardOffer != nil { banner }
         }
-        .background(WindowAccessor(model: model, compact: isCompact, alwaysOnTop: alwaysOnTop))
+        .background(WindowAccessor(model: model, layout: layout, alwaysOnTop: alwaysOnTop))
         .onChange(of: watchClipboard, initial: true) { _, on in model.setClipboardWatching(on) }
     }
 
@@ -63,7 +64,7 @@ struct ContentView: View {
 
 struct WindowAccessor: NSViewRepresentable {
     let model: PlayerModel
-    let compact: Bool
+    let layout: PlayerLayout?
     let alwaysOnTop: Bool
 
     func makeNSView(context: Context) -> ChromeView {
@@ -73,7 +74,7 @@ struct WindowAccessor: NSViewRepresentable {
     }
 
     func updateNSView(_ view: ChromeView, context: Context) {
-        view.compact = compact
+        view.layout = layout
         view.alwaysOnTop = alwaysOnTop
         view.apply()
     }
@@ -82,7 +83,7 @@ struct WindowAccessor: NSViewRepresentable {
 /// Applies the window chrome; `viewDidMoveToWindow` covers the first pass, when the window isn't there yet.
 final class ChromeView: NSView {
     var model: PlayerModel?
-    var compact = false
+    var layout: PlayerLayout?
     var alwaysOnTop = false
     private var wasCompact = false
     private var needsFit = false
@@ -105,9 +106,9 @@ final class ChromeView: NSView {
             window.ignoresMouseEvents = true
         }
         for button in [NSWindow.ButtonType.closeButton, .miniaturizeButton, .zoomButton] {
-            window.standardWindowButton(button)?.isHidden = compact
+            window.standardWindowButton(button)?.isHidden = layout != nil
         }
-        if compact {
+        if layout == .video {
             window.contentAspectRatio = NSSize(width: 16, height: 9)
             window.contentMinSize = NSSize(width: 356, height: 200)
             if !wasCompact {
@@ -119,7 +120,7 @@ final class ChromeView: NSView {
             needsFit = false
             window.contentResizeIncrements = NSSize(width: 1, height: 1)
         }
-        wasCompact = compact
+        wasCompact = layout != nil
     }
 
     /// Keeps the width and the top-left corner where they fit; otherwise shrinks and moves the window onto the screen so the player controls stay reachable.

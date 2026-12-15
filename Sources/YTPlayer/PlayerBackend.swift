@@ -1,0 +1,44 @@
+import AppKit
+import Observation
+
+@MainActor @Observable
+final class PlaybackState {
+    var isPlaying = false
+    var isLoading = true
+    var currentTime: Double = 0
+    /// 0 while unknown, which disables the seek slider.
+    var duration: Double = 0
+    /// 0...1.
+    var volume: Double = 1
+    var isMuted = false
+}
+
+enum PlayerEvent: Equatable, Sendable {
+    case ready
+    /// "PLAYING", "PAUSED", "BUFFERING", "ENDED" ...
+    case state(String)
+    case failed(String)
+}
+
+struct PlayerStart: Equatable, Sendable {
+    var request: VideoRequest
+    var muted: Bool
+}
+
+@MainActor
+protocol PlayerBackend: AnyObject {
+    var state: PlaybackState { get }
+    /// The host pins this view edge to edge; hit-tests on it decide what counts as "the video".
+    var view: NSView { get }
+    var onEvent: (@MainActor (PlayerEvent) -> Void)? { get set }
+    func load(_ start: PlayerStart)
+    func play()
+    func pause()
+    func seek(to seconds: Double)
+    func setVolume(_ volume: Double)
+    func setMuted(_ muted: Bool)
+    /// Called once after PLAYING in a smoke run: log lines for the backend's own checks, and whether they hold.
+    func smokeFacts() async -> (lines: [String], ok: Bool)
+    /// Idempotent.
+    func tearDown()
+}
