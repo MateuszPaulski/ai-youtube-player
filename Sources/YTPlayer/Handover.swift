@@ -10,6 +10,7 @@ import YouTubeKit
 /// `-handover <videoID> -hoMode dry|embed|poster [-hoNative standin|youtube|none] [-hoExtractAt 5] [-hoLead 2] [-hoHold 2.5] [-hoOrder timed|naive] [-hoDeadline 45]`.
 /// Every launch is invisible, silent and focus-free: prohibited activation policy, alpha-0 click-through window, muted page, AVPlayer volume 0.
 /// `-hoNative youtube` is the only path that sends extraction requests; the default stand-in is Apple's public example stream.
+/// `-hoVisible YES [-hoAudible YES] [-hoSwap cut|fade] [-hoMatchLoudness YES]` is for a person to watch and hear the swap; that path has never been run.
 enum HostClock {
     static func now() -> Double { CMClockGetTime(CMClockGetHostTimeClock()).seconds }
 
@@ -72,9 +73,11 @@ final class HandoverContainer: NSView {
 
     override func viewDidMoveToWindow() {
         guard let window else { return }
-        // Transparent but still on screen, so WebKit keeps treating the page as visible.
-        window.alphaValue = 0
-        window.ignoresMouseEvents = true
+        if !Handover.visible {
+            // Transparent but still on screen, so WebKit keeps treating the page as visible.
+            window.alphaValue = 0
+            window.ignoresMouseEvents = true
+        }
         if !started {
             started = true
             Handover.shared.start(in: window)
@@ -102,6 +105,7 @@ final class Handover: NSObject, WKScriptMessageHandler {
 
     nonisolated static var arguments: [String: Any] { UserDefaults.standard.volatileDomain(forName: UserDefaults.argumentDomain) }
     nonisolated static var requested: Bool { arguments["handover"] != nil }
+    nonisolated static var visible: Bool { arguments["hoVisible"] != nil }
 
     let container = HandoverContainer()
     private let nativeView = NSView()
@@ -132,6 +136,7 @@ final class Handover: NSObject, WKScriptMessageHandler {
     private var id: String { arg("handover") ?? "" }
     private var mode: String { arg("hoMode") ?? "dry" }
     private var dry: Bool { mode == "dry" }
+    private var audible: Bool { Self.visible && arg("hoAudible") != nil }
     private var native: String { arg("hoNative") ?? (mode == "poster" ? "none" : "standin") }
     private var standinURL: String { arg("hoStandinURL") ?? Self.standin }
     private var origin: String { "https://" + (Bundle.main.bundleIdentifier ?? "local.yt-player.StartTimeHandover").lowercased() }
@@ -200,13 +205,13 @@ final class Handover: NSObject, WKScriptMessageHandler {
         let web = WKWebView(frame: container.bounds, configuration: config)
         web.autoresizingMask = [.width, .height]
         web.underPageBackgroundColor = .black
-        mutePage(web)
+        if !audible { mutePage(web) }
         container.addSubview(web)
         webView = web
         if dry {
-            web.loadHTMLString(Self.dryHTML(stream: standinURL), baseURL: nil)
+            web.loadHTMLString(Self.dryHTML(stream: standinURL, muted: !audible), baseURL: nil)
         } else {
-            web.loadHTMLString(Self.embedHTML(id: id, origin: origin), baseURL: URL(string: origin + "/"))
+            web.loadHTMLString(Self.embedHTML(id: id, origin: origin, muted: !audible), baseURL: URL(string: origin + "/"))
         }
         log("embed load issued dry=\(dry)")
     }
@@ -359,6 +364,10 @@ final class Handover: NSObject, WKScriptMessageHandler {
             await timedTrial("timed-1", lead: num("hoLead", 1), hold: hold, cpu: true)
         } else {
             guard await coldHandover(url: url, hold: hold) else { return }
+            if Self.visible {
+                await pause(num("hoWatch", 4))
+                return
+            }
             samplerPaused = true
             await pause(num("hoQuiet", 2))
             samplerPaused = false
@@ -627,6 +636,7 @@ final class Handover: NSObject, WKScriptMessageHandler {
         let watcher = Task { @MainActor in await self.watchFrames(until: startHost + 1.0) }
         await pause(startHost - HostClock.now())
         let swap = HostClock.now()
+        if created != nil { showNative() }
         if cpu { cpuMark("bothProbed") }
         log(String(format: "TRIAL %@ SWAP at %@ (%.1fms after the pinned start) = handover time%@; native status=%d", label, rel(swap), (swap - startHost) * 1000, created.map { String(format: ", %.0fms after the stream url was available", (swap - $0) * 1000) } ?? "", player.timeControlStatus.rawValue))
         let deltas = await collectDeltas(for: hold, from: startHost)
@@ -639,6 +649,34 @@ final class Handover: NSObject, WKScriptMessageHandler {
         let size = player.currentItem?.presentationSize ?? .zero
         log(String(format: "FRAMES %@ stillBeforeStart=%d (pts%+.0fms vs target) firstNewFrame=%@ framesInFirstSecond=%d gap %@ frame pts minus timebase %@ size=%dx%d", label, before.count, ((before.last?.pts ?? target) - target) * 1000, after.first.map { String(format: "%.0fms after start, pts%+.0fms", ($0.host - startHost) * 1000, ($0.pts - target) * 1000) } ?? "none", after.count, msStats(gaps), msStats(after.map { $0.pts - $0.item }), Int(size.width), Int(size.height)))
         return true
+    }
+
+    /// The swap a person can see and hear (`-hoVisible`): the web view stays in the window at alpha 0 so the embed clock can still be read.
+    private func showNative() {
+        guard Self.visible, let webView, let player else { return }
+        let fade = arg("hoSwap") == "fade"
+        var gain: Float = 1
+        if arg("hoMatchLoudness") != nil, let element = frameSamples.last?.fields["vol"] as? Double, let api = apiSamples.last?.fields["vol"] as? Double, api > 0 {
+            gain = Float(min(1, element / (api / 100)))
+        }
+        if fade {
+            NSAnimationContext.runAnimationGroup { $0.duration = 0.25; webView.animator().alphaValue = 0 }
+        } else {
+            webView.alphaValue = 0
+        }
+        guard audible else { return }
+        player.isMuted = false
+        Task { @MainActor in
+            let steps = fade ? 10 : 1
+            let from = (self.apiSamples.last?.fields["vol"] as? Double) ?? 100
+            for step in 1...steps {
+                let k = Double(step) / Double(steps)
+                player.volume = gain * Float(k)
+                _ = await self.eval(step == steps ? "player.mute();null" : "player.setVolume(\(Int(from * (1 - k))));null", world: .page)
+                if step < steps { await self.pause(0.025) }
+            }
+        }
+        log("SWAP shown fade=\(fade) audible=true nativeGain=\(gain)")
     }
 
     private func driftCheck(_ label: String) async {
@@ -801,7 +839,7 @@ final class Handover: NSObject, WKScriptMessageHandler {
       if('currentTime' in info){__info.push([Date.now(),info.currentTime]);if(__info.length>300)__info.shift()}}
     """#
 
-    private static func embedHTML(id: String, origin: String) -> String {
+    private static func embedHTML(id: String, origin: String, muted: Bool) -> String {
         #"""
         <!doctype html><html><head><meta charset="utf-8">
         <meta name="referrer" content="strict-origin-when-cross-origin">
@@ -817,9 +855,9 @@ final class Handover: NSObject, WKScriptMessageHandler {
           if(d&&d.info&&typeof d.info==='object')note(d.info)}catch(e){}});
         function onYouTubeIframeAPIReady(){
           player=new YT.Player('p',{width:'100%',height:'100%',videoId:'\#(id)',
-            playerVars:{autoplay:1,mute:1,playsinline:1,controls:1,rel:0,iv_load_policy:3,fs:1,disablekb:0,start:0,origin:'\#(origin)',widget_referrer:'\#(origin)'},
+            playerVars:{autoplay:1,mute:\#(muted ? 1 : 0),playsinline:1,controls:1,rel:0,iv_load_policy:3,fs:1,disablekb:0,start:0,origin:'\#(origin)',widget_referrer:'\#(origin)'},
             events:{
-              onReady:function(e){e.target.mute();post({event:"ready"});e.target.playVideo()},
+              onReady:function(e){\#(muted ? "e.target.mute();" : "")post({event:"ready"});e.target.playVideo()},
               onStateChange:function(e){post({event:"state",data:e.data,muted:e.target.isMuted()})},
               onError:function(e){post({event:"error",data:e.data})},
               onAutoplayBlocked:function(){post({event:"autoplayBlocked"})}}})}
@@ -830,10 +868,10 @@ final class Handover: NSObject, WKScriptMessageHandler {
     }
 
     /// Stand-in for the embed with the same shape: a cross-origin frame holding the video, and a host-page `player` whose position is a value the frame posts every 250 ms.
-    private static func dryHTML(stream: String) -> String {
+    private static func dryHTML(stream: String, muted: Bool) -> String {
         let inner = #"""
         <!doctype html><html><head><meta name="referrer" content="no-referrer"><style>html,body{margin:0;height:100%;background:#000}video{width:100%;height:100%}</style></head><body>
-        <div id="movie_player" class="html5-video-player dry"><video muted playsinline src="\#(stream)"></video></div>
+        <div id="movie_player" class="html5-video-player dry"><video \#(muted ? "muted" : "") playsinline src="\#(stream)"></video></div>
         <script>
         var v=document.querySelector('video');
         function info(){parent.postMessage({dry:1,info:{currentTime:v.currentTime,playerState:v.paused?2:(v.readyState>=3?1:3),volume:Math.round(v.volume*100),muted:v.muted}},'*')}
@@ -856,7 +894,7 @@ final class Handover: NSObject, WKScriptMessageHandler {
           getPlaybackQuality:function(){return 'dry'},getDuration:function(){return 0},getPlaybackRate:function(){return 1},
           setVolume:function(x){send('vol',x)},mute:function(){send('mute')},playVideo:function(){send('play')},pauseVideo:function(){send('pause')}};
         window.addEventListener('message',function(ev){var d=ev.data;if(!d||!d.dry)return;
-          if(d.ready){player.mute();post({event:"ready"});player.playVideo()}
+          if(d.ready){\#(muted ? "player.mute();" : "")post({event:"ready"});player.playVideo()}
           if(d.info){note(d.info);__s.t=d.info.currentTime;__s.vol=d.info.volume;__s.muted=d.info.muted;
             if(d.info.playerState!==__s.st){__s.st=d.info.playerState;post({event:"state",data:__s.st,muted:__s.muted})}}});
         </script></body></html>

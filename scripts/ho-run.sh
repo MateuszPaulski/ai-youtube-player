@@ -32,5 +32,7 @@ polls=$(wc -l < "$OUT/front.txt" | tr -d ' ')
 front=$(awk '$2 != 0' "$OUT/front.txt" | wc -l | tr -d ' ')
 activated=$(grep -c '^activated' "$OUT/log.txt")
 echo "exit=$code frontPolls=$polls harnessWasFront=$front activatedLines=$activated leftRunning=$(pgrep -f "$BIN" | wc -l | tr -d ' ')"
+# A run a person asked to watch (-hoVisible) is meant to come to the front.
+[[ " $* " == *" -hoVisible "* ]] && exit $code
 (( front == 0 && activated == 0 )) || { echo "FOCUS SELF-CHECK FAILED: stop windowed runs" >&2; exit 86; }
 exit $code

@@ -3,11 +3,11 @@ import SwiftUI
 final class AppDelegate: NSObject, NSApplicationDelegate {
     /// A prohibited app cannot become active, so a harness run can never take the keyboard focus.
     func applicationWillFinishLaunching(_ notification: Notification) {
-        if Handover.requested { NSApp.setActivationPolicy(.prohibited) }
+        if Handover.requested, !Handover.visible { NSApp.setActivationPolicy(.prohibited) }
     }
 
     func applicationDidBecomeActive(_ notification: Notification) {
-        guard Handover.requested else { return }
+        guard Handover.requested, !Handover.visible else { return }
         Log.event("activated")
         exit(86)
     }
