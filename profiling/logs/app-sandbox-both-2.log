@@ -1,0 +1,101 @@
+# 2026-12-15 14:08:09 /Users/USER/Projects/yt-player/.claude/worktrees/agent-a255a5d9634d9db3b/build/Build/Products/Release/YTPlayer.app/Contents/MacOS/YTPlayer -ytkProfile M7lc1UVf-VE -ytkWhat both
+YTK 18446744073.710 env pid=98615 processAge=0.044s exe=Contents/MacOS/YTPlayer bundleID=local.yt-player.StartTimeProfile home=/Users/USER/Library/Containers/local.yt-player.StartTimeProfile/Data sandboxContainer=local.yt-player.StartTimeProfile codeFlags=0x10002(runtime) entitlements=[com.apple.security.app-sandbox,com.apple.security.network.client] JSC_useJIT=unset
+YTK    0.000 extraction#0 begin id=M7lc1UVf-VE instance=new what=both skipSTS=false noWatch=false clients=["default"]
+YTK    0.000 streams begin (instance cache=false)
+YTK    0.002 net-begin watchHTML GET youtube.com/watch
+YTK    3.585 net-metrics watchHTML taskInterval=3581.7ms redirects=1 transactions=2
+YTK    3.585 net-tx watchHTML#0 fetch=network status=301 host=youtube.com proto=h3 reused=false dns=1.0ms connect=155.0ms tls=155.0ms fetchStart→reqStart=164.2ms reqStart→firstByte=90.9ms firstByte→end=2.6ms total=257.6ms reqBody=0 respHeaderBytes=1893 respBodyWire=0 respBodyDecoded=0 remote=142.250.120.136
+YTK    3.585 net-tx watchHTML#1 fetch=network status=200 host=www.youtube.com proto=h3 reused=false dns=0.0ms connect=137.0ms tls=137.0ms fetchStart→reqStart=139.8ms reqStart→firstByte=105.5ms firstByte→end=3074.9ms total=3320.2ms reqBody=0 respHeaderBytes=3711 respBodyWire=121709 respBodyDecoded=1448507 remote=142.251.151.4
+YTK    3.586 net-end watchHTML start=0.002 took=3583.7ms status=200 finalHost=www.youtube.com bytes=1448507 content-encoding=br cache-control=no-cache, no-store, max-age=0, must-revalidate age=-
+YTK    3.586 span watchHTML.decodeUTF8 start=3.586 took=0.5ms thread=bg
+YTK    3.598 span checkAvailability.parsePlayability start=3.586 took=11.3ms thread=bg
+YTK    3.598 videoInfos begin
+YTK    3.603 span ageRestricted.regex start=3.598 took=5.1ms thread=bg
+YTK    3.613 span jsURL.extract start=3.603 took=10.6ms thread=bg
+YTK    3.613 jsURL /s/player/6a2b8527/tv-player-ias.vflset/tv-player-ias.js
+YTK    3.613 playerJS static cache miss
+YTK    3.613 net-begin playerJS GET youtube.com/s/player/6a2b8527/tv-player-ias.vflset/tv-player-ias.js
+YTK    3.872 net-metrics playerJS taskInterval=258.8ms redirects=1 transactions=2
+YTK    3.872 net-tx playerJS#0 fetch=localCache status=301 host=youtube.com proto=- reused=false dns=- connect=- tls=- fetchStart→reqStart=0.0ms reqStart→firstByte=0.1ms firstByte→end=0.0ms total=0.2ms reqBody=0 respHeaderBytes=0 respBodyWire=0 respBodyDecoded=0 remote=-
+YTK    3.872 net-tx playerJS#1 fetch=network status=200 host=www.youtube.com proto=h3 reused=true dns=- connect=- tls=- fetchStart→reqStart=0.9ms reqStart→firstByte=64.7ms firstByte→end=192.7ms total=258.3ms reqBody=0 respHeaderBytes=324 respBodyWire=705921 respBodyDecoded=2728611 remote=142.251.151.4
+YTK    3.873 net-end playerJS start=3.613 took=259.3ms status=200 finalHost=www.youtube.com bytes=2728611 content-encoding=br cache-control=public, max-age=31536000 age=281985
+YTK    3.873 span playerJS.decodeUTF8 start=3.873 took=0.2ms thread=bg
+YTK    3.877 span sts.regex start=3.873 took=4.1ms thread=bg
+YTK    3.877 sts=20796
+YTK    3.911 span ytcfg.parse start=3.877 took=34.2ms thread=bg
+YTK    3.912 net-begin innertube/player:visionOS POST www.youtube.com/youtubei/v1/player
+YTK    3.912 net-begin innertube/player:tvSamsung POST www.youtube.com/youtubei/v1/player
+YTK    3.912 net-begin innertube/player:web POST www.youtube.com/youtubei/v1/player
+YTK    4.022 net-metrics innertube/player:visionOS taskInterval=110.0ms redirects=0 transactions=1
+YTK    4.022 net-tx innertube/player:visionOS#0 fetch=network status=200 host=www.youtube.com proto=h3 reused=true dns=- connect=- tls=- fetchStart→reqStart=1.7ms reqStart→firstByte=107.1ms firstByte→end=0.3ms total=109.1ms reqBody=0 respHeaderBytes=118 respBodyWire=14883 respBodyDecoded=82259 remote=142.251.151.4
+YTK    4.022 net-end innertube/player:visionOS start=3.912 took=110.2ms status=200 finalHost=www.youtube.com bytes=82259 content-encoding=br cache-control=- age=-
+YTK    4.022 span innertube.decode:visionOS (82259 bytes) start=4.022 took=0.4ms thread=bg
+YTK    4.022 player-response client=visionOS status=OK reason=- videoId=M7lc1UVf-VE streamingData=true formats=0 adaptive=25 withURL=25 withSignatureCipher=0 withNParam=0 itag140=true hls=true hlsKeys=manifest.googlevideo.com/api/manifest/hls_variant keys=expire,ei,ip,id,source,requiressl,xpc,playback_host,cps,met,mh,mm,mn,ms,mv,mvi,pl,rms,hfr,force_finished,demuxed,tts_caps,maudio,pcm2,initcwndbps,bui,spc,vprv,go,rqh,epbp,mt,fvip,nvgoi,short_key,ncsapi,keepalive,fexp,dover,itag,playlist_type,sparams,sig,lsparams,lsig,file query=false availableIn=-0.0s sts=20796
+YTK    4.023 net-metrics innertube/player:web taskInterval=111.5ms redirects=0 transactions=2
+YTK    4.023 net-tx innertube/player:web#0 fetch=localCache status=200 host=www.youtube.com proto=- reused=false dns=- connect=- tls=- fetchStart→reqStart=0.0ms reqStart→firstByte=0.9ms firstByte→end=0.0ms total=0.9ms reqBody=0 respHeaderBytes=0 respBodyWire=0 respBodyDecoded=0 remote=-
+YTK    4.023 net-tx innertube/player:web#1 fetch=network status=200 host=www.youtube.com proto=h3 reused=true dns=- connect=- tls=- fetchStart→reqStart=1.7ms reqStart→firstByte=108.9ms firstByte→end=0.2ms total=110.8ms reqBody=0 respHeaderBytes=23 respBodyWire=11794 respBodyDecoded=47614 remote=142.251.151.4
+YTK    4.023 net-end innertube/player:web start=3.912 took=111.7ms status=200 finalHost=www.youtube.com bytes=47614 content-encoding=br cache-control=- age=-
+YTK    4.024 span innertube.decode:web (47614 bytes) start=4.023 took=0.2ms thread=bg
+YTK    4.024 player-response client=web status=OK reason=- videoId=M7lc1UVf-VE streamingData=true formats=0 adaptive=27 withURL=0 withSignatureCipher=0 withNParam=0 itag140=true hls=false hlsKeys=- availableIn=-0.0s sts=20796
+YTK    4.031 net-metrics innertube/player:tvSamsung taskInterval=119.5ms redirects=0 transactions=2
+YTK    4.032 net-tx innertube/player:tvSamsung#0 fetch=localCache status=200 host=www.youtube.com proto=- reused=false dns=- connect=- tls=- fetchStart→reqStart=0.0ms reqStart→firstByte=0.7ms firstByte→end=0.0ms total=0.7ms reqBody=0 respHeaderBytes=0 respBodyWire=0 respBodyDecoded=0 remote=-
+YTK    4.032 net-tx innertube/player:tvSamsung#1 fetch=network status=200 host=www.youtube.com proto=h3 reused=true dns=- connect=- tls=- fetchStart→reqStart=1.5ms reqStart→firstByte=116.4ms firstByte→end=1.3ms total=119.3ms reqBody=0 respHeaderBytes=22 respBodyWire=7708 respBodyDecoded=56130 remote=142.251.151.4
+YTK    4.032 net-end innertube/player:tvSamsung start=3.912 took=120.0ms status=200 finalHost=www.youtube.com bytes=56130 content-encoding=br cache-control=- age=-
+YTK    4.032 span innertube.decode:tvSamsung (56130 bytes) start=4.032 took=0.2ms thread=bg
+YTK    4.032 player-response client=tvSamsung status=OK reason=- videoId=M7lc1UVf-VE streamingData=true formats=1 adaptive=27 withURL=28 withSignatureCipher=0 withNParam=28 itag140=true hls=false hlsKeys=- availableIn=-0.0s sts=20796
+YTK    4.032 videoInfos end clients=["tvSamsung", "visionOS", "web"] errors=0
+YTK    4.032 streams: videoInfos=["tvSamsung", "visionOS", "web"] withStreamingData=["tvSamsung", "visionOS", "web"]
+YTK    4.033 span solver.init.JSContext start=4.033 took=0.3ms thread=bg
+YTK    4.035 span solver.init.read meriyah.umd.js start=4.034 took=0.3ms thread=bg
+YTK    4.037 span solver.init.eval meriyah.umd.js (328424 bytes) start=4.035 took=2.7ms thread=bg
+YTK    4.037 span solver.init.read astring.umd.js start=4.037 took=0.2ms thread=bg
+YTK    4.038 span solver.init.eval astring.umd.js (18221 bytes) start=4.037 took=0.3ms thread=bg
+YTK    4.038 span solver.init.read yt_ejs_helper.js start=4.038 took=0.2ms thread=bg
+YTK    4.040 span solver.init.eval yt_ejs_helper.js (23941 bytes) start=4.038 took=1.7ms thread=bg
+YTK    4.040 solver.init total=6.8ms
+YTK    4.041 applySignature client=tvSamsung formats=28 nInputs=28 uniqueN=2 sigInputs=0
+YTK    4.050 span solver.solve.jsonEncodeInput start=4.041 took=8.8ms thread=bg
+YTK    4.051 span solver.solve.setObject (2787904 bytes) start=4.050 took=1.1ms thread=bg
+YTK    5.269 span solver.solve.evaluate(jsc.default) type=player start=4.051 took=1218.4ms thread=bg
+YTK    5.269 solver.solve.js-phases {"parseMs":896,"modifyMs":7,"solutionsMs":67,"generateMs":177,"playerChars":2728611,"preprocessedChars":3967150,"preprocessTotalMs":1147,"getFromPreparedMs":63,"challenges":"n:28,sig:0","solveChallengesMs":6}
+YTK    5.269 span solver.solve.resultToString start=5.269 took=0.0ms thread=bg
+YTK    5.270 span solver.solve.decodeResponse (162 bytes) start=5.269 took=0.1ms thread=bg
+YTK    5.271 applySignature client=tvSamsung total=1239.2ms
+YTK    5.272 span solver.init.JSContext start=5.272 took=0.1ms thread=bg
+YTK    5.273 span solver.init.read meriyah.umd.js start=5.273 took=0.1ms thread=bg
+YTK    5.277 span solver.init.eval meriyah.umd.js (328424 bytes) start=5.273 took=4.2ms thread=bg
+YTK    5.277 span solver.init.read astring.umd.js start=5.277 took=0.3ms thread=bg
+YTK    5.278 span solver.init.eval astring.umd.js (18221 bytes) start=5.277 took=0.8ms thread=bg
+YTK    5.278 span solver.init.read yt_ejs_helper.js start=5.278 took=0.1ms thread=bg
+YTK    5.280 span solver.init.eval yt_ejs_helper.js (23941 bytes) start=5.278 took=1.9ms thread=bg
+YTK    5.280 solver.init total=8.3ms
+YTK    5.282 applySignature client=visionOS formats=25 nInputs=0 uniqueN=0 sigInputs=0
+YTK    5.292 span solver.solve.jsonEncodeInput start=5.282 took=10.1ms thread=bg
+YTK    5.293 span solver.solve.setObject (2787317 bytes) start=5.292 took=1.4ms thread=bg
+YTK    6.595 span solver.solve.evaluate(jsc.default) type=player start=5.293 took=1301.3ms thread=bg
+YTK    6.595 solver.solve.js-phases {"parseMs":991,"modifyMs":6,"solutionsMs":64,"generateMs":182,"playerChars":2728611,"preprocessedChars":3967150,"preprocessTotalMs":1243,"getFromPreparedMs":54,"challenges":"n:0,sig:0","solveChallengesMs":0}
+YTK    6.595 span solver.solve.resultToString start=6.595 took=0.0ms thread=bg
+YTK    6.595 span solver.solve.decodeResponse (87 bytes) start=6.595 took=0.0ms thread=bg
+YTK    6.596 applySignature client=visionOS total=1324.1ms
+YTK    6.597 span solver.init.JSContext start=6.597 took=0.1ms thread=bg
+YTK    6.597 span solver.init.read meriyah.umd.js start=6.597 took=0.1ms thread=bg
+YTK    6.600 span solver.init.eval meriyah.umd.js (328424 bytes) start=6.597 took=2.7ms thread=bg
+YTK    6.600 span solver.init.read astring.umd.js start=6.600 took=0.1ms thread=bg
+YTK    6.600 span solver.init.eval astring.umd.js (18221 bytes) start=6.600 took=0.3ms thread=bg
+YTK    6.600 span solver.init.read yt_ejs_helper.js start=6.600 took=0.0ms thread=bg
+YTK    6.602 span solver.init.eval yt_ejs_helper.js (23941 bytes) start=6.600 took=1.6ms thread=bg
+YTK    6.602 solver.init total=5.3ms
+YTK    6.602 applySignature client=web formats=27 nInputs=0 uniqueN=0 sigInputs=0
+YTK    6.610 span solver.solve.jsonEncodeInput start=6.602 took=8.1ms thread=bg
+YTK    6.611 span solver.solve.setObject (2787317 bytes) start=6.610 took=0.9ms thread=bg
+YTK    7.904 span solver.solve.evaluate(jsc.default) type=player start=6.611 took=1293.3ms thread=bg
+YTK    7.904 solver.solve.js-phases {"parseMs":967,"modifyMs":5,"solutionsMs":65,"generateMs":184,"playerChars":2728611,"preprocessedChars":3967150,"preprocessTotalMs":1221,"getFromPreparedMs":70,"challenges":"n:0,sig:0","solveChallengesMs":0}
+YTK    7.905 span solver.solve.resultToString start=7.905 took=0.0ms thread=bg
+YTK    7.905 span solver.solve.decodeResponse (87 bytes) start=7.905 took=0.0ms thread=bg
+YTK    7.905 applySignature client=web total=1308.1ms
+YTK    7.905 streams end count=21
+YTK    7.905 livestreams begin
+YTK    7.905 livestreams end count=1 fromClients=["visionOS"]
+YTK    7.905 RESULT extraction#0 id=M7lc1UVf-VE instance=new what=both total=7904.8ms streamsCall=7904.7ms livestreamsCall=0.1ms streams=21 hls=1 itag140AvailableIn=-3.9s
+YTK    8.336 jit-probe 20M-iteration JS loop took 430ms (JIT ≈ tens of ms, interpreter-only ≈ 1 s+)
+# exit=0

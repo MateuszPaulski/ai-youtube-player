@@ -1,0 +1,140 @@
+# 2026-12-15 14:05:36 /Users/USER/Projects/yt-player/.claude/worktrees/agent-a255a5d9634d9db3b/build/Build/Products/Release/YTPlayer.app/Contents/MacOS/YTPlayer -ytkBench 3
+YTK 18446744073.710 env pid=87973 processAge=0.021s exe=Contents/MacOS/YTPlayer bundleID=local.yt-player.StartTimeProfile home=/Users/USER/Library/Containers/local.yt-player.StartTimeProfile/Data sandboxContainer=local.yt-player.StartTimeProfile codeFlags=0x10002(runtime) entitlements=[com.apple.security.app-sandbox,com.apple.security.network.client] JSC_useJIT=unset
+YTK    0.001 bench player.js=2728611 bytes n=27 sig=27 from client=tvSamsung
+YTK    0.001 span solver.init.JSContext start=0.001 took=0.3ms thread=bg
+YTK    0.005 span solver.init.read meriyah.umd.js start=0.005 took=0.4ms thread=bg
+YTK    0.008 span solver.init.eval meriyah.umd.js (328424 bytes) start=0.005 took=2.8ms thread=bg
+YTK    0.008 span solver.init.read astring.umd.js start=0.008 took=0.3ms thread=bg
+YTK    0.009 span solver.init.eval astring.umd.js (18221 bytes) start=0.008 took=0.3ms thread=bg
+YTK    0.009 span solver.init.read yt_ejs_helper.js start=0.009 took=0.3ms thread=bg
+YTK    0.011 span solver.init.eval yt_ejs_helper.js (23941 bytes) start=0.009 took=1.8ms thread=bg
+YTK    0.011 solver.init total=9.8ms
+YTK    0.022 span solver.solve.jsonEncodeInput start=0.011 took=10.9ms thread=bg
+YTK    0.023 span solver.solve.setObject (2790866 bytes) start=0.022 took=1.1ms thread=bg
+YTK    1.296 span solver.solve.evaluate(jsc.default) type=player start=0.023 took=1272.8ms thread=bg
+YTK    1.296 solver.solve.js-phases {"parseMs":962,"modifyMs":4,"solutionsMs":58,"generateMs":184,"playerChars":2728611,"preprocessedChars":3967150,"preprocessTotalMs":1208,"getFromPreparedMs":54,"challenges":"n:27,sig:27","solveChallengesMs":8}
+YTK    1.296 span solver.solve.resultToString start=1.296 took=0.0ms thread=bg
+YTK    1.296 span solver.solve.decodeResponse (5994 bytes) start=1.296 took=0.2ms thread=bg
+YTK    1.296 bench#0 A fresh solver + full preprocess (YouTubeKit today, per client): init=10.8ms solve=1285.3ms total=1296.1ms
+YTK    1.306 span solver.solve.jsonEncodeInput start=1.296 took=9.9ms thread=bg
+YTK    1.307 span solver.solve.setObject (2790865 bytes) start=1.306 took=0.5ms thread=bg
+YTK    2.617 span solver.solve.evaluate(jsc.default) type=player start=1.307 took=1310.6ms thread=bg
+YTK    2.617 solver.solve.js-phases {"parseMs":982,"modifyMs":5,"solutionsMs":59,"generateMs":178,"playerChars":2728611,"preprocessedChars":3967150,"preprocessTotalMs":1224,"getFromPreparedMs":61,"challenges":"n:27,sig:27","solveChallengesMs":5}
+YTK    2.618 span solver.solve.resultToString start=2.617 took=0.8ms thread=bg
+YTK    2.639 span solver.solve.decodeResponse (4137031 bytes) start=2.625 took=14.0ms thread=bg
+YTK    2.639 bench#0 A' same context, full preprocess again: 1342.9ms preprocessed=3967162 bytes
+YTK    2.652 span solver.solve.jsonEncodeInput start=2.639 took=13.3ms thread=bg
+YTK    2.664 span solver.solve.setObject (4136854 bytes) start=2.652 took=12.0ms thread=bg
+YTK    2.679 span solver.solve.evaluate(jsc.default) type=preprocessed_player start=2.664 took=14.5ms thread=bg
+YTK    2.679 solver.solve.js-phases {"preprocessTotalMs":0,"getFromPreparedMs":4,"challenges":"n:27,sig:27","solveChallengesMs":5}
+YTK    2.679 span solver.solve.resultToString start=2.679 took=0.0ms thread=bg
+YTK    2.679 span solver.solve.decodeResponse (5994 bytes) start=2.679 took=0.1ms thread=bg
+YTK    2.679 bench#0 B same context, solve from cached preprocessed player: 40.1ms
+YTK    2.680 span solver.init.JSContext start=2.679 took=0.3ms thread=bg
+YTK    2.680 span solver.init.read meriyah.umd.js start=2.680 took=0.1ms thread=bg
+YTK    2.683 span solver.init.eval meriyah.umd.js (328424 bytes) start=2.680 took=2.8ms thread=bg
+YTK    2.683 span solver.init.read astring.umd.js start=2.683 took=0.1ms thread=bg
+YTK    2.683 span solver.init.eval astring.umd.js (18221 bytes) start=2.683 took=0.3ms thread=bg
+YTK    2.683 span solver.init.read yt_ejs_helper.js start=2.683 took=0.0ms thread=bg
+YTK    2.685 span solver.init.eval yt_ejs_helper.js (23941 bytes) start=2.683 took=1.7ms thread=bg
+YTK    2.685 solver.init total=5.7ms
+YTK    2.698 span solver.solve.jsonEncodeInput start=2.685 took=13.0ms thread=bg
+YTK    2.709 span solver.solve.setObject (4136854 bytes) start=2.698 took=10.4ms thread=bg
+YTK    2.764 span solver.solve.evaluate(jsc.default) type=preprocessed_player start=2.709 took=55.4ms thread=bg
+YTK    2.764 solver.solve.js-phases {"preprocessTotalMs":0,"getFromPreparedMs":43,"challenges":"n:27,sig:27","solveChallengesMs":5}
+YTK    2.764 span solver.solve.resultToString start=2.764 took=0.0ms thread=bg
+YTK    2.764 span solver.solve.decodeResponse (5994 bytes) start=2.764 took=0.1ms thread=bg
+YTK    2.764 bench#0 C new context, solve from cached preprocessed player: init=5.9ms solve=79.2ms
+YTK    2.764 bench#0 results identical across A/A'/B/C: true (n solved=2 sig solved=27)
+YTK    0.000 span solver.init.JSContext start=0.000 took=0.1ms thread=bg
+YTK    0.001 span solver.init.read meriyah.umd.js start=0.000 took=0.1ms thread=bg
+YTK    0.003 span solver.init.eval meriyah.umd.js (328424 bytes) start=0.001 took=2.5ms thread=bg
+YTK    0.003 span solver.init.read astring.umd.js start=0.003 took=0.0ms thread=bg
+YTK    0.003 span solver.init.eval astring.umd.js (18221 bytes) start=0.003 took=0.3ms thread=bg
+YTK    0.003 span solver.init.read yt_ejs_helper.js start=0.003 took=0.0ms thread=bg
+YTK    0.005 span solver.init.eval yt_ejs_helper.js (23941 bytes) start=0.003 took=1.6ms thread=bg
+YTK    0.005 solver.init total=4.9ms
+YTK    0.013 span solver.solve.jsonEncodeInput start=0.005 took=8.1ms thread=bg
+YTK    0.014 span solver.solve.setObject (2790866 bytes) start=0.013 took=0.8ms thread=bg
+YTK    1.281 span solver.solve.evaluate(jsc.default) type=player start=0.014 took=1266.5ms thread=bg
+YTK    1.281 solver.solve.js-phases {"parseMs":966,"modifyMs":5,"solutionsMs":60,"generateMs":174,"playerChars":2728611,"preprocessedChars":3967150,"preprocessTotalMs":1205,"getFromPreparedMs":51,"challenges":"n:27,sig:27","solveChallengesMs":8}
+YTK    1.281 span solver.solve.resultToString start=1.281 took=0.0ms thread=bg
+YTK    1.281 span solver.solve.decodeResponse (5994 bytes) start=1.281 took=0.1ms thread=bg
+YTK    1.281 bench#1 A fresh solver + full preprocess (YouTubeKit today, per client): init=5.1ms solve=1275.7ms total=1280.8ms
+YTK    1.290 span solver.solve.jsonEncodeInput start=1.281 took=9.7ms thread=bg
+YTK    1.291 span solver.solve.setObject (2790865 bytes) start=1.290 took=0.6ms thread=bg
+YTK    2.595 span solver.solve.evaluate(jsc.default) type=player start=1.291 took=1303.8ms thread=bg
+YTK    2.595 solver.solve.js-phases {"parseMs":983,"modifyMs":4,"solutionsMs":62,"generateMs":170,"playerChars":2728611,"preprocessedChars":3967150,"preprocessTotalMs":1219,"getFromPreparedMs":60,"challenges":"n:27,sig:27","solveChallengesMs":6}
+YTK    2.596 span solver.solve.resultToString start=2.595 took=1.2ms thread=bg
+YTK    2.616 span solver.solve.decodeResponse (4137031 bytes) start=2.602 took=13.6ms thread=bg
+YTK    2.616 bench#1 A' same context, full preprocess again: 1335.3ms preprocessed=3967162 bytes
+YTK    2.631 span solver.solve.jsonEncodeInput start=2.616 took=14.4ms thread=bg
+YTK    2.643 span solver.solve.setObject (4136854 bytes) start=2.631 took=12.5ms thread=bg
+YTK    2.657 span solver.solve.evaluate(jsc.default) type=preprocessed_player start=2.643 took=13.6ms thread=bg
+YTK    2.657 solver.solve.js-phases {"preprocessTotalMs":0,"getFromPreparedMs":4,"challenges":"n:27,sig:27","solveChallengesMs":5}
+YTK    2.657 span solver.solve.resultToString start=2.657 took=0.0ms thread=bg
+YTK    2.657 span solver.solve.decodeResponse (5994 bytes) start=2.657 took=0.1ms thread=bg
+YTK    2.657 bench#1 B same context, solve from cached preprocessed player: 40.7ms
+YTK    2.657 span solver.init.JSContext start=2.657 took=0.1ms thread=bg
+YTK    2.658 span solver.init.read meriyah.umd.js start=2.657 took=0.1ms thread=bg
+YTK    2.660 span solver.init.eval meriyah.umd.js (328424 bytes) start=2.658 took=2.4ms thread=bg
+YTK    2.660 span solver.init.read astring.umd.js start=2.660 took=0.0ms thread=bg
+YTK    2.660 span solver.init.eval astring.umd.js (18221 bytes) start=2.660 took=0.4ms thread=bg
+YTK    2.661 span solver.init.read yt_ejs_helper.js start=2.660 took=0.1ms thread=bg
+YTK    2.662 span solver.init.eval yt_ejs_helper.js (23941 bytes) start=2.661 took=1.7ms thread=bg
+YTK    2.662 solver.init total=5.2ms
+YTK    2.676 span solver.solve.jsonEncodeInput start=2.662 took=14.1ms thread=bg
+YTK    2.687 span solver.solve.setObject (4136854 bytes) start=2.676 took=10.4ms thread=bg
+YTK    2.742 span solver.solve.evaluate(jsc.default) type=preprocessed_player start=2.687 took=54.9ms thread=bg
+YTK    2.742 solver.solve.js-phases {"preprocessTotalMs":0,"getFromPreparedMs":43,"challenges":"n:27,sig:27","solveChallengesMs":6}
+YTK    2.742 span solver.solve.resultToString start=2.742 took=0.0ms thread=bg
+YTK    2.742 span solver.solve.decodeResponse (5994 bytes) start=2.742 took=0.1ms thread=bg
+YTK    2.742 bench#1 C new context, solve from cached preprocessed player: init=5.4ms solve=79.8ms
+YTK    2.742 bench#1 results identical across A/A'/B/C: true (n solved=2 sig solved=27)
+YTK    0.000 span solver.init.JSContext start=0.000 took=0.1ms thread=bg
+YTK    0.001 span solver.init.read meriyah.umd.js start=0.001 took=0.1ms thread=bg
+YTK    0.003 span solver.init.eval meriyah.umd.js (328424 bytes) start=0.001 took=2.5ms thread=bg
+YTK    0.003 span solver.init.read astring.umd.js start=0.003 took=0.1ms thread=bg
+YTK    0.004 span solver.init.eval astring.umd.js (18221 bytes) start=0.003 took=0.3ms thread=bg
+YTK    0.004 span solver.init.read yt_ejs_helper.js start=0.004 took=0.0ms thread=bg
+YTK    0.005 span solver.init.eval yt_ejs_helper.js (23941 bytes) start=0.004 took=1.7ms thread=bg
+YTK    0.005 solver.init total=5.2ms
+YTK    0.014 span solver.solve.jsonEncodeInput start=0.005 took=8.2ms thread=bg
+YTK    0.015 span solver.solve.setObject (2790866 bytes) start=0.014 took=0.9ms thread=bg
+YTK    1.296 span solver.solve.evaluate(jsc.default) type=player start=0.015 took=1281.8ms thread=bg
+YTK    1.296 solver.solve.js-phases {"parseMs":970,"modifyMs":4,"solutionsMs":60,"generateMs":180,"playerChars":2728611,"preprocessedChars":3967150,"preprocessTotalMs":1214,"getFromPreparedMs":55,"challenges":"n:27,sig:27","solveChallengesMs":10}
+YTK    1.296 span solver.solve.resultToString start=1.296 took=0.0ms thread=bg
+YTK    1.297 span solver.solve.decodeResponse (5994 bytes) start=1.296 took=0.1ms thread=bg
+YTK    1.297 bench#2 A fresh solver + full preprocess (YouTubeKit today, per client): init=5.4ms solve=1291.2ms total=1296.5ms
+YTK    1.306 span solver.solve.jsonEncodeInput start=1.297 took=9.3ms thread=bg
+YTK    1.306 span solver.solve.setObject (2790865 bytes) start=1.306 took=0.5ms thread=bg
+YTK    2.673 span solver.solve.evaluate(jsc.default) type=player start=1.306 took=1366.8ms thread=bg
+YTK    2.673 solver.solve.js-phases {"parseMs":975,"modifyMs":5,"solutionsMs":58,"generateMs":188,"playerChars":2728611,"preprocessedChars":3967150,"preprocessTotalMs":1226,"getFromPreparedMs":53,"challenges":"n:27,sig:27","solveChallengesMs":8}
+YTK    2.675 span solver.solve.resultToString start=2.673 took=1.6ms thread=bg
+YTK    2.695 span solver.solve.decodeResponse (4137031 bytes) start=2.682 took=13.0ms thread=bg
+YTK    2.695 bench#2 A' same context, full preprocess again: 1398.3ms preprocessed=3967162 bytes
+YTK    2.709 span solver.solve.jsonEncodeInput start=2.695 took=14.1ms thread=bg
+YTK    2.719 span solver.solve.setObject (4136854 bytes) start=2.709 took=9.5ms thread=bg
+YTK    2.735 span solver.solve.evaluate(jsc.default) type=preprocessed_player start=2.719 took=16.4ms thread=bg
+YTK    2.735 solver.solve.js-phases {"preprocessTotalMs":0,"getFromPreparedMs":5,"challenges":"n:27,sig:27","solveChallengesMs":4}
+YTK    2.735 span solver.solve.resultToString start=2.735 took=0.0ms thread=bg
+YTK    2.735 span solver.solve.decodeResponse (5994 bytes) start=2.735 took=0.1ms thread=bg
+YTK    2.735 bench#2 B same context, solve from cached preprocessed player: 40.3ms
+YTK    2.735 span solver.init.JSContext start=2.735 took=0.1ms thread=bg
+YTK    2.736 span solver.init.read meriyah.umd.js start=2.736 took=0.1ms thread=bg
+YTK    2.739 span solver.init.eval meriyah.umd.js (328424 bytes) start=2.736 took=2.7ms thread=bg
+YTK    2.739 span solver.init.read astring.umd.js start=2.739 took=0.1ms thread=bg
+YTK    2.739 span solver.init.eval astring.umd.js (18221 bytes) start=2.739 took=0.3ms thread=bg
+YTK    2.739 span solver.init.read yt_ejs_helper.js start=2.739 took=0.0ms thread=bg
+YTK    2.741 span solver.init.eval yt_ejs_helper.js (23941 bytes) start=2.739 took=1.6ms thread=bg
+YTK    2.741 solver.init total=5.4ms
+YTK    2.754 span solver.solve.jsonEncodeInput start=2.741 took=13.4ms thread=bg
+YTK    2.763 span solver.solve.setObject (4136854 bytes) start=2.754 took=8.9ms thread=bg
+YTK    2.817 span solver.solve.evaluate(jsc.default) type=preprocessed_player start=2.763 took=54.0ms thread=bg
+YTK    2.817 solver.solve.js-phases {"preprocessTotalMs":0,"getFromPreparedMs":43,"challenges":"n:27,sig:27","solveChallengesMs":5}
+YTK    2.817 span solver.solve.resultToString start=2.817 took=0.0ms thread=bg
+YTK    2.817 span solver.solve.decodeResponse (5994 bytes) start=2.817 took=0.1ms thread=bg
+YTK    2.817 bench#2 C new context, solve from cached preprocessed player: init=5.6ms solve=76.6ms
+YTK    2.817 bench#2 results identical across A/A'/B/C: true (n solved=2 sig solved=27)
+YTK    3.205 jit-probe 20M-iteration JS loop took 388ms (JIT ≈ tens of ms, interpreter-only ≈ 1 s+)
+# exit=0

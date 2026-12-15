@@ -1,0 +1,29 @@
+# 2026-12-15 14:09:31 /Users/USER/Projects/yt-player/.claude/worktrees/agent-a255a5d9634d9db3b/build/Build/Products/Release/YTPlayer.app/Contents/MacOS/YTPlayer -ytkProfile dQw4w9WgXcQ -ytkWhat livestreams -ytkClients visionOS -ytkSkipSTS 1 -ytkNoWatch 1 -ytkProbe 1
+YTK 18446744073.710 env pid=6219 processAge=0.053s exe=Contents/MacOS/YTPlayer bundleID=local.yt-player.StartTimeProfile home=/Users/USER/Library/Containers/local.yt-player.StartTimeProfile/Data sandboxContainer=local.yt-player.StartTimeProfile codeFlags=0x10002(runtime) entitlements=[com.apple.security.app-sandbox,com.apple.security.network.client] JSC_useJIT=unset
+YTK    0.000 extraction#0 begin id=dQw4w9WgXcQ instance=new what=livestreams skipSTS=true noWatch=true clients=["visionOS"]
+YTK    0.000 livestreams begin
+YTK    0.000 videoInfos begin
+YTK    0.000 sts skipped (experiment)
+YTK    0.000 ytcfg skipped (experiment: no watch page)
+YTK    0.002 net-begin innertube/player:visionOS POST www.youtube.com/youtubei/v1/player
+YTK    0.154 net-metrics innertube/player:visionOS taskInterval=150.1ms redirects=0 transactions=2
+YTK    0.154 net-tx innertube/player:visionOS#0 fetch=localCache status=200 host=www.youtube.com proto=- reused=false dns=- connect=- tls=- fetchStart→reqStart=0.0ms reqStart→firstByte=6.8ms firstByte→end=0.0ms total=6.9ms reqBody=0 respHeaderBytes=0 respBodyWire=0 respBodyDecoded=0 remote=-
+YTK    0.154 net-tx innertube/player:visionOS#1 fetch=network status=200 host=www.youtube.com proto=h3 reused=false dns=1.0ms connect=50.0ms tls=49.0ms fetchStart→reqStart=68.5ms reqStart→firstByte=75.0ms firstByte→end=2.1ms total=145.6ms reqBody=0 respHeaderBytes=175 respBodyWire=15790 respBodyDecoded=87991 remote=142.251.153.4
+YTK    0.154 net-end innertube/player:visionOS start=0.002 took=151.9ms status=200 finalHost=www.youtube.com bytes=87991 content-encoding=br cache-control=- age=-
+YTK    0.154 span innertube.decode:visionOS (87991 bytes) start=0.154 took=0.4ms thread=bg
+YTK    0.155 player-response client=visionOS status=OK reason=- videoId=dQw4w9WgXcQ streamingData=true formats=0 adaptive=27 withURL=27 withSignatureCipher=0 withNParam=0 itag140=true hls=true hlsKeys=manifest.googlevideo.com/api/manifest/hls_variant keys=expire,ei,ip,id,source,requiressl,xpc,playback_host,cps,met,mh,mm,mn,ms,mv,mvi,pl,rms,hfr,demuxed,tts_caps,maudio,pcm2,initcwndbps,bui,spc,vprv,go,rqh,epbp,mt,fvip,nvgoi,short_key,ncsapi,keepalive,fexp,dover,itag,playlist_type,sparams,sig,lsparams,lsig,file query=false availableIn=-0.0s sts=nil
+YTK    0.155 videoInfos end clients=["visionOS"] errors=0
+YTK    0.155 livestreams end count=1 fromClients=["visionOS"]
+YTK    0.155 RESULT extraction#0 id=dQw4w9WgXcQ instance=new what=livestreams total=154.7ms streamsCall=0.0ms livestreamsCall=154.7ms streams=-1 hls=1 itag140AvailableIn=-
+YTK    0.155 net-begin probe:hlsManifest GET manifest.googlevideo.com/api/manifest/hls_variant/expire/1797361771/ei/Czwha6fXI9-Xhc4Ps5KfiQM/ip/REDACTED-IP/id/750c38c3d5a05dc4/source/youtube/requiressl/yes/xpc/EgVo2aDSNQ==/playback_host/rr5---sn-f5f7lnl7.googlevideo.com/cps/1249/met/1797340171,/mh/7c/mm/18,29/mn/sn-f5f7lnl7,sn-f5fz7n7s/ms/aub,rdu/mv/m/mvi/5/pl/21/rms/aub,aub/hfr/1/demuxed/1/tts_caps/1/maudio/1/pcm2/no/initcwndbps/3648375/bui/AZFAFb-KsTG_HFcrxnNWYoBPQ43NOa3cQNOHhMGf3SfjQqqH5OAaLejW0Vaa58DTU4Jw6cYqDOtCwLaM/spc/nfZ8ZshKeS5t5avwdrMRjQcMYC_-3F-Eyflt8Olb-FBv8HqQLCE16iCJ7DcImWrKok-i/vprv/1/go/1/rqh/5/epbp/1/mt/1797339711/fvip/2/nvgoi/1/short_key/1/ncsapi/1/keepalive/yes/fexp/51565116/dover/13/itag/0/playlist_type/DVR/sparams/expire,ei,ip,id,source,requiressl,xpc,hfr,demuxed,tts_caps,maudio,pcm2,bui,spc,vprv,go,rqh,itag,playlist_type/sig/AE0s2JYwRQIhAON0q4QOJmw4M7SmhpwUsyPKjNKwT2ajFUzWcOnyn6AvAiB3EEzGiLye1yURvYsj0nlrfZ9a989A1HBIfSMcJ97bpA==/lsparams/playback_host,cps,met,mh,mm,mn,ms,mv,mvi,pl,rms,initcwndbps/lsig/APaTxxMwRgIhAPzpd77dqUojj-voiA8f6glfRcp60-NH1-Ov-p4Dl6s1AiEA-X3hW6EX9UsxiTdhOyYao8ckj7NHL74L4prrzVgN3MU=/file/index.m3u8
+YTK    0.368 net-metrics probe:hlsManifest taskInterval=212.8ms redirects=0 transactions=1
+YTK    0.368 net-tx probe:hlsManifest#0 fetch=network status=200 host=manifest.googlevideo.com proto=h3 reused=false dns=0.0ms connect=72.0ms tls=71.0ms fetchStart→reqStart=73.9ms reqStart→firstByte=137.0ms firstByte→end=1.3ms total=212.2ms reqBody=0 respHeaderBytes=240 respBodyWire=5711 respBodyDecoded=33597 remote=142.250.120.190
+YTK    0.368 net-end probe:hlsManifest start=0.155 took=212.9ms status=200 finalHost=manifest.googlevideo.com bytes=33597 content-encoding=gzip cache-control=no-cache, must-revalidate age=-
+YTK    0.369 probe hls status=200 bytes=33597 variants=17 audioGroups=2
+YTK    0.369 net-begin probe:itag140:visionOS GET rr5---sn-f5f7lnl7.googlevideo.com/videoplayback
+YTK    0.511 net-metrics probe:itag140:visionOS taskInterval=142.0ms redirects=0 transactions=1
+YTK    0.511 net-tx probe:itag140:visionOS#0 fetch=network status=206 host=rr5---sn-f5f7lnl7.googlevideo.com proto=h3 reused=false dns=14.0ms connect=35.0ms tls=35.0ms fetchStart→reqStart=53.0ms reqStart→firstByte=87.5ms firstByte→end=1.3ms total=141.9ms reqBody=0 respHeaderBytes=307 respBodyWire=1027 respBodyDecoded=1024 remote=74.125.104.170
+YTK    0.511 net-end probe:itag140:visionOS start=0.369 took=142.1ms status=206 finalHost=rr5---sn-f5f7lnl7.googlevideo.com bytes=1024 content-encoding=- cache-control=private, max-age=21300 age=-
+YTK    0.511 probe itag140 client=visionOS raw URL (no JS) hasN=false status=206 bytes=1024 contentRange=bytes 0-1023/3449447 availableIn=-0.4s
+YTK    0.903 jit-probe 20M-iteration JS loop took 390ms (JIT ≈ tens of ms, interpreter-only ≈ 1 s+)
+# exit=0

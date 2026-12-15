@@ -1,4 +1,5 @@
 import SwiftUI
+import YouTubeKit
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) { Spike.shared.start() }
@@ -6,6 +7,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 }
 
 @main
+enum Entry {
+    static func main() {
+        // Profiling runs never create NSApplication: no window, no Dock icon, no focus change.
+        if YTKProfile.requested {
+            Task.detached { exit(await YTKProfile.runDriver()) }
+            dispatchMain()
+        }
+        YTPlayerApp.main()
+    }
+}
+
 struct YTPlayerApp: App {
     @NSApplicationDelegateAdaptor private var delegate: AppDelegate
     @State private var model = PlayerModel()

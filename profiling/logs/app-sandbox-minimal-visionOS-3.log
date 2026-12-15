@@ -1,0 +1,17 @@
+# 2026-12-15 14:09:41 /Users/USER/Projects/yt-player/.claude/worktrees/agent-a255a5d9634d9db3b/build/Build/Products/Release/YTPlayer.app/Contents/MacOS/YTPlayer -ytkProfile aqz-KE-bpKQ -ytkWhat livestreams -ytkClients visionOS -ytkSkipSTS 1 -ytkNoWatch 1 -ytkProbe 1
+YTK 18446744073.710 env pid=7200 processAge=0.020s exe=Contents/MacOS/YTPlayer bundleID=local.yt-player.StartTimeProfile home=/Users/USER/Library/Containers/local.yt-player.StartTimeProfile/Data sandboxContainer=local.yt-player.StartTimeProfile codeFlags=0x10002(runtime) entitlements=[com.apple.security.app-sandbox,com.apple.security.network.client] JSC_useJIT=unset
+YTK    0.000 extraction#0 begin id=aqz-KE-bpKQ instance=new what=livestreams skipSTS=true noWatch=true clients=["visionOS"]
+YTK    0.000 livestreams begin
+YTK    0.000 videoInfos begin
+YTK    0.000 sts skipped (experiment)
+YTK    0.000 ytcfg skipped (experiment: no watch page)
+YTK    0.002 net-begin innertube/player:visionOS POST www.youtube.com/youtubei/v1/player
+YTK    0.197 net-metrics innertube/player:visionOS taskInterval=193.4ms redirects=0 transactions=2
+YTK    0.197 net-tx innertube/player:visionOS#0 fetch=localCache status=200 host=www.youtube.com proto=- reused=false dns=- connect=- tls=- fetchStart→reqStart=0.0ms reqStart→firstByte=3.6ms firstByte→end=0.0ms total=3.7ms reqBody=0 respHeaderBytes=0 respBodyWire=0 respBodyDecoded=0 remote=-
+YTK    0.197 net-tx innertube/player:visionOS#1 fetch=network status=200 host=www.youtube.com proto=h3 reused=false dns=1.0ms connect=91.0ms tls=90.0ms fetchStart→reqStart=99.5ms reqStart→firstByte=90.0ms firstByte→end=1.6ms total=191.2ms reqBody=0 respHeaderBytes=174 respBodyWire=671 respBodyDecoded=855 remote=142.251.153.4
+YTK    0.197 net-end innertube/player:visionOS start=0.002 took=194.9ms status=200 finalHost=www.youtube.com bytes=855 content-encoding=br cache-control=- age=-
+YTK    0.197 span innertube.decode:visionOS (855 bytes) start=0.197 took=0.1ms thread=bg
+YTK    0.197 player-response client=visionOS status=LOGIN_REQUIRED reason=Sign in to confirm you’re not a bot videoId=- streamingData=false formats=0 adaptive=0 withURL=0 withSignatureCipher=0 withNParam=0 itag140=false hls=false hlsKeys=- availableIn=-0.0s sts=nil
+YTK    0.197 RESULT extraction#0 id=aqz-KE-bpKQ ERROR extractError
+YTK    0.588 jit-probe 20M-iteration JS loop took 390ms (JIT ≈ tens of ms, interpreter-only ≈ 1 s+)
+# exit=3

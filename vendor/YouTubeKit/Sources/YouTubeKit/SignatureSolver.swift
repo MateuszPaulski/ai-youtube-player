@@ -21,8 +21,10 @@ class SignatureSolver {
     
     init(js: String) throws {
         self.playerJS = js
+        let initStart = YTKProfile.now()
         
-        guard let context = JSContext(virtualMachine: vm) else {
+        let vm = self.vm
+        guard let context = YTKProfile.span("solver.init.JSContext", { JSContext(virtualMachine: vm) }) else {
             throw SignatureSolverError.contextCreationFailed
         }
         ctx = context
@@ -59,8 +61,8 @@ class SignatureSolver {
             guard let url = Bundle.module.url(forResource: name, withExtension: ext) else {
                 throw SignatureSolverError.resourceNotFound(name: name, extension: ext)
             }
-            let src = try String(contentsOf: url, encoding: .utf8)
-            ctx.evaluateScript(src)
+            let src = try YTKProfile.span("solver.init.read \(name).\(ext)") { try String(contentsOf: url, encoding: .utf8) }
+            YTKProfile.span("solver.init.eval \(name).\(ext) (\(src.utf8.count) bytes)") { _ = ctx.evaluateScript(src) }
         }
         try evalResource("meriyah", "umd.js")
         try evalResource("astring", "umd.js")
@@ -82,6 +84,7 @@ class SignatureSolver {
 
         // Load generated yt-ejs helper
         try evalResource("yt_ejs_helper", "js")
+        YTKProfile.log("solver.init total=\(YTKProfile.ms(YTKProfile.now() - initStart))")
     }
     
     private struct Request: Codable {
@@ -125,16 +128,17 @@ class SignatureSolver {
     private func solve(with input: Input) throws -> Response {
         let encoder = JSONEncoder()
         let decoder = JSONDecoder()
-        let json = try String(data: encoder.encode(input), encoding: .utf8)!
+        let json = try YTKProfile.span("solver.solve.jsonEncodeInput") { try String(data: encoder.encode(input), encoding: .utf8)! }
         
         // Call the solver exported by the global `jsc` module defined by yt-ejs
-        ctx.setObject(json, forKeyedSubscript: "swiftInput" as NSString)
-        let js = "JSON.stringify(jsc.default(JSON.parse(swiftInput)))"
-        guard let result = ctx.evaluateScript(js) else {
+        YTKProfile.span("solver.solve.setObject (\(json.utf8.count) bytes)") { ctx.setObject(json, forKeyedSubscript: "swiftInput" as NSString) }
+        let js = "globalThis.__ytkT = {}; JSON.stringify(jsc.default(JSON.parse(swiftInput)))"
+        guard let result = YTKProfile.span("solver.solve.evaluate(jsc.default) type=\(input.type.rawValue)", { ctx.evaluateScript(js) }) else {
             throw SignatureSolverError.evaluationFailed
         }
+        YTKProfile.log("solver.solve.js-phases \(ctx.evaluateScript("JSON.stringify(globalThis.__ytkT)")?.toString() ?? "-")")
         
-        guard let out = result.toString() else {
+        guard let out = YTKProfile.span("solver.solve.resultToString", { result.toString() }) else {
             throw SignatureSolverError.resultConversionFailed
         }
         
@@ -143,7 +147,7 @@ class SignatureSolver {
         }
         
         do {
-            return try decoder.decode(Response.self, from: data)
+            return try YTKProfile.span("solver.solve.decodeResponse (\(data.count) bytes)") { try decoder.decode(Response.self, from: data) }
         } catch {
             os_log("JSC output was: %{public}@", log: Self.log, type: .error, out)
             throw SignatureSolverError.jsonDecodingFailed(error)
@@ -162,6 +166,33 @@ class SignatureSolver {
         let sigMap: [String: String]
     }
     
+    /// Profiling: full preprocess on this context, returning the preprocessed player for reuse.
+    func profilePreprocess(request: SolveRequest) throws -> (SolveResponse, String) {
+        let input = Input(type: .player, player: playerJS, preprocessed_player: nil, requests: [Request(type: .n, challenges: request.nInputs), Request(type: .sig, challenges: request.sigInputs)], output_preprocessed: true)
+        let response = try solve(with: input)
+        return (try Self.map(response, request), response.preprocessed_player ?? "")
+    }
+
+    /// Profiling: solve from an already preprocessed player (no meriyah parse / astring generate).
+    func profileSolve(preprocessed: String, request: SolveRequest) throws -> SolveResponse {
+        let input = Input(type: .preprocessedPlayer, player: nil, preprocessed_player: preprocessed, requests: [Request(type: .n, challenges: request.nInputs), Request(type: .sig, challenges: request.sigInputs)], output_preprocessed: false)
+        return try Self.map(try solve(with: input), request)
+    }
+
+    private static func map(_ response: Response, _ request: SolveRequest) throws -> SolveResponse {
+        var nMap: [String: String] = [:], sigMap: [String: String] = [:]
+        for (type, item) in zip([Request.RequestType.n, .sig], response.responses) {
+            if item.type == .error { throw SignatureSolverError.solverError(requestType: type.rawValue, message: item.error ?? "") }
+            if type == .n { nMap.merge(item.data ?? [:]) { _, new in new } } else { sigMap.merge(item.data ?? [:]) { _, new in new } }
+        }
+        return SolveResponse(nMap: nMap, sigMap: sigMap)
+    }
+
+    /// Profiling: plain JS loop timing; JIT vs LLInt-only differs by an order of magnitude.
+    func profileLoop() -> String {
+        ctx.evaluateScript("(() => { const t = Date.now(); let x = 0; for (let i = 0; i < 20000000; i++) { x = (x + i * 7) % 1000003; } return (Date.now() - t) + 'ms x=' + x; })()")?.toString() ?? "-"
+    }
+
     func batchSolve(request: SolveRequest) throws -> SolveResponse {
 
         let requests = [

@@ -106,14 +106,14 @@ public class YouTube {
             request.setValue("Mozilla/5.0", forHTTPHeaderField: "User-Agent")
             request.setValue("en-US,en", forHTTPHeaderField: "accept-language")
             request.httpShouldHandleCookies = false
-            let (data, response) = try await URLSession.shared.data(for: request)
+            let (data, response) = try await YTKProfile.data(for: request, label: "watchHTML")
             if response.url?.host?.hasSuffix("youtube.com") == false {
                 // Rate-limited IPs get redirected to a captcha page (google.com/sorry), while the embed page
                 // still provides the player JS URL and ytcfg
                 os_log("Watch page blocked, falling back to embed page", log: log, type: .info)
                 _watchHTML = try await embedHTML
             } else {
-                _watchHTML = String(data: data, encoding: .utf8) ?? ""
+                _watchHTML = YTKProfile.span("watchHTML.decodeUTF8") { String(data: data, encoding: .utf8) ?? "" }
             }
             return _watchHTML!
         }
@@ -129,7 +129,7 @@ public class YouTube {
             request.setValue("en-US,en", forHTTPHeaderField: "accept-language")
             request.setValue("https://www.reddit.com/", forHTTPHeaderField: "Referer")
             request.httpShouldHandleCookies = false
-            let (data, _) = try await URLSession.shared.data(for: request)
+            let (data, _) = try await YTKProfile.data(for: request, label: "embedHTML")
             _embedHTML = String(data: data, encoding: .utf8) ?? ""
             return _embedHTML!
         }
@@ -140,7 +140,7 @@ public class YouTube {
     public func checkAvailability() async throws {
         let html = try await watchHTML
         // Skipped without an initial player response (e.g. embed page fallback), as InnerTube responses still report playability
-        guard case let (status, messages)? = try? Extraction.playabilityStatus(watchHTML: html) else {
+        guard case let (status, messages)? = YTKProfile.span("checkAvailability.parsePlayability", { try? Extraction.playabilityStatus(watchHTML: html) }) else {
             return
         }
 
@@ -173,7 +173,8 @@ public class YouTube {
                 return cached
             }
             
-            _ageRestricted = try await Extraction.isAgeRestricted(watchHTML: watchHTML)
+            let html = try await watchHTML
+            _ageRestricted = YTKProfile.span("ageRestricted.regex") { Extraction.isAgeRestricted(watchHTML: html) }
             return _ageRestricted!
         }
     }
@@ -187,8 +188,10 @@ public class YouTube {
             if try await ageRestricted {
                 _jsURL = try await URL(string: Extraction.jsURL(html: embedHTML))!
             } else {
-                _jsURL = try await URL(string: Extraction.jsURL(html: watchHTML))!
+                let html = try await watchHTML
+                _jsURL = try YTKProfile.span("jsURL.extract") { URL(string: try Extraction.jsURL(html: html))! }
             }
+            YTKProfile.log("jsURL \(_jsURL!.path)")
             return _jsURL!
         }
     }
@@ -202,11 +205,13 @@ public class YouTube {
             let jsURL = try await jsURL
             
             if YouTube.__jsURL != jsURL {
-                let (data, _) = try await URLSession.shared.data(from: jsURL)
-                _js = String(data: data, encoding: .utf8) ?? ""
+                YTKProfile.log("playerJS static cache miss")
+                let (data, _) = try await YTKProfile.data(for: URLRequest(url: jsURL), label: "playerJS")
+                _js = YTKProfile.span("playerJS.decodeUTF8") { String(data: data, encoding: .utf8) ?? "" }
                 YouTube.__js = _js
                 YouTube.__jsURL = jsURL
             } else {
+                YTKProfile.log("playerJS static cache hit (no download)")
                 _js = YouTube.__js
             }
             return _js!
@@ -219,7 +224,13 @@ public class YouTube {
                 return cached
             }
             
-            _signatureTimestamp = try await Extraction.extractSignatureTimestamp(fromJS: js)
+            if YTKProfile.skipSTS {
+                YTKProfile.log("sts skipped (experiment)")
+                return nil
+            }
+            let js = try await js
+            _signatureTimestamp = YTKProfile.span("sts.regex") { Extraction.extractSignatureTimestamp(fromJS: js) }
+            YTKProfile.log("sts=\(_signatureTimestamp.map(String.init) ?? "nil")")
             return _signatureTimestamp
         }
     }
@@ -230,7 +241,13 @@ public class YouTube {
                 return cached
             }
             
-            _ytcfg = try await Extraction.extractYtCfg(from: watchHTML)
+            if YTKProfile.noWatch {
+                YTKProfile.log("ytcfg skipped (experiment: no watch page)")
+                _ytcfg = try JSONDecoder().decode(Extraction.YtCfg.self, from: Data("{}".utf8))
+                return _ytcfg!
+            }
+            let html = try await watchHTML
+            _ytcfg = try YTKProfile.span("ytcfg.parse") { try Extraction.extractYtCfg(from: html) }
             return _ytcfg!
         }
     }
@@ -240,8 +257,10 @@ public class YouTube {
     /// If the streams have not been initialized, finds all relevant streams and initializes them.
     public var streams: [Stream] {
         get async throws {
+            YTKProfile.log("streams begin (instance cache=\(_fmtStreams != nil))")
             try await checkAvailability()
             if let cached = _fmtStreams {
+                YTKProfile.log("streams end (instance cache hit) count=\(cached.count)")
                 return cached
             }
             
@@ -285,12 +304,14 @@ public class YouTube {
                         }
                     }
                     
+                    YTKProfile.log("streams: videoInfos=\(videoInfos.map { $0.profileClient }) withStreamingData=\(videoInfos.filter { $0.streamingData != nil }.map { $0.profileClient })")
                     for videoInfo in videoInfos {
                         try await process(videoInfo: videoInfo)
                     }
                     
                     // if no progressive (audio+video) tracks were found, try to do one more call to maybe get them
                     if !streams.contains(where: { $0.includesVideoAndAudioTrack }) {
+                        YTKProfile.log("streams: no progressive stream, calling mediaConnectFrontend fallback")
                         if let videoInfo = try? await loadAdditionalVideoInfos(forClient: .mediaConnectFrontend), videoInfo.streamingData != nil {
                             os_log("Found no progressive streams. Called mediaConnectFrontend client to get additional video infos", log: log, type: .info)
                             try await process(videoInfo: videoInfo)
@@ -309,6 +330,7 @@ public class YouTube {
             }
             
             _fmtStreams = result
+            YTKProfile.log("streams end count=\(result.count)")
             return result
         }
     }
@@ -317,9 +339,11 @@ public class YouTube {
     /// - Note: Currently doesn't respect `method` set. It always uses `.local`
     public var livestreams: [Livestream] {
         get async throws {
+            YTKProfile.log("livestreams begin")
             var livestreams = [Livestream]()
             let hlsURLs = try await streamingData.compactMap { $0.hlsManifestUrl }.compactMap { URL(string: $0) }
             livestreams.append(contentsOf: hlsURLs.map { Livestream(url: $0, streamType: .hls) })
+            YTKProfile.log("livestreams end count=\(livestreams.count) fromClients=\(try await videoInfos.filter { $0.streamingData?.hlsManifestUrl != nil }.map { $0.profileClient })")
             return livestreams
         }
     }
@@ -370,10 +394,11 @@ public class YouTube {
                 }
             }
 
+            YTKProfile.log("videoInfos begin")
             let signatureTimestamp = try await signatureTimestamp
             let ytcfg = try await ytcfg
             
-            let innertubeClients: [InnerTube.ClientType] = [.tvSamsung, .visionOS, .web]
+            let innertubeClients: [InnerTube.ClientType] = YTKProfile.clients?.compactMap(InnerTube.ClientType.init(rawValue:)) ?? [.tvSamsung, .visionOS, .web]
             
             let results: [Result<InnerTube.VideoInfo, Error>] = await innertubeClients.concurrentMap { [videoID, useOAuth, allowOAuthCache] client in
                 let innertube = InnerTube(client: client, signatureTimestamp: signatureTimestamp, ytcfg: ytcfg, useOAuth: useOAuth, allowCache: allowOAuthCache)
@@ -414,6 +439,7 @@ public class YouTube {
             }
             
             _videoInfos = videoInfos
+            YTKProfile.log("videoInfos end clients=\(videoInfos.map { $0.profileClient }) errors=\(errors.count)")
             return videoInfos
         }
     }

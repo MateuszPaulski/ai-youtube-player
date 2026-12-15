@@ -100,6 +100,7 @@ class InnerTube {
 
     private let ytcfg: Extraction.YtCfg
     private let signatureTimestamp: Int?
+    private let clientLabel: String
     
     private let baseURL = "https://www.youtube.com/youtubei/v1"
     
@@ -113,6 +114,7 @@ class InnerTube {
         self.ytcfg = ytcfg
         self.useOAuth = useOAuth
         self.allowCache = allowCache
+        self.clientLabel = client.rawValue
         
         if useOAuth && allowCache {
             // TODO: load from cache file
@@ -177,9 +179,9 @@ class InnerTube {
         
         // TODO: handle oauth auth case again
         
-        let (responseData, _) = try await URLSession.shared.data(for: request)
+        let (responseData, _) = try await YTKProfile.data(for: request, label: "innertube\(urlComponents.path.replacingOccurrences(of: "/youtubei/v1", with: "")):\(clientLabel)")
         
-        return try JSONDecoder().decode(T.self, from: responseData)
+        return try YTKProfile.span("innertube.decode:\(clientLabel) (\(responseData.count) bytes)") { try JSONDecoder().decode(T.self, from: responseData) }
     }
     
     struct VideoInfo: Decodable {
@@ -190,6 +192,8 @@ class InnerTube {
         let adPlacements: [AdPlacement]?
         /// YouTube counts the preroll waiting period from when it sent this response.
         let receivedAt: Date
+        /// Profiling: which InnerTube client produced this response.
+        var profileClient = "?"
 
         private enum CodingKeys: String, CodingKey {
             case playabilityStatus, streamingData, videoDetails, adSlots, adPlacements
@@ -298,7 +302,13 @@ class InnerTube {
             URLQueryItem(name: "prettyPrint", value: "false")
         ].filter { !($0.value?.isEmpty ?? true) }
         let request = playerRequest(forVideoID: videoID)
-        return try await callAPI(endpoint: endpoint, query: query, object: request)
+        var info: VideoInfo = try await callAPI(endpoint: endpoint, query: query, object: request)
+        info.profileClient = clientLabel
+        let sd = info.streamingData
+        let all = (sd?.formats ?? []) + (sd?.adaptiveFormats ?? [])
+        let nCount = all.filter { URLComponents(string: $0.url ?? "")?.queryItems?.contains { $0.name == "n" } ?? false }.count
+        YTKProfile.log("player-response client=\(clientLabel) status=\(info.playabilityStatus?.status ?? "-") reason=\(info.playabilityStatus?.reason ?? "-") videoId=\(info.videoDetails?.videoId ?? "-") streamingData=\(sd != nil) formats=\(sd?.formats?.count ?? 0) adaptive=\(sd?.adaptiveFormats?.count ?? 0) withURL=\(all.filter { $0.url != nil }.count) withSignatureCipher=\(all.filter { $0.signatureCipher != nil }.count) withNParam=\(nCount) itag140=\(all.contains { $0.itag == 140 }) hls=\(sd?.hlsManifestUrl != nil) hlsKeys=\(sd?.hlsManifestUrl.map(YTKProfile.hlsKeys) ?? "-") availableIn=\(String(format: "%.1f", info.streamsAvailableAt.timeIntervalSinceNow))s sts=\(signatureTimestamp.map(String.init) ?? "nil")")
+        return info
     }
     
     // TODO: change result type

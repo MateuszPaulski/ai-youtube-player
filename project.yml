@@ -13,8 +13,7 @@ settings:
     CURRENT_PROJECT_VERSION: "1"
 packages:
   YouTubeKit:
-    url: https://github.com/alexeichhorn/YouTubeKit
-    exactVersion: 0.4.12
+    path: vendor/YouTubeKit
 targets:
   YTPlayer:
     type: application
@@ -26,7 +25,7 @@ targets:
         excludes: ["*.entitlements"]
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: local.yt-player.YTPlayerSpike
+        PRODUCT_BUNDLE_IDENTIFIER: local.yt-player.StartTimeProfile
         PRODUCT_NAME: YTPlayer
         INFOPLIST_KEY_CFBundleDisplayName: YT Player
         INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.video

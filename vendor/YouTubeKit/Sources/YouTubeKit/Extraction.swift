@@ -408,6 +408,8 @@ class Extraction {
 #if canImport(JavaScriptCore)
     /// apply the decrypted signature to the stream manifest
     class func applySignature(streamManifest: inout [InnerTube.StreamingData.Format], videoInfo: InnerTube.VideoInfo, js: String) throws {
+        let applyStart = YTKProfile.now()
+        defer { YTKProfile.log("applySignature client=\(videoInfo.profileClient) total=\(YTKProfile.ms(YTKProfile.now() - applyStart))") }
         let solver = try SignatureSolver(js: js)
 
         var sigInputs: [String] = []
@@ -433,6 +435,8 @@ class Extraction {
         }
 
         // Batch solve all signatures and n-parameters
+        YTKProfile.log("applySignature client=\(videoInfo.profileClient) formats=\(streamManifest.count) nInputs=\(nInputs.count) uniqueN=\(Set(nInputs).count) sigInputs=\(sigInputs.count)")
+        YTKProfile.dumpOnce(js: js, nInputs: nInputs, sigInputs: sigInputs, client: videoInfo.profileClient)
         let request = SignatureSolver.SolveRequest(nInputs: nInputs, sigInputs: sigInputs)
         let response = try solver.batchSolve(request: request)
 

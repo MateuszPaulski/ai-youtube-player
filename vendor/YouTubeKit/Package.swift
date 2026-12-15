@@ -5,9 +5,7 @@ import PackageDescription
 
 let package = Package(
     name: "YouTubeKit",
-    /*platforms: [
-        .macOS(.v12), .iOS(.v15), .watchOS(.v8), .tvOS(.v15)
-    ],*/
+    platforms: [.macOS(.v14), .iOS(.v17)], // profiling patch: lets Profile.swift use URLSession delegate metrics
     products: [
         // Products define the executables and libraries a package produces, and make them visible to other packages.
         .library(

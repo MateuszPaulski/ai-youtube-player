@@ -1,0 +1,68 @@
+# 2026-12-15 14:08:53 /Users/USER/Projects/yt-player/.claude/worktrees/agent-a255a5d9634d9db3b/build/Build/Products/Release/YTPlayer.app/Contents/MacOS/YTPlayer -ytkProfile M7lc1UVf-VE -ytkWhat livestreams -ytkProbe 1
+YTK 18446744073.710 env pid=3483 processAge=0.019s exe=Contents/MacOS/YTPlayer bundleID=local.yt-player.StartTimeProfile home=/Users/USER/Library/Containers/local.yt-player.StartTimeProfile/Data sandboxContainer=local.yt-player.StartTimeProfile codeFlags=0x10002(runtime) entitlements=[com.apple.security.app-sandbox,com.apple.security.network.client] JSC_useJIT=unset
+YTK    0.000 extraction#0 begin id=M7lc1UVf-VE instance=new what=livestreams skipSTS=false noWatch=false clients=["default"]
+YTK    0.000 livestreams begin
+YTK    0.000 videoInfos begin
+YTK    0.001 net-begin watchHTML GET youtube.com/watch
+YTK    0.724 net-metrics watchHTML taskInterval=721.4ms redirects=1 transactions=2
+YTK    0.724 net-tx watchHTML#0 fetch=network status=301 host=youtube.com proto=h3 reused=false dns=1.0ms connect=44.0ms tls=44.0ms fetchStart→reqStart=51.9ms reqStart→firstByte=47.7ms firstByte→end=2.6ms total=102.1ms reqBody=0 respHeaderBytes=1897 respBodyWire=0 respBodyDecoded=0 remote=142.250.120.190
+YTK    0.724 net-tx watchHTML#1 fetch=network status=200 host=www.youtube.com proto=h3 reused=false dns=0.0ms connect=77.0ms tls=77.0ms fetchStart→reqStart=79.5ms reqStart→firstByte=109.3ms firstByte→end=428.2ms total=617.0ms reqBody=0 respHeaderBytes=3729 respBodyWire=148508 respBodyDecoded=1745344 remote=142.251.153.4
+YTK    0.725 net-end watchHTML start=0.001 took=723.2ms status=200 finalHost=www.youtube.com bytes=1745344 content-encoding=br cache-control=no-cache, no-store, max-age=0, must-revalidate age=-
+YTK    0.725 span watchHTML.decodeUTF8 start=0.725 took=0.6ms thread=bg
+YTK    0.734 span ageRestricted.regex start=0.725 took=8.6ms thread=bg
+YTK    0.746 span jsURL.extract start=0.734 took=12.4ms thread=bg
+YTK    0.746 jsURL /s/player/6a2b8527/tv-player-ias.vflset/tv-player-ias.js
+YTK    0.746 playerJS static cache miss
+YTK    0.746 net-begin playerJS GET youtube.com/s/player/6a2b8527/tv-player-ias.vflset/tv-player-ias.js
+YTK    0.915 net-metrics playerJS taskInterval=168.1ms redirects=1 transactions=2
+YTK    0.915 net-tx playerJS#0 fetch=localCache status=301 host=youtube.com proto=- reused=false dns=- connect=- tls=- fetchStart→reqStart=0.0ms reqStart→firstByte=0.1ms firstByte→end=0.0ms total=0.1ms reqBody=0 respHeaderBytes=0 respBodyWire=0 respBodyDecoded=0 remote=-
+YTK    0.915 net-tx playerJS#1 fetch=network status=200 host=www.youtube.com proto=h3 reused=true dns=- connect=- tls=- fetchStart→reqStart=0.8ms reqStart→firstByte=32.7ms firstByte→end=134.1ms total=167.6ms reqBody=0 respHeaderBytes=324 respBodyWire=705921 respBodyDecoded=2728611 remote=142.251.153.4
+YTK    0.915 net-end playerJS start=0.746 took=168.6ms status=200 finalHost=www.youtube.com bytes=2728611 content-encoding=br cache-control=public, max-age=31536000 age=338755
+YTK    0.916 span playerJS.decodeUTF8 start=0.915 took=0.5ms thread=bg
+YTK    0.920 span sts.regex start=0.916 took=4.2ms thread=bg
+YTK    0.920 sts=20796
+YTK    0.954 span ytcfg.parse start=0.920 took=33.7ms thread=bg
+YTK    0.954 net-begin innertube/player:visionOS POST www.youtube.com/youtubei/v1/player
+YTK    0.954 net-begin innertube/player:tvSamsung POST www.youtube.com/youtubei/v1/player
+YTK    0.954 net-begin innertube/player:web POST www.youtube.com/youtubei/v1/player
+YTK    1.053 net-metrics innertube/player:web taskInterval=99.1ms redirects=0 transactions=2
+YTK    1.053 net-tx innertube/player:web#0 fetch=localCache status=200 host=www.youtube.com proto=- reused=false dns=- connect=- tls=- fetchStart→reqStart=0.0ms reqStart→firstByte=0.2ms firstByte→end=0.0ms total=0.2ms reqBody=0 respHeaderBytes=0 respBodyWire=0 respBodyDecoded=0 remote=-
+YTK    1.053 net-tx innertube/player:web#1 fetch=network status=200 host=www.youtube.com proto=h3 reused=true dns=- connect=- tls=- fetchStart→reqStart=0.9ms reqStart→firstByte=97.1ms firstByte→end=0.4ms total=98.4ms reqBody=0 respHeaderBytes=118 respBodyWire=11710 respBodyDecoded=47602 remote=142.251.153.4
+YTK    1.053 net-end innertube/player:web start=0.954 took=99.3ms status=200 finalHost=www.youtube.com bytes=47602 content-encoding=br cache-control=- age=-
+YTK    1.054 span innertube.decode:web (47602 bytes) start=1.053 took=0.3ms thread=bg
+YTK    1.054 player-response client=web status=OK reason=- videoId=M7lc1UVf-VE streamingData=true formats=0 adaptive=27 withURL=0 withSignatureCipher=0 withNParam=0 itag140=true hls=false hlsKeys=- availableIn=-0.0s sts=20796
+YTK    1.061 net-metrics innertube/player:visionOS taskInterval=107.2ms redirects=0 transactions=1
+YTK    1.061 net-tx innertube/player:visionOS#0 fetch=network status=200 host=www.youtube.com proto=h3 reused=true dns=- connect=- tls=- fetchStart→reqStart=0.6ms reqStart→firstByte=106.1ms firstByte→end=0.3ms total=106.9ms reqBody=0 respHeaderBytes=23 respBodyWire=14803 respBodyDecoded=81548 remote=142.251.153.4
+YTK    1.061 net-end innertube/player:visionOS start=0.954 took=107.4ms status=200 finalHost=www.youtube.com bytes=81548 content-encoding=br cache-control=- age=-
+YTK    1.062 span innertube.decode:visionOS (81548 bytes) start=1.061 took=0.2ms thread=bg
+YTK    1.062 player-response client=visionOS status=OK reason=- videoId=M7lc1UVf-VE streamingData=true formats=0 adaptive=25 withURL=25 withSignatureCipher=0 withNParam=0 itag140=true hls=true hlsKeys=manifest.googlevideo.com/api/manifest/hls_variant keys=expire,ei,ip,id,source,requiressl,xpc,playback_host,cps,met,mh,mm,mn,ms,mv,mvi,pl,rms,hfr,force_finished,demuxed,tts_caps,maudio,pcm2,initcwndbps,bui,spc,vprv,go,rqh,epbp,mt,fvip,nvgoi,short_key,ncsapi,keepalive,fexp,dover,itag,playlist_type,sparams,sig,lsparams,lsig,file query=false availableIn=-0.0s sts=20796
+YTK    1.073 net-metrics innertube/player:tvSamsung taskInterval=118.7ms redirects=0 transactions=2
+YTK    1.073 net-tx innertube/player:tvSamsung#0 fetch=localCache status=200 host=www.youtube.com proto=- reused=false dns=- connect=- tls=- fetchStart→reqStart=0.0ms reqStart→firstByte=0.2ms firstByte→end=0.0ms total=0.2ms reqBody=0 respHeaderBytes=0 respBodyWire=0 respBodyDecoded=0 remote=-
+YTK    1.073 net-tx innertube/player:tvSamsung#1 fetch=network status=200 host=www.youtube.com proto=h3 reused=true dns=- connect=- tls=- fetchStart→reqStart=0.8ms reqStart→firstByte=117.1ms firstByte→end=0.3ms total=118.2ms reqBody=0 respHeaderBytes=22 respBodyWire=7687 respBodyDecoded=56056 remote=142.251.153.4
+YTK    1.073 net-end innertube/player:tvSamsung start=0.954 took=118.9ms status=200 finalHost=www.youtube.com bytes=56056 content-encoding=br cache-control=- age=-
+YTK    1.073 span innertube.decode:tvSamsung (56056 bytes) start=1.073 took=0.2ms thread=bg
+YTK    1.073 player-response client=tvSamsung status=OK reason=- videoId=M7lc1UVf-VE streamingData=true formats=1 adaptive=27 withURL=28 withSignatureCipher=0 withNParam=28 itag140=true hls=false hlsKeys=- availableIn=-0.0s sts=20796
+YTK    1.073 videoInfos end clients=["tvSamsung", "visionOS", "web"] errors=0
+YTK    1.073 livestreams end count=1 fromClients=["visionOS"]
+YTK    1.073 RESULT extraction#0 id=M7lc1UVf-VE instance=new what=livestreams total=1073.4ms streamsCall=0.0ms livestreamsCall=1073.4ms streams=-1 hls=1 itag140AvailableIn=-
+YTK    1.073 net-begin probe:hlsManifest GET manifest.googlevideo.com/api/manifest/hls_variant/expire/1797361734/ei/5jsha-vcIM3hx_APmeqFuQo/ip/REDACTED-IP/id/33b95cd5455ff951/source/youtube/requiressl/yes/xpc/EgVo2aDSNQ==/playback_host/rr2---sn-2of5f5-5i.googlevideo.com/cps/677/met/1797340134,/mh/ey/mm/18,29/mn/sn-2of5f5-5i,sn-ajf5f5-53/ms/aub,rdu/mv/m/mvi/2/pl/21/rms/aub,aub/hfr/1/force_finished/1/demuxed/1/tts_caps/1/maudio/1/pcm2/no/initcwndbps/3647625/bui/AZIlyCgk2OCN-suDjFKVIeWO_buiKy3QqmSm65a9AdA6cWGd8zN12i5vRZuVgN2eUzHz85_fC65QRGDm/spc/nfZ8Zi6Ib8SgvIJrw6i8J3Th6s_KZ7ek4Hl1sC1sLmOZw0XfG7izOxyJk617MBU/vprv/1/go/1/rqh/5/epbp/1/mt/1797339711/fvip/1/nvgoi/1/short_key/1/ncsapi/1/keepalive/yes/fexp/51565115/dover/13/itag/0/playlist_type/CLEAN/sparams/expire,ei,ip,id,source,requiressl,xpc,hfr,force_finished,demuxed,tts_caps,maudio,pcm2,bui,spc,vprv,go,rqh,itag,playlist_type/sig/AE0s2JYwRgIhAKb5YAt3G5Di4_KlEWz80ViLW07mVRGryFwF8Z54UHp7AiEAs9Mc4kxyZ_5C_toUytKLwkzrki43PUMxzJzesGoEJYY=/lsparams/playback_host,cps,met,mh,mm,mn,ms,mv,mvi,pl,rms,initcwndbps/lsig/APaTxxMwRQIgeIj_BHV7MZMAk5tssdoQbb7eTzk7cPh0cPHfYu6FI_ICIQCZdH4xLnQjU9wlMMQfld5D_ohgCa6h-ofzHVpMnRPh_g==/file/index.m3u8
+YTK    1.218 net-metrics probe:hlsManifest taskInterval=144.6ms redirects=0 transactions=1
+YTK    1.218 net-tx probe:hlsManifest#0 fetch=network status=200 host=manifest.googlevideo.com proto=h3 reused=false dns=0.0ms connect=49.0ms tls=49.0ms fetchStart→reqStart=51.8ms reqStart→firstByte=91.2ms firstByte→end=1.5ms total=144.4ms reqBody=0 respHeaderBytes=240 respBodyWire=3944 respBodyDecoded=22749 remote=142.250.120.190
+YTK    1.218 net-end probe:hlsManifest start=1.073 took=144.8ms status=200 finalHost=manifest.googlevideo.com bytes=22749 content-encoding=gzip cache-control=no-cache, must-revalidate age=-
+YTK    1.218 WARNING probe:hlsManifest redirected off youtube.com to manifest.googlevideo.com (rate limit / captcha?)
+YTK    1.219 probe hls status=200 bytes=22749 variants=13 audioGroups=2
+YTK    1.219 net-begin probe:itag140:tvSamsung GET rr1---sn-ajf5f5-53.googlevideo.com/videoplayback
+YTK    1.280 net-metrics probe:itag140:tvSamsung taskInterval=60.9ms redirects=0 transactions=1
+YTK    1.280 net-tx probe:itag140:tvSamsung#0 fetch=network status=403 host=rr1---sn-ajf5f5-53.googlevideo.com proto=h3 reused=false dns=0.0ms connect=42.0ms tls=41.0ms fetchStart→reqStart=44.3ms reqStart→firstByte=16.1ms firstByte→end=0.4ms total=60.8ms reqBody=0 respHeaderBytes=111 respBodyWire=0 respBodyDecoded=0 remote=173.194.160.33
+YTK    1.280 net-end probe:itag140:tvSamsung start=1.219 took=61.1ms status=403 finalHost=rr1---sn-ajf5f5-53.googlevideo.com bytes=0 content-encoding=- cache-control=- age=-
+YTK    1.280 WARNING probe:itag140:tvSamsung redirected off youtube.com to rr1---sn-ajf5f5-53.googlevideo.com (rate limit / captcha?)
+YTK    1.280 probe itag140 client=tvSamsung raw URL (no JS) hasN=true status=403 bytes=0 contentRange=- availableIn=-0.2s
+YTK    1.280 net-begin probe:itag140:visionOS GET rr2---sn-2of5f5-5i.googlevideo.com/videoplayback
+YTK    1.344 net-metrics probe:itag140:visionOS taskInterval=63.7ms redirects=0 transactions=1
+YTK    1.344 net-tx probe:itag140:visionOS#0 fetch=network status=206 host=rr2---sn-2of5f5-5i.googlevideo.com proto=h3 reused=false dns=1.0ms connect=27.0ms tls=26.0ms fetchStart→reqStart=28.9ms reqStart→firstByte=32.9ms firstByte→end=1.7ms total=63.5ms reqBody=0 respHeaderBytes=307 respBodyWire=1027 respBodyDecoded=1024 remote=173.194.163.66
+YTK    1.344 net-end probe:itag140:visionOS start=1.280 took=63.8ms status=206 finalHost=rr2---sn-2of5f5-5i.googlevideo.com bytes=1024 content-encoding=- cache-control=private, max-age=21300 age=-
+YTK    1.344 WARNING probe:itag140:visionOS redirected off youtube.com to rr2---sn-2of5f5-5i.googlevideo.com (rate limit / captcha?)
+YTK    1.344 probe itag140 client=visionOS raw URL (no JS) hasN=false status=206 bytes=1024 contentRange=bytes 0-1023/21746964 availableIn=-0.3s
+YTK    1.344 probe itag140 client=web no plain URL (signatureCipher=false)
+YTK    1.736 jit-probe 20M-iteration JS loop took 390ms (JIT ≈ tens of ms, interpreter-only ≈ 1 s+)
+# exit=0

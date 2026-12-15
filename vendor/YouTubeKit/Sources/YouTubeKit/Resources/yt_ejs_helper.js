@@ -491,9 +491,14 @@ globalThis.window.location = globalThis.location;
 
   // src/yt/solver/solvers.ts
   function preprocessPlayer(data) {
+    const __T = globalThis.__ytkT || (globalThis.__ytkT = {});
+    let __t = Date.now();
     const program = (0, import_meriyah3.parse)(data);
+    __T.parseMs = Date.now() - __t; __t = Date.now();
     const plainStatements = modifyPlayer(program);
+    __T.modifyMs = Date.now() - __t; __t = Date.now();
     const solutions = getSolutions(plainStatements);
+    __T.solutionsMs = Date.now() - __t; __t = Date.now();
     for (const [name, options] of Object.entries(solutions)) {
       plainStatements.push({
         type: "ExpressionStatement",
@@ -518,7 +523,10 @@ globalThis.window.location = globalThis.location;
       });
     }
     program.body.splice(0, 0, ...setupNodes);
-    return (0, import_astring2.generate)(program);
+    const __out = (0, import_astring2.generate)(program);
+    __T.generateMs = Date.now() - __t;
+    __T.playerChars = data.length; __T.preprocessedChars = __out.length;
+    return __out;
   }
   function modifyPlayer(program) {
     const body = program.body;
@@ -696,8 +704,13 @@ globalThis.window.location = globalThis.location;
 
   // src/yt/solver/main.ts
   function main(input) {
+    const __T = globalThis.__ytkT || (globalThis.__ytkT = {});
+    let __t = Date.now();
     const preprocessedPlayer = input.type === "player" ? preprocessPlayer(input.player) : input.preprocessed_player;
+    __T.preprocessTotalMs = Date.now() - __t; __t = Date.now();
     const solvers = getFromPrepared(preprocessedPlayer);
+    __T.getFromPreparedMs = Date.now() - __t; __t = Date.now();
+    __T.challenges = input.requests.map((r) => r.type + ":" + r.challenges.length).join(",");
     const responses = input.requests.map((input2) => {
       if (!isOneOf(input2.type, "n", "sig")) {
         return {
@@ -727,6 +740,7 @@ ${error.stack}` : `${error}`
         };
       }
     });
+    __T.solveChallengesMs = Date.now() - __t;
     const output = {
       type: "result",
       responses
