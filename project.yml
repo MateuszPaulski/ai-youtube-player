@@ -30,4 +30,4 @@ targets:
   YTPlayerTests:
     type: bundle.unit-test
     platform: macOS
-    sources: [Tests, Sources/YTPlayer/YouTubeURL.swift]
+    sources: [Tests, Sources/YTPlayer/YouTubeURL.swift, Sources/YTPlayer/DragGesture.swift]

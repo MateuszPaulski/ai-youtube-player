@@ -15,11 +15,8 @@ struct ContentView: View {
         Group {
             switch model.phase {
             case .playing(let request):
-                ZStack(alignment: .top) {
-                    YouTubePlayerView(request: request, model: model)
-                    DragStrip().frame(height: 28)
-                }
-                .ignoresSafeArea()
+                YouTubePlayerView(request: request, model: model)
+                    .ignoresSafeArea()
             case .input(let phaseError):
                 VStack(spacing: 6) {
                     TextField("Paste YouTube URL", text: $text)
@@ -114,18 +111,5 @@ final class ChromeView: NSView {
             frame.origin.y = min(max(frame.minY, visible.minY), visible.maxY - frame.height)
         }
         window.setFrame(frame, display: true)
-    }
-}
-
-struct DragStrip: NSViewRepresentable {
-    func makeNSView(context: Context) -> DragStripView { DragStripView() }
-    func updateNSView(_ view: DragStripView, context: Context) {}
-}
-
-final class DragStripView: NSView {
-    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
-
-    override func mouseDown(with event: NSEvent) {
-        if event.clickCount == 2 { window?.zoom(nil) } else { window?.performDrag(with: event) }
     }
 }

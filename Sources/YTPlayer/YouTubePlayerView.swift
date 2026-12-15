@@ -31,6 +31,7 @@ struct YouTubePlayerView: NSViewRepresentable {
     static func dismantleNSView(_ webView: WKWebView, coordinator: Coordinator) {
         webView.configuration.userContentController.removeScriptMessageHandler(forName: "player")
         coordinator.stop()
+        coordinator.removeDragMonitor()
         webView.pauseAllMediaPlayback {}
         webView.stopLoading()
     }
@@ -43,12 +44,15 @@ struct YouTubePlayerView: NSViewRepresentable {
         weak var webView: WKWebView?
         var loadedRequest: VideoRequest?
         private var watchdog: Task<Void, Never>?
+        private var dragMonitor: Any?
+        private var pendingDown: NSEvent?
         private let origin = "https://" + (Bundle.main.bundleIdentifier ?? "local.yt-player.YTPlayer").lowercased()
 
         init(model: PlayerModel) { self.model = model }
 
         func load(_ request: VideoRequest, in webView: WKWebView) {
             loadedRequest = request
+            installDragMonitor()
             Log.event("load id=\(request.id) start=\(request.start)")
             webView.loadHTMLString(Self.html(for: request, origin: origin), baseURL: URL(string: origin + "/"))
             watchdog?.cancel()
@@ -57,6 +61,53 @@ struct YouTubePlayerView: NSViewRepresentable {
                 guard !Task.isCancelled else { return }
                 Log.event("watchdog")
                 self?.model.fail("Player failed to load (check network).")
+            }
+        }
+
+        /// Presses on the video wait for the first move: a drag moves the window, a plain click is replayed to the page on release.
+        private func installDragMonitor() {
+            guard dragMonitor == nil else { return }
+            dragMonitor = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .leftMouseDragged, .leftMouseUp]) { [weak self] event in
+                MainActor.assumeIsolated { self?.swallows(event) ?? false } ? nil : event
+            }
+        }
+
+        func removeDragMonitor() {
+            if let dragMonitor { NSEvent.removeMonitor(dragMonitor) }
+            dragMonitor = nil
+            pendingDown = nil
+        }
+
+        /// True when the monitor consumes `event`.
+        private func swallows(_ event: NSEvent) -> Bool {
+            guard let webView, let window = webView.window, event.window === window,
+                  !window.styleMask.contains(.fullScreen) else { return false }
+            // Keeps the window's own resize zones out of reach of the monitor.
+            let edge: CGFloat = 6
+            let frame = webView.convert(webView.bounds, to: nil)
+            let bounds = CGRect(x: frame.minX + edge, y: frame.minY, width: frame.width - 2 * edge, height: frame.height - edge)
+            switch event.type {
+            case .leftMouseDown:
+                pendingDown = nil
+                let point = event.locationInWindow
+                guard event.clickCount == 1, DragGesture.decide(down: point, current: point, bounds: bounds) == .pending else { return false }
+                pendingDown = event
+                return true
+            case .leftMouseDragged:
+                guard let down = pendingDown else { return false }
+                if DragGesture.decide(down: down.locationInWindow, current: event.locationInWindow, bounds: bounds) == .startDrag {
+                    pendingDown = nil
+                    window.performDrag(with: down)
+                }
+                return true
+            case .leftMouseUp:
+                guard let down = pendingDown else { return false }
+                pendingDown = nil
+                window.sendEvent(down)
+                window.sendEvent(event)
+                return true
+            default:
+                return false
             }
         }
 
@@ -94,7 +145,7 @@ struct YouTubePlayerView: NSViewRepresentable {
         private func didStartPlaying() {
             stop()
             guard model.smokeTest else { return }
-            if let window = webView?.window { Self.dump(window) }
+            if let window = webView?.window { Self.dump(window, dragMonitor: dragMonitor != nil) }
             exit(0)
         }
 
@@ -105,19 +156,12 @@ struct YouTubePlayerView: NSViewRepresentable {
             }
         }
 
-        private static func dump(_ window: NSWindow) {
+        private static func dump(_ window: NSWindow, dragMonitor: Bool) {
             let style = window.styleMask
             let buttonsHidden = [NSWindow.ButtonType.closeButton, .miniaturizeButton, .zoomButton]
                 .allSatisfy { window.standardWindowButton($0)?.isHidden ?? true }
             Log.event("window titled=\(style.contains(.titled)) resizable=\(style.contains(.resizable)) fullSize=\(style.contains(.fullSizeContentView)) buttonsHidden=\(buttonsHidden) level=\(window.level.rawValue) frame=\(NSStringFromRect(window.frame))")
-            guard let content = window.contentView else { return }
-            func hit(_ x: CGFloat, _ y: CGFloat) -> String {
-                let point = content.convert(NSPoint(x: x, y: y), to: content.superview)
-                return content.hitTest(point).map { String(describing: type(of: $0)) } ?? "nil"
-            }
-            let b = content.bounds
-            let top = content.isFlipped ? 10 : b.maxY - 10
-            Log.event("hitTest top=\(hit(b.midX, top)) centre=\(hit(b.midX, b.midY))")
+            Log.event("drag monitor=\(dragMonitor ? "installed" : "missing") bottomBand=\(Int(DragGesture.bottomBand))")
         }
 
         func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction) async -> WKNavigationActionPolicy {
