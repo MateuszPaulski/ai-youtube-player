@@ -8,6 +8,12 @@ final class PlayerModel {
         case playing(VideoRequest)
     }
 
+    /// `-smokeTest YES` runs invisibly and muted; read before the model exists so the app delegate can act on it.
+    nonisolated static var smokeTestRequested: Bool {
+        let arguments = UserDefaults.standard.volatileDomain(forName: UserDefaults.argumentDomain)
+        return (arguments["smokeTest"] as? String).map { NSString(string: $0).boolValue } ?? false
+    }
+
     var phase: Phase = .input(error: nil)
     var clipboardOffer: VideoRequest?
     let smokeTest: Bool
@@ -18,7 +24,7 @@ final class PlayerModel {
     /// Read from the argument domain only, so a stored default can't change a normal launch: `-url <string> -smokeTest YES`.
     init() {
         let arguments = UserDefaults.standard.volatileDomain(forName: UserDefaults.argumentDomain)
-        smokeTest = (arguments["smokeTest"] as? String).map { NSString(string: $0).boolValue } ?? false
+        smokeTest = Self.smokeTestRequested
         clipboard.playingID = { [weak self] in
             guard let self, case .playing(let request) = phase else { return nil }
             return request.id
@@ -55,7 +61,7 @@ final class PlayerModel {
             self?.dismissOffer(reason: "timeout")
         }
         // Raises the window without activating the app, so typing elsewhere is not interrupted.
-        if let window, !window.isMiniaturized { window.orderFrontRegardless() }
+        if let window, !window.isMiniaturized, !smokeTest { window.orderFrontRegardless() }
     }
 
     func acceptOffer() {

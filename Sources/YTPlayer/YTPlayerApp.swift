@@ -1,6 +1,19 @@
 import SwiftUI
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
+    /// A smoke run must never take focus; this records whether it did, so the run can fail instead of passing silently.
+    @MainActor static var everActive = false
+
+    func applicationWillFinishLaunching(_ notification: Notification) {
+        if PlayerModel.smokeTestRequested { NSApp.setActivationPolicy(.prohibited) }
+    }
+
+    func applicationDidBecomeActive(_ notification: Notification) {
+        guard PlayerModel.smokeTestRequested else { return }
+        Self.everActive = true
+        Log.event("activated")
+    }
+
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
 }
 
@@ -30,7 +43,7 @@ struct YTPlayerApp: App {
                     .keyboardShortcut("t", modifiers: [.command, .option])
             }
         }
-        MenuBarExtra("YT Player", systemImage: "play.rectangle") {
+        MenuBarExtra("YT Player", systemImage: "play.rectangle", isInserted: .constant(!PlayerModel.smokeTestRequested)) {
             Button("Open URL…") { model.showURLField() }
             Toggle("Always on Top", isOn: $alwaysOnTop)
             Toggle("Watch Clipboard", isOn: $watchClipboard)

@@ -101,6 +101,11 @@ final class ChromeView: NSView {
         window.titleVisibility = .hidden
         window.titlebarAppearsTransparent = true
         window.level = alwaysOnTop ? .floating : .normal
+        if model?.smokeTest == true {
+            // Transparent but still on screen, so WebKit keeps treating the page as visible.
+            window.alphaValue = 0
+            window.ignoresMouseEvents = true
+        }
         for button in [NSWindow.ButtonType.closeButton, .miniaturizeButton, .zoomButton] {
             window.standardWindowButton(button)?.isHidden = compact
         }

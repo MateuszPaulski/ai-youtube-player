@@ -44,6 +44,7 @@ struct YouTubePlayerView: NSViewRepresentable {
         weak var webView: WKWebView?
         var loadedRequest: VideoRequest?
         private var watchdog: Task<Void, Never>?
+        private var playerMuted: Bool?
         private var dragMonitor: Any?
         private var pendingDown: NSEvent?
         private let origin = "https://" + (Bundle.main.bundleIdentifier ?? "local.yt-player.YTPlayer").lowercased()
@@ -54,7 +55,7 @@ struct YouTubePlayerView: NSViewRepresentable {
             loadedRequest = request
             installDragMonitor()
             Log.event("load id=\(request.id) start=\(request.start)")
-            webView.loadHTMLString(Self.html(for: request, origin: origin), baseURL: URL(string: origin + "/"))
+            webView.loadHTMLString(Self.html(for: request, origin: origin, muted: model.smokeTest), baseURL: URL(string: origin + "/"))
             watchdog?.cancel()
             watchdog = Task { [weak self] in
                 try? await Task.sleep(for: .seconds(15))
@@ -130,6 +131,7 @@ struct YouTubePlayerView: NSViewRepresentable {
             let data = body["data"] as? Int
             switch event {
             case "state":
+                playerMuted = body["muted"] as? Bool
                 let state = data ?? -2
                 Log.event("state=\(Self.stateNames[state] ?? String(state))")
                 if state == 1 { didStartPlaying() }
@@ -153,10 +155,15 @@ struct YouTubePlayerView: NSViewRepresentable {
         private func didStartPlaying() {
             stop()
             guard model.smokeTest else { return }
+            if AppDelegate.everActive {
+                model.fail("smoke run became active")
+                return
+            }
             if let webView, let window = webView.window {
                 let centre = webView.convert(NSPoint(x: webView.bounds.midX, y: webView.bounds.midY), to: nil)
-                Self.dump(window, dragMonitor: dragMonitor != nil, hitWeb: hitsWebView(at: centre, in: window))
+                Self.dump(window, dragMonitor: dragMonitor != nil, hitWeb: hitsWebView(at: centre, in: window), muted: playerMuted ?? false)
             }
+            Log.event("smoke ok")
             exit(0)
         }
 
@@ -167,11 +174,11 @@ struct YouTubePlayerView: NSViewRepresentable {
             }
         }
 
-        private static func dump(_ window: NSWindow, dragMonitor: Bool, hitWeb: Bool) {
+        private static func dump(_ window: NSWindow, dragMonitor: Bool, hitWeb: Bool, muted: Bool) {
             let style = window.styleMask
             let buttonsHidden = [NSWindow.ButtonType.closeButton, .miniaturizeButton, .zoomButton]
                 .allSatisfy { window.standardWindowButton($0)?.isHidden ?? true }
-            Log.event("window titled=\(style.contains(.titled)) resizable=\(style.contains(.resizable)) fullSize=\(style.contains(.fullSizeContentView)) buttonsHidden=\(buttonsHidden) level=\(window.level.rawValue) frame=\(NSStringFromRect(window.frame))")
+            Log.event("window titled=\(style.contains(.titled)) resizable=\(style.contains(.resizable)) fullSize=\(style.contains(.fullSizeContentView)) buttonsHidden=\(buttonsHidden) level=\(window.level.rawValue) frame=\(NSStringFromRect(window.frame)) alpha=\(window.alphaValue) policy=\(NSApp.activationPolicy() == .prohibited ? "prohibited" : "other") muted=\(muted) everActive=\(AppDelegate.everActive)")
             Log.event("drag monitor=\(dragMonitor ? "installed" : "missing") bottomBand=\(Int(DragGesture.bottomBand)) hitWeb=\(hitWeb)")
         }
 
@@ -192,7 +199,7 @@ struct YouTubePlayerView: NSViewRepresentable {
             NSWorkspace.shared.open(url)
         }
 
-        private static func html(for request: VideoRequest, origin: String) -> String {
+        private static func html(for request: VideoRequest, origin: String, muted: Bool) -> String {
             """
             <!doctype html><html><head><meta charset="utf-8">
             <meta name="referrer" content="strict-origin-when-cross-origin">
@@ -205,8 +212,8 @@ struct YouTubePlayerView: NSViewRepresentable {
               new YT.Player('p',{width:'100%',height:'100%',videoId:'\(request.id)',
                 playerVars:{autoplay:1,playsinline:1,controls:1,rel:0,iv_load_policy:3,fs:1,disablekb:0,start:\(request.start),origin:'\(origin)',widget_referrer:'\(origin)'},
                 events:{
-                  onReady:function(e){post({event:"ready"});e.target.playVideo()},
-                  onStateChange:function(e){post({event:"state",data:e.data})},
+                  onReady:function(e){post({event:"ready"});\(muted ? "e.target.mute();" : "")e.target.playVideo()},
+                  onStateChange:function(e){post({event:"state",data:e.data,muted:e.target.isMuted()})},
                   onError:function(e){post({event:"error",data:e.data})}}})}
             </script>
             <script src="https://www.youtube.com/iframe_api" onerror="post({event:'apiLoadError'})"></script>
