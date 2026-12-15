@@ -5,7 +5,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     @MainActor static var everActive = false
 
     func applicationWillFinishLaunching(_ notification: Notification) {
-        if PlayerModel.smokeTestRequested { NSApp.setActivationPolicy(.prohibited) }
+        guard PlayerModel.smokeTestRequested else { return }
+        NSApp.setActivationPolicy(.prohibited)
+        // Independent of the player view, so a smoke run whose window is gone still ends.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 30) {
+            Log.event("failed: smoke deadline")
+            exit(2)
+        }
     }
 
     func applicationDidBecomeActive(_ notification: Notification) {
@@ -14,11 +20,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         Log.event("activated")
     }
 
-    /// A smoke run's only clean exit is `exit(0)` after PLAYING; the watchdog ends one whose window went away.
+    /// A smoke run's only clean exit is `exit(0)` after PLAYING; the 30 s deadline ends one whose window went away.
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
-        guard PlayerModel.smokeTestRequested else { return true }
         Log.event("last window closed")
-        return false
+        return !PlayerModel.smokeTestRequested
     }
 
     func applicationWillTerminate(_ notification: Notification) {

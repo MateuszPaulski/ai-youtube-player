@@ -98,8 +98,14 @@ final class ClipboardWatcherTests: XCTestCase {
 
     /// Yields until `condition` holds; a fake read that is suspended on a continuation resumes only through these turns.
     private func until(_ condition: () -> Bool, line: UInt = #line) async {
-        for _ in 0..<10_000 where !condition() { await Task.yield() }
-        XCTAssertTrue(condition(), line: line)
+        var held = condition()
+        var turns = 0
+        while !held, turns < 10_000 {
+            await Task.yield()
+            turns += 1
+            held = condition()
+        }
+        XCTAssertTrue(held, line: line)
     }
 
     func testSuspendedReadBlocksSecondReadAndDropsStaleResult() async {
@@ -114,8 +120,8 @@ final class ClipboardWatcherTests: XCTestCase {
         await until { pending != nil }
         XCTAssertEqual(reads, 1)
 
-        watcher.poll()
-        watcher.poll()
+        await poll()
+        await poll()
         XCTAssertEqual(reads, 1)
 
         count = 9

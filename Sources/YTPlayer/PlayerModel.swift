@@ -14,7 +14,7 @@ final class PlayerModel {
         return (arguments["smokeTest"] as? String).map { NSString(string: $0).boolValue } ?? false
     }
 
-    /// Every route into `.playing` (typed URL, offer, launch argument) passes here, so a banner for that video never outlives it.
+    /// Only a typed URL reaches `.playing` while an offer may be showing; `didSet` clears the offer for that video.
     var phase: Phase = .input(error: nil) {
         didSet {
             if case .playing(let request) = phase, request.id == clipboardOffer?.id { dismissOffer(reason: "playing") }
