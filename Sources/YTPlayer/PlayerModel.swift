@@ -1,15 +1,5 @@
 import AppKit
 import Observation
-import os
-
-enum Log {
-    private static let logger = Logger(subsystem: "local.yt-player.YTPlayer", category: "player")
-
-    static func event(_ s: String) {
-        logger.notice("\(s, privacy: .public)")
-        FileHandle.standardOutput.write(Data((s + "\n").utf8))
-    }
-}
 
 @MainActor @Observable
 final class PlayerModel {
@@ -18,14 +8,33 @@ final class PlayerModel {
         case playing(VideoRequest)
     }
 
-    var phase: Phase = .input(error: nil)
+    /// `-smokeTest YES` runs invisibly and muted; read before the model exists so the app delegate can act on it.
+    nonisolated static var smokeTestRequested: Bool {
+        let arguments = UserDefaults.standard.volatileDomain(forName: UserDefaults.argumentDomain)
+        return (arguments["smokeTest"] as? String).map { NSString(string: $0).boolValue } ?? false
+    }
+
+    /// Only a typed URL reaches `.playing` while an offer may be showing; `didSet` clears the offer for that video.
+    var phase: Phase = .input(error: nil) {
+        didSet {
+            if case .playing(let request) = phase, request.id == clipboardOffer?.id { dismissOffer(reason: "playing") }
+        }
+    }
+    var clipboardOffer: VideoRequest?
     let smokeTest: Bool
     @ObservationIgnored weak var window: NSWindow?
+    let clipboard = ClipboardWatcher()
+    @ObservationIgnored private var offerTimeout: Task<Void, Never>?
 
     /// Read from the argument domain only, so a stored default can't change a normal launch: `-url <string> -smokeTest YES`.
     init() {
         let arguments = UserDefaults.standard.volatileDomain(forName: UserDefaults.argumentDomain)
-        smokeTest = (arguments["smokeTest"] as? String).map { NSString(string: $0).boolValue } ?? false
+        smokeTest = Self.smokeTestRequested
+        clipboard.playingID = { [weak self] in
+            guard let self, case .playing(let request) = phase else { return nil }
+            return request.id
+        }
+        clipboard.onOffer = { [weak self] in self?.offer($0) }
         if let url = arguments["url"] as? String, let request = YouTubeURL.parse(url) {
             phase = .playing(request)
         } else if smokeTest {
@@ -40,6 +49,45 @@ final class PlayerModel {
         guard let window else { return }
         if window.isMiniaturized { window.deminiaturize(nil) }
         window.makeKeyAndOrderFront(nil)
+    }
+
+    func setClipboardWatching(_ on: Bool) {
+        clipboard.setEnabled(on && !smokeTest)
+        if !on { dismissOffer(reason: "off") }
+    }
+
+    private func offer(_ request: VideoRequest) {
+        guard request != clipboardOffer else { return }
+        Log.event("clipboard offer")
+        let wasShowing = clipboardOffer != nil
+        clipboardOffer = request
+        offerTimeout?.cancel()
+        offerTimeout = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(8))
+            guard !Task.isCancelled else { return }
+            self?.dismissOffer(reason: "timeout")
+        }
+        // Raises the window without activating the app, so typing elsewhere is not interrupted.
+        if !wasShowing, let window, !window.isMiniaturized { window.orderFrontRegardless() }
+    }
+
+    func acceptOffer() {
+        guard let request = clipboardOffer else { return }
+        Log.event("clipboard play id=\(request.id)")
+        clearOffer()
+        phase = .playing(request)
+    }
+
+    func dismissOffer(reason: String) {
+        guard clipboardOffer != nil else { return }
+        Log.event("clipboard dismiss reason=\(reason)")
+        clearOffer()
+    }
+
+    private func clearOffer() {
+        offerTimeout?.cancel()
+        offerTimeout = nil
+        clipboardOffer = nil
     }
 
     func fail(_ message: String) {

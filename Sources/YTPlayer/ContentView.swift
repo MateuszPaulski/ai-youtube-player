@@ -3,6 +3,7 @@ import SwiftUI
 struct ContentView: View {
     @Environment(PlayerModel.self) private var model
     @AppStorage("alwaysOnTop") private var alwaysOnTop = false
+    @AppStorage("watchClipboard") private var watchClipboard = true
     @State private var text = ""
     @State private var parseError: String?
     @FocusState private var focused: Bool
@@ -33,7 +34,22 @@ struct ContentView: View {
                 .onAppear { focused = true }
             }
         }
+        .overlay(alignment: .top) {
+            if model.clipboardOffer != nil { banner }
+        }
         .background(WindowAccessor(model: model, compact: isCompact, alwaysOnTop: alwaysOnTop))
+        .onChange(of: watchClipboard, initial: true) { _, on in model.setClipboardWatching(on) }
+    }
+
+    private var banner: some View {
+        HStack {
+            Text("Play copied video?")
+            Button("Play") { model.acceptOffer() }
+            Button("Dismiss") { model.dismissOffer(reason: "button") }.keyboardShortcut(.cancelAction)
+        }
+        .padding(8)
+        .background(.regularMaterial, in: Capsule())
+        .padding(.top, 8)
     }
 
     private func submit() {
@@ -83,6 +99,11 @@ final class ChromeView: NSView {
         window.titleVisibility = .hidden
         window.titlebarAppearsTransparent = true
         window.level = alwaysOnTop ? .floating : .normal
+        if model?.smokeTest == true {
+            // Transparent but still on screen, so WebKit keeps treating the page as visible.
+            window.alphaValue = 0
+            window.ignoresMouseEvents = true
+        }
         for button in [NSWindow.ButtonType.closeButton, .miniaturizeButton, .zoomButton] {
             window.standardWindowButton(button)?.isHidden = compact
         }
