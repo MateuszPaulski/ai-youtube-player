@@ -24,7 +24,7 @@ A native player, `NativeVideoBackend`, plays the video in an `AVPlayer` inside a
 - Start takes about 3 seconds as measured: about 1.5 seconds to read the stream address (fetching the watch page is the floor), then 1 to 1.5 seconds until the first frame.
 - Only one of the YouTube client profiles the library uses returns the HLS manifest. If that changes, the adapter drops to 360p until the library catches up.
 - Stream URLs are tied to the requesting IP address and expire after about six hours.
-- YouTube bot-checks requests that look non-standard, so the app sends only what the library sends. Every start, and every switch to native, reads the stream address again; nothing is cached.
+- YouTube bot-checks requests that look non-standard, so the app sends only what the library sends. Every start, and every switch to native, reads the stream address again; the stream address is never cached.
 - Some videos (age-restricted, private, members-only) will not play natively; the app shows an error and returns to the URL field.
 - The YouTubeKit licence and the licences of the JavaScript it bundles ship in `THIRD_PARTY_NOTICES.md`.
 - If the trial ends in favour of the embed, deleting the native player means removing the native backend, driver and extractor files with the pure helpers and tests that only they use, the `native` case with its factory arm, the Player picker and `-player`, `ownsContentClick`, the package entry, the pin check and the notices file.

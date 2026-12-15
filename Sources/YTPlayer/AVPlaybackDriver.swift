@@ -48,7 +48,7 @@ final class AVPlaybackDriver {
     }
 
     func play() {
-        if ended { seek(to: 0) }
+        if ended || (state.duration > 0 && state.duration - state.currentTime < 0.3) { seek(to: 0) }
         state.isPlaying = true
         state.isPaused = false
         player.play()

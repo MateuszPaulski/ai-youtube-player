@@ -42,6 +42,8 @@ final class NativeVideoBackend: PlayerBackend {
         driver.setVolume(start.volume ?? 1)
         driver.setMuted(start.muted)
         state.currentTime = start.position
+        // It autoplays once the address is read, so the first press while loading pauses.
+        state.isPlaying = true
         loadTask = Task { [weak self] in
             do throws(ExtractError) {
                 let stream = try await StreamExtractor.extract(id: id)

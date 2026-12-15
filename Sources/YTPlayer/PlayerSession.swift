@@ -14,7 +14,7 @@ final class PlayerSession {
     @ObservationIgnored private var loaded: VideoRequest?
     var smoke: Bool { model?.smokeTest ?? false }
 
-    /// Volume and mute carry over to whatever plays next; the position only when the same request restarts in another player.
+    /// Volume and mute carry over while a video is on screen (a player switch, or a copied link accepted mid-video); a video opened from the URL field starts at full volume. The position carries only when the same request restarts in another player.
     func start(_ request: VideoRequest, kind: PlayerKind, model: PlayerModel) {
         let settled = backend?.state.isLoading == false ? backend?.state : nil
         var position = Double(request.start)
