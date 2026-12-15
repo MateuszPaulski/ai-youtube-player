@@ -30,6 +30,7 @@ struct YouTubePlayerView: NSViewRepresentable {
     static func dismantleNSView(_ webView: WKWebView, coordinator: Coordinator) {
         webView.configuration.userContentController.removeScriptMessageHandler(forName: "player")
         coordinator.stop()
+        webView.pauseAllMediaPlayback {}
         webView.stopLoading()
     }
 
@@ -78,6 +79,8 @@ struct YouTubePlayerView: NSViewRepresentable {
                 model.fail(Self.message(forErrorCode: code))
             case "ready":
                 Log.event("ready")
+                // Once the player is up, a live premiere, consent prompt or pre-roll ad may legitimately delay PLAYING.
+                if !model.smokeTest { stop() }
             default:
                 Log.event("event=\(event) data=\(body["data"].map { "\($0)" } ?? "")")
             }
@@ -92,8 +95,7 @@ struct YouTubePlayerView: NSViewRepresentable {
 
         private static func message(forErrorCode code: Int) -> String {
             switch code {
-            case 2, 100: "Video not found or invalid."
-            case 101, 150: "The owner doesn't allow this video to be played outside YouTube."
+            case 2, 100, 101, 150: "This video can't be played here (not found, or embedding is disabled)."
             default: "Player error \(code)."
             }
         }
@@ -116,13 +118,18 @@ struct YouTubePlayerView: NSViewRepresentable {
         func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction) async -> WKNavigationActionPolicy {
             guard action.targetFrame?.isMainFrame ?? true, let url = action.request.url else { return .allow }
             if url.absoluteString == origin + "/" { return .allow }
-            NSWorkspace.shared.open(url)
+            Self.openExternally(url)
             return .cancel
         }
 
         func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration, for action: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
-            if let url = action.request.url { NSWorkspace.shared.open(url) }
+            if let url = action.request.url { Self.openExternally(url) }
             return nil
+        }
+
+        private static func openExternally(_ url: URL) {
+            guard let scheme = url.scheme?.lowercased(), scheme == "http" || scheme == "https" else { return }
+            NSWorkspace.shared.open(url)
         }
 
         private static func html(for request: VideoRequest, origin: String) -> String {
