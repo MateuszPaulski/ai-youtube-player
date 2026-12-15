@@ -5,7 +5,8 @@ import AppKit
 final class SpectrumView: NSView {
     private static let inset: CGFloat = 16
     private static let gap: CGFloat = 2
-    private static let minimumHeight: CGFloat = 2
+    /// The height of a bar with no sound, in points.
+    static let baseline: CGFloat = 2
 
     private let sink: TapSink
     private let spectrum = Spectrum()
@@ -55,30 +56,34 @@ final class SpectrumView: NSView {
         link = nil
     }
 
-    /// One analysis of the newest samples without smoothing, for the smoke run's facts: the display link may not tick in an invisible window.
-    func snapshot() -> (levels: [Float], calls: Int, sampleRate: Double, peak: Float) {
-        let latest = sink.latest(into: &samples)
-        var levels = [Float](repeating: 0, count: Spectrum.bars)
-        if latest.calls > 0 { samples.withUnsafeBufferPointer { spectrum.levels($0, sampleRate: latest.sampleRate, into: &levels) } }
-        return (levels, latest.calls, latest.sampleRate, latest.peak)
+    /// One frame outside the display link, for the smoke run's facts: the link doesn't tick in an invisible window. It runs the same step as `tick`.
+    func renderOnce() -> (levels: [Float], calls: Int, sampleRate: Double, peak: Float, bars: Int, tallest: CGFloat) {
+        let latest = render(now: CACurrentMediaTime(), dt: 1)
+        return (levels, latest.calls, latest.sampleRate, latest.peak, layer?.sublayers?.count ?? 0, bars.map(\.frame.height).max() ?? 0)
     }
 
     @objc private func tick(_ link: CADisplayLink) {
-        let dt = lastTick > 0 ? link.timestamp - lastTick : 0
+        render(now: link.timestamp, dt: lastTick > 0 ? link.timestamp - lastTick : 0)
         lastTick = link.timestamp
+    }
+
+    /// One frame: analyse the newest samples, let the levels fall toward them, and place the bars.
+    @discardableResult
+    private func render(now: CFTimeInterval, dt: Double) -> (calls: Int, sampleRate: Double, peak: Float) {
         let latest = sink.latest(into: &samples)
         if latest.calls != lastCalls {
             lastCalls = latest.calls
-            lastAdvance = link.timestamp
+            lastAdvance = now
         }
         // No new audio (paused, seeking, buffering) lets the bars fall to the baseline instead of freezing.
-        if latest.calls > 0, link.timestamp - lastAdvance < 0.2 {
+        if latest.calls > 0, now - lastAdvance < 0.2 {
             samples.withUnsafeBufferPointer { spectrum.levels($0, sampleRate: latest.sampleRate, into: &target) }
         } else {
             for i in target.indices { target[i] = 0 }
         }
         for i in levels.indices { levels[i] = Spectrum.fall(previous: levels[i], target: target[i], dt: dt) }
         layoutBars()
+        return latest
     }
 
     private func layoutBars() {
@@ -88,7 +93,7 @@ final class SpectrumView: NSView {
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         for (i, bar) in bars.enumerated() {
-            let height = max(CGFloat(levels[i]) * area.height, Self.minimumHeight)
+            let height = max(CGFloat(levels[i]) * area.height, Self.baseline)
             bar.frame = CGRect(x: area.minX + CGFloat(i) * (width + Self.gap), y: area.minY, width: width, height: height)
         }
         CATransaction.commit()

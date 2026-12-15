@@ -25,6 +25,10 @@ final class MusicBackend: PlayerBackend {
     /// Logs the one line per start that says how much of the file was read before the player was ready, then forwards.
     private func relay(_ event: PlayerEvent) {
         if case .ready = event, let loader { Log.event(String(format: "music ready after=%.2fs %@", loadStarted.duration(to: .now) / .seconds(1), loader.stats)) }
+        // AVPlayer's own error for a refused range doesn't carry the status.
+        if case .failed = event, loader?.refusedStatus == 403 {
+            return onEvent?(.failed(PlaybackRules.playbackMessage(domain: "", code: 0, httpStatus: 403))) ?? ()
+        }
         onEvent?(event)
     }
 
@@ -65,7 +69,7 @@ final class MusicBackend: PlayerBackend {
                     let error = error as NSError
                     return PlaybackRules.playbackMessage(domain: error.domain, code: error.code, httpStatus: nil)
                 }()
-                self?.onEvent?(.failed(message))
+                self?.relay(.failed(message))
             }
         }
     }
@@ -77,7 +81,7 @@ final class MusicBackend: PlayerBackend {
     func setMuted(_ muted: Bool) { driver.setMuted(muted) }
 
     func smokeFacts() async -> (lines: [String], ok: Bool) {
-        for _ in 0..<30 where spectrumView.snapshot().calls == 0 { try? await Task.sleep(for: .milliseconds(100)) }
+        for _ in 0..<30 where spectrumView.renderOnce().calls == 0 { try? await Task.sleep(for: .milliseconds(100)) }
         let player = driver.player
         // The first moments after PLAYING may still be priming, so the rate is read once the timeline has moved.
         let first = player.currentTime().seconds
@@ -86,11 +90,11 @@ final class MusicBackend: PlayerBackend {
         try? await Task.sleep(for: .seconds(1))
         let time = player.currentTime().seconds
         let clock = (time - time0) / (clock0.duration(to: .now) / .seconds(1))
-        let facts = spectrumView.snapshot()
+        let facts = spectrumView.renderOnce()
         let bar = facts.levels.indices.max { facts.levels[$0] < facts.levels[$1] } ?? 0
         let avDuration = player.currentItem?.duration.seconds ?? 0
-        let line = String(format: "music source=%@ duration=%.1f avDuration=%.1f clock=%.2fx rate=%d taps=%d peak=%.2f bar=%d time=%.1f", source, state.duration, avDuration, clock, Int(facts.sampleRate), facts.calls, facts.peak, bar, time)
-        return ([line], facts.calls > 0 && facts.peak > 0.01 && driver.isPlaying && (0.9...1.1).contains(clock))
+        let line = String(format: "music source=%@ duration=%.1f avDuration=%.1f clock=%.2fx rate=%d taps=%d peak=%.2f bar=%d bars=%d tallest=%.0f time=%.1f", source, state.duration, avDuration, clock, Int(facts.sampleRate), facts.calls, facts.peak, bar, facts.bars, facts.tallest, time)
+        return ([line], facts.calls > 0 && facts.peak > 0.01 && driver.isPlaying && (0.9...1.1).contains(clock) && facts.tallest > SpectrumView.baseline)
     }
 
     func tearDown() {
