@@ -8,7 +8,9 @@ struct ContentView: View {
     @State private var parseError: String?
     @FocusState private var focused: Bool
 
-    private let kind = PlayerKind.embed
+    @AppStorage("player") private var playerRaw = PlayerKind.embed.rawValue
+
+    private var kind: PlayerKind { PlayerKind.resolve(playerRaw) }
 
     private var layout: PlayerLayout? {
         if case .playing = model.phase { kind.layout } else { nil }

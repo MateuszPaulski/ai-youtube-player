@@ -47,3 +47,6 @@ targets:
       - Sources/YTPlayer/KeyCommand.swift
       - Sources/YTPlayer/TimeFormat.swift
       - Sources/YTPlayer/ControlsVisibility.swift
+      - Sources/YTPlayer/PlayerKind.swift
+      - Sources/YTPlayer/PlaybackRules.swift
+      - Sources/YTPlayer/StreamURL.swift

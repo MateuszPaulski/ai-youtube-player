@@ -8,7 +8,7 @@ extension NSView {
     }
 }
 
-/// Window-level mouse and key handling for the player. Presses on the video wait for the first move: a drag moves the window, a plain click is replayed to the page on release.
+/// Window-level mouse and key handling for the player. Presses on the video wait for the first move: a drag moves the window, a plain click is replayed to the page on release, or toggles play/pause when the backend owns the click.
 @MainActor
 final class PlayerInputMonitor {
     private let session: PlayerSession
@@ -76,8 +76,12 @@ final class PlayerInputMonitor {
         case .leftMouseUp:
             guard let down = pendingDown else { return false }
             pendingDown = nil
-            window.sendEvent(down)
-            window.sendEvent(event)
+            if session.backend?.ownsContentClick == true {
+                session.togglePlay()
+            } else {
+                window.sendEvent(down)
+                window.sendEvent(event)
+            }
             return true
         default:
             return false

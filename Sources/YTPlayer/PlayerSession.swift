@@ -11,17 +11,25 @@ final class PlayerSession {
     @ObservationIgnored private var watchdog: Task<Void, Never>?
     @ObservationIgnored private var hideTask: Task<Void, Never>?
     @ObservationIgnored private var smokeStarted = false
+    @ObservationIgnored private var loaded: VideoRequest?
     var smoke: Bool { model?.smokeTest ?? false }
 
+    /// Restarting the same request in another player resumes at the old position, volume and mute.
     func start(_ request: VideoRequest, kind: PlayerKind, model: PlayerModel) {
+        let previous = loaded == request ? backend?.state : nil
+        let resume = previous?.isLoading == false ? previous : nil
+        let position = resume?.currentTime ?? Double(request.start)
+        let volume = resume?.volume
+        let muted = resume?.isMuted ?? false
         tearDown()
+        loaded = request
         self.model = model
         smokeStarted = false
         let backend = kind.makeBackend()
         backend.onEvent = { [weak self] in self?.handle($0) }
         self.backend = backend
         Log.event("load id=\(request.id) start=\(request.start) player=\(kind.rawValue)")
-        backend.load(PlayerStart(request: request, muted: smoke))
+        backend.load(PlayerStart(request: request, position: position, volume: volume, muted: smoke || muted))
         watchdog = Task { [weak self] in
             try? await Task.sleep(for: kind.loadTimeout)
             guard !Task.isCancelled else { return }

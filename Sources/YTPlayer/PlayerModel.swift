@@ -35,6 +35,9 @@ final class PlayerModel {
             return request.id
         }
         clipboard.onOffer = { [weak self] in self?.offer($0) }
+        if smokeTest, let player = arguments["player"] as? String, PlayerKind.parse(player) == nil {
+            fail("-player must be one of: \(PlayerKind.allCases.map(\.rawValue).joined(separator: ", ")).")
+        }
         if let url = arguments["url"] as? String, let request = YouTubeURL.parse(url) {
             phase = .playing(request)
         } else if smokeTest {

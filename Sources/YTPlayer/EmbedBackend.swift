@@ -28,7 +28,7 @@ final class EmbedBackend: NSObject, PlayerBackend, WKScriptMessageHandler, WKNav
     }
 
     func load(_ start: PlayerStart) {
-        webView.loadHTMLString(Self.html(for: start.request, origin: origin, muted: start.muted), baseURL: URL(string: origin + "/"))
+        webView.loadHTMLString(Self.html(for: start, origin: origin), baseURL: URL(string: origin + "/"))
     }
 
     func play() {
@@ -138,7 +138,7 @@ final class EmbedBackend: NSObject, PlayerBackend, WKScriptMessageHandler, WKNav
         NSWorkspace.shared.open(url)
     }
 
-    private static func html(for request: VideoRequest, origin: String, muted: Bool) -> String {
+    private static func html(for start: PlayerStart, origin: String) -> String {
         """
         <!doctype html><html><head><meta charset="utf-8">
         <meta name="referrer" content="strict-origin-when-cross-origin">
@@ -150,14 +150,15 @@ final class EmbedBackend: NSObject, PlayerBackend, WKScriptMessageHandler, WKNav
         window.onerror=function(m){post({event:"jsError",data:String(m)})};
         function tick(){post({event:"time",t:Number(ytp.getCurrentTime())||0,d:Number(ytp.getDuration())||0})}
         function onYouTubeIframeAPIReady(){
-          ytp=new YT.Player('p',{width:'100%',height:'100%',videoId:'\(request.id)',
-            playerVars:{autoplay:1,playsinline:1,controls:0,rel:0,iv_load_policy:3,fs:0,disablekb:1,\(muted ? "mute:1," : "")start:\(request.start),origin:'\(origin)',widget_referrer:'\(origin)'},
+          ytp=new YT.Player('p',{width:'100%',height:'100%',videoId:'\(start.request.id)',
+            playerVars:{autoplay:1,playsinline:1,controls:0,rel:0,iv_load_policy:3,fs:0,disablekb:1,\(start.muted ? "mute:1," : "")start:\(Int(max(start.position, 0))),origin:'\(origin)',widget_referrer:'\(origin)'},
             events:{
               onReady:function(e){
+                \(start.volume.map { "e.target.setVolume(\(Int(($0 * 100).rounded())));" } ?? "")
                 post({event:"ready",v:Number(e.target.getVolume())||0});
                 var f=document.querySelector('iframe'),m=f&&/[?&]controls=([^&]*)/.exec(f.src);
                 post({event:"fact",iframe:!!f,controls:m?m[1]:""});
-                \(muted ? "e.target.mute();" : "")e.target.playVideo();
+                \(start.muted ? "e.target.mute();" : "")e.target.playVideo();
                 setInterval(tick,250)},
               onStateChange:function(e){post({event:"state",data:e.data,muted:e.target.isMuted()})},
               onError:function(e){post({event:"error",data:e.data})}}})}
