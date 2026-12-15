@@ -37,7 +37,9 @@ enum StreamExtractor {
         } catch {
             let kind = (error as? YouTubeKitError)?.rawValue
             let nsError = error as NSError
-            Log.event(String(format: "extract failed after %.2fs: %@", started.duration(to: .now) / .seconds(1), kind ?? "\(nsError.domain) \(nsError.code)"))
+            if !Task.isCancelled {
+                Log.event(String(format: "extract failed after %.2fs: %@", started.duration(to: .now) / .seconds(1), kind ?? "\(nsError.domain) \(nsError.code)"))
+            }
             throw ExtractError(message: PlaybackRules.extractMessage(kind: kind, isNetworkError: error is URLError))
         }
     }

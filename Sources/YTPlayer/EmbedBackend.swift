@@ -10,6 +10,8 @@ final class EmbedBackend: NSObject, PlayerBackend, WKScriptMessageHandler, WKNav
     var view: NSView { webView }
     private let webView: WKWebView
     private let origin = "https://" + (Bundle.main.bundleIdentifier ?? "local.yt-player.YTPlayer").lowercased()
+    /// The IFrame API may answer `getVolume()` with the old level right after `setVolume`, so a carried level wins over the one `ready` reports.
+    private var carriedVolume: Double?
     private var iframeFact: (iframe: Bool, controls: String)?
     /// Poll replies from before a seek lands would move the slider back, so they are ignored until one is near the target or the deadline passes.
     private var pendingSeek: (target: Double, deadline: Date)?
@@ -28,6 +30,8 @@ final class EmbedBackend: NSObject, PlayerBackend, WKScriptMessageHandler, WKNav
     }
 
     func load(_ start: PlayerStart) {
+        carriedVolume = start.volume
+        if let volume = start.volume { state.volume = volume }
         webView.loadHTMLString(Self.html(for: start, origin: origin), baseURL: URL(string: origin + "/"))
     }
 
@@ -94,7 +98,7 @@ final class EmbedBackend: NSObject, PlayerBackend, WKScriptMessageHandler, WKNav
             onEvent?(.failed(Self.message(forErrorCode: code)))
         case "ready":
             state.isLoading = false
-            state.volume = (body["v"] as? Double ?? 100) / 100
+            state.volume = carriedVolume ?? (body["v"] as? Double ?? 100) / 100
             onEvent?(.ready)
         case "time":
             let time = body["t"] as? Double ?? 0

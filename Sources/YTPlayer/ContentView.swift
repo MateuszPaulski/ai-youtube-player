@@ -10,7 +10,7 @@ struct ContentView: View {
 
     @AppStorage("player") private var playerRaw = PlayerKind.embed.rawValue
 
-    private var kind: PlayerKind { PlayerKind.resolve(playerRaw) }
+    private var kind: PlayerKind { model.playerKind(stored: playerRaw) }
 
     private var layout: PlayerLayout? {
         if case .playing = model.phase { kind.layout } else { nil }

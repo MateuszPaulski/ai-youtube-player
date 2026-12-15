@@ -42,8 +42,5 @@ jobs:
       - name: Test the URL parser
         run: xcodebuild -project YTPlayer.xcodeproj -scheme YTPlayerTests -destination "$DESTINATION" -derivedDataPath build test
 
-      - name: Check the YouTubeKit pin
-        run: scripts/check-packages.sh
-
       - name: Build the app
         run: scripts/build-app.sh

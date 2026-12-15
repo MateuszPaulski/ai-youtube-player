@@ -14,13 +14,15 @@ final class PlayerSession {
     @ObservationIgnored private var loaded: VideoRequest?
     var smoke: Bool { model?.smokeTest ?? false }
 
-    /// Restarting the same request in another player resumes at the old position, volume and mute.
+    /// Volume and mute carry over to whatever plays next; the position only when the same request restarts in another player.
     func start(_ request: VideoRequest, kind: PlayerKind, model: PlayerModel) {
-        let previous = loaded == request ? backend?.state : nil
-        let resume = previous?.isLoading == false ? previous : nil
-        let position = resume?.currentTime ?? Double(request.start)
-        let volume = resume?.volume
-        let muted = resume?.isMuted ?? false
+        let settled = backend?.state.isLoading == false ? backend?.state : nil
+        var position = Double(request.start)
+        if loaded == request, let settled {
+            position = PlaybackRules.resumeTime(currentTime: settled.currentTime, duration: settled.duration, fallback: position)
+        }
+        let volume = settled?.volume
+        let muted = settled?.isMuted ?? false
         tearDown()
         loaded = request
         self.model = model

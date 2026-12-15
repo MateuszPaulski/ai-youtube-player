@@ -15,7 +15,7 @@ final class AVPlaybackDriver {
     private var observers: [any NSObjectProtocol] = []
     private var ended = false
     private var failed = false
-    /// While a seek is in flight the player may still report the old time, so the poll leaves `currentTime` and the end check alone.
+    /// While a seek is in flight the player may still report the old time, so the poll leaves `currentTime` alone.
     private var pendingSeeks = 0
     private var lastState: String?
 
@@ -24,7 +24,8 @@ final class AVPlaybackDriver {
         self.smoke = smoke
     }
 
-    func load(_ url: URL, start: Double) {
+    /// Starts at `state.currentTime` and plays unless the user paused, so a seek or pause made while the address was still being read sticks.
+    func load(_ url: URL) {
         let item = AVPlayerItem(url: url)
         observers = [
             NotificationCenter.default.addObserver(forName: .AVPlayerItemDidPlayToEndTime, object: item, queue: .main) { [weak self] _ in
@@ -36,8 +37,8 @@ final class AVPlaybackDriver {
             },
         ]
         player.replaceCurrentItem(with: item)
-        if start > 0 { seek(to: start) }
-        player.play()
+        if state.currentTime > 0 { seek(to: state.currentTime) }
+        if !state.isPaused { player.play() }
         pollTask = Task { [weak self] in
             while !Task.isCancelled {
                 self?.poll()
@@ -63,6 +64,7 @@ final class AVPlaybackDriver {
         guard seconds.isFinite else { return }
         ended = false
         state.currentTime = max(seconds, 0)
+        guard player.currentItem != nil else { return }
         pendingSeeks += 1
         player.seek(to: CMTime(seconds: max(seconds, 0), preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero) { [weak self] _ in
             Task { @MainActor in self?.pendingSeeks -= 1 }
@@ -103,12 +105,8 @@ final class AVPlaybackDriver {
         if pendingSeeks == 0, time.isFinite { state.currentTime = time }
         let duration = item.duration.seconds
         state.duration = duration.isFinite && duration > 0 ? duration : 0
-        let status = player.timeControlStatus
-        if pendingSeeks == 0, !ended, !state.isLoading, PlaybackRules.hasEnded(currentTime: state.currentTime, duration: state.duration, isPlaying: status != .paused) {
-            return finish()
-        }
         let name: String
-        switch status {
+        switch player.timeControlStatus {
         case .playing: name = "PLAYING"
         case .waitingToPlayAtSpecifiedRate: name = "BUFFERING"
         default: name = ended ? "ENDED" : "PAUSED"

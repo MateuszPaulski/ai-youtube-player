@@ -1,15 +1,12 @@
 import XCTest
 
 final class PlaybackRulesTests: XCTestCase {
-    func testEndedWhenPausedWithinAThirdOfASecondOfTheEnd() {
-        XCTAssertTrue(PlaybackRules.hasEnded(currentTime: 99.8, duration: 100, isPlaying: false))
-        XCTAssertTrue(PlaybackRules.hasEnded(currentTime: 100, duration: 100, isPlaying: false))
-    }
-
-    func testNotEndedWhilePlayingOrFarFromTheEndOrWithoutDuration() {
-        XCTAssertFalse(PlaybackRules.hasEnded(currentTime: 99.9, duration: 100, isPlaying: true))
-        XCTAssertFalse(PlaybackRules.hasEnded(currentTime: 99.0, duration: 100, isPlaying: false))
-        XCTAssertFalse(PlaybackRules.hasEnded(currentTime: 0, duration: 0, isPlaying: false))
+    func testResumeKeepsTheOldPositionExceptNearTheEnd() {
+        XCTAssertEqual(PlaybackRules.resumeTime(currentTime: 42.5, duration: 100, fallback: 7), 42.5)
+        XCTAssertEqual(PlaybackRules.resumeTime(currentTime: 42.5, duration: 0, fallback: 7), 42.5)
+        XCTAssertEqual(PlaybackRules.resumeTime(currentTime: 99.5, duration: 100, fallback: 7), 7)
+        XCTAssertEqual(PlaybackRules.resumeTime(currentTime: 100, duration: 100, fallback: 7), 7)
+        XCTAssertEqual(PlaybackRules.resumeTime(currentTime: 98.9, duration: 100, fallback: 7), 98.9)
     }
 
     func testPlaybackMessages() {

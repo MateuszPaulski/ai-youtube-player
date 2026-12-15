@@ -1,9 +1,9 @@
 import Foundation
 
 enum PlaybackRules {
-    /// AVPlayer pauses at the end without always saying so, so time backs up the end notification.
-    static func hasEnded(currentTime: Double, duration: Double, isPlaying: Bool) -> Bool {
-        duration > 0 && !isPlaying && duration - currentTime < 0.3
+    /// A restart in another player resumes where the old one was, except at the end, where it starts over.
+    static func resumeTime(currentTime: Double, duration: Double, fallback: Double) -> Double {
+        duration > 0 && duration - currentTime < 1 ? fallback : currentTime
     }
 
     /// 403 is YouTube refusing a stream URL that expired or was requested too early.
