@@ -14,7 +14,8 @@ settings:
 packages:
   YouTubeKit:
     url: https://github.com/alexeichhorn/YouTubeKit
-    exactVersion: 0.4.12
+    # Tag 0.4.12.
+    revision: 7618e15c0fe10c8b0aff86b7241cd90cbe447f35
 targets:
   YTPlayer:
     type: application

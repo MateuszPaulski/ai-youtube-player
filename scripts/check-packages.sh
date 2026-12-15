@@ -1,5 +1,5 @@
 #!/bin/bash
-# YouTubeKit is pinned by version in project.yml; this pins the exact commit too, since a tag can be moved.
+# project.yml pins YouTubeKit by commit; this second check fails the build if the resolved checkout is anything else.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 

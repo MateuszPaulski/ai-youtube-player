@@ -11,7 +11,7 @@ The owner wants a bare player with no web view. ADR-0001 rejected extracting str
 
 A native player, `NativeVideoBackend`, plays the video in an `AVPlayer` inside an AppKit view.
 
-- The stream address comes from YouTubeKit 0.4.12, pinned by exact version in `project.yml` and by commit in `scripts/check-packages.sh` (checked by the build script and CI). `StreamExtractor.swift` is the only file that imports it.
+- The stream address comes from YouTubeKit 0.4.12, pinned by commit (the 0.4.12 tag) in `project.yml` and checked again in `scripts/check-packages.sh` (run by the build script and CI). `StreamExtractor.swift` is the only file that imports it.
 - Extraction is local only. The library's remote mode, which sends video ids to a third-party server, is never used.
 - The app asks only for the HLS manifest (`livestreams`). That skips about four seconds of JavaScript signature solving that the full stream list needs, and AVPlayer plays the manifest as it is. Only when a video has no manifest does the extractor read the full stream list and take the muxed 360p stream (itag 18), and it logs that the slow path ran.
 - No `allow-jit` entitlement; the entitlements stay `app-sandbox` and `network.client`.

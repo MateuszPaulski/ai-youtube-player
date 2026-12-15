@@ -11,7 +11,7 @@ Drag the window from anywhere on the video: press, move a few points and the win
 The Player menu (Window menu and menu-bar icon) switches between two ways of playing; the embed is the default and the choice is remembered. Switching while a video plays restarts it in the other player at about the same position, volume and mute.
 
 - YouTube Embed: YouTube's own player in a web view, with its ads and overlays.
-- Native (AVPlayer): no web view. The app asks YouTube for the video's stream address from your machine and plays it in AVPlayer, so there are no ads and no YouTube overlays, and the quality adapts. It starts in about 3 seconds (about 1.5 s to read the stream address, then 1 to 1.5 s until the first frame), works against YouTube's Terms of Service, can break whenever YouTube changes its internals, and will not play some videos (age-restricted, private, made for kids, members-only). It is a trial; see [ADR-0003](docs/adr/0003-native-playback-via-stream-extraction.md).
+- Native (AVPlayer): no web view. The app asks YouTube for the video's stream address from your machine and plays it in AVPlayer, so there are no ads and no YouTube overlays, and the quality adapts. It starts in about 3 seconds (about 1.5 s to read the stream address, then 1 to 1.5 s until the first frame), works against YouTube's Terms of Service, can break whenever YouTube changes its internals, and will not play some videos (age-restricted, private, made for kids, members-only). It keeps YouTube's player script, and whatever else YouTube marks cacheable, in the app's sandboxed cache (up to 128 MB). It is a trial; see [ADR-0003](docs/adr/0003-native-playback-via-stream-extraction.md).
 
 The same control bar and keys work in both. A click on the native video toggles play/pause; in the embed it reaches YouTube's page.
 
@@ -77,4 +77,4 @@ Videos with embedding disabled by their owner cannot play in the embed; see [ADR
 
 ## Third-party software
 
-The native player uses [YouTubeKit](https://github.com/alexeichhorn/YouTubeKit) (MIT) and the JavaScript it bundles; their licences are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md), which is also inside the app bundle. The package is pinned by version in `project.yml` and by commit in `scripts/check-packages.sh`.
+The native player uses [YouTubeKit](https://github.com/alexeichhorn/YouTubeKit) (MIT) and the JavaScript it bundles; their licences are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md), which is also inside the app bundle. The package is pinned by commit (the 0.4.12 tag) in `project.yml` and checked again in `scripts/check-packages.sh`.

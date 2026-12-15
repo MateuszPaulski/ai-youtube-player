@@ -31,6 +31,7 @@ enum StreamExtractor {
                 try await muxed.waitUntilAvailable()
                 stream = ExtractedStream(url: muxed.url, source: "itag18")
             }
+            guard StreamURL.isPlayable(stream.url) else { throw YouTubeKitError.extractError }
             Log.event(String(format: "extract took=%.2fs source=%@", seconds(since: started), stream.source))
             return stream
         } catch {
