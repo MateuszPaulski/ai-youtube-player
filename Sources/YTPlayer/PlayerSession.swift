@@ -35,6 +35,7 @@ final class PlayerSession {
         watchdog = nil
         hideTask?.cancel()
         hideTask = nil
+        controlsVisible = false
         backend?.tearDown()
         backend = nil
     }
@@ -60,7 +61,7 @@ final class PlayerSession {
     /// Raising the volume unmutes, whether it comes from a key or the slider.
     func setVolume(_ volume: Double) {
         guard let backend else { return }
-        if volume > 0, backend.state.isMuted { backend.setMuted(false) }
+        if volume > backend.state.volume, backend.state.isMuted { backend.setMuted(false) }
         backend.setVolume(volume)
     }
     func toggleMute() { backend.map { $0.setMuted(!$0.state.isMuted) } }

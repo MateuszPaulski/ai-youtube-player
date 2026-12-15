@@ -11,8 +11,8 @@ final class EmbedBackend: NSObject, PlayerBackend, WKScriptMessageHandler, WKNav
     private let webView: WKWebView
     private let origin = "https://" + (Bundle.main.bundleIdentifier ?? "local.yt-player.YTPlayer").lowercased()
     private var iframeFact: (iframe: Bool, controls: String)?
-    /// A poll reply sent before a seek lands would move the slider back.
-    private var ignoreTimeUntil = Date.distantPast
+    /// Poll replies from before a seek lands would move the slider back, so they are ignored until one is near the target or the deadline passes.
+    private var pendingSeek: (target: Double, deadline: Date)?
 
     override init() {
         let config = WKWebViewConfiguration()
@@ -31,19 +31,26 @@ final class EmbedBackend: NSObject, PlayerBackend, WKScriptMessageHandler, WKNav
         webView.loadHTMLString(Self.html(for: start.request, origin: origin, muted: start.muted), baseURL: URL(string: origin + "/"))
     }
 
-    func play() { run("ytp.playVideo()") }
-    func pause() { run("ytp.pauseVideo()") }
+    func play() {
+        state.isPlaying = true
+        run("ytp.playVideo()")
+    }
+
+    func pause() {
+        state.isPlaying = false
+        run("ytp.pauseVideo()")
+    }
 
     func seek(to seconds: Double) {
         guard seconds.isFinite else { return }
         state.currentTime = seconds
-        ignoreTimeUntil = Date().addingTimeInterval(0.6)
+        pendingSeek = (seconds, Date().addingTimeInterval(3))
         run("ytp.seekTo(\(String(format: "%.3f", max(0, seconds))),true)")
     }
 
     func setVolume(_ volume: Double) {
         guard volume.isFinite else { return }
-        state.volume = min(max(volume, 0), 1)
+        state.volume = (min(max(volume, 0), 1) * 100).rounded() / 100
         run("ytp.setVolume(\(Int((state.volume * 100).rounded())))")
     }
 
@@ -78,6 +85,7 @@ final class EmbedBackend: NSObject, PlayerBackend, WKScriptMessageHandler, WKNav
         case "state":
             let code = data ?? -2
             state.isPlaying = code == 1 || code == 3
+            state.isPaused = code == 0 || code == 2
             state.isMuted = body["muted"] as? Bool ?? false
             onEvent?(.state(Self.stateNames[code] ?? String(code)))
         case "error":
@@ -89,8 +97,12 @@ final class EmbedBackend: NSObject, PlayerBackend, WKScriptMessageHandler, WKNav
             state.volume = (body["v"] as? Double ?? 100) / 100
             onEvent?(.ready)
         case "time":
-            guard Date() >= ignoreTimeUntil else { return }
-            state.currentTime = body["t"] as? Double ?? 0
+            let time = body["t"] as? Double ?? 0
+            if let pending = pendingSeek {
+                guard abs(time - pending.target) <= 1.5 || Date() >= pending.deadline else { return }
+                pendingSeek = nil
+            }
+            state.currentTime = time
             state.duration = body["d"] as? Double ?? 0
         case "fact":
             iframeFact = (body["iframe"] as? Bool ?? false, body["controls"] as? String ?? "")
@@ -104,7 +116,7 @@ final class EmbedBackend: NSObject, PlayerBackend, WKScriptMessageHandler, WKNav
 
     private static func message(forErrorCode code: Int) -> String {
         switch code {
-        case 2, 100, 101, 150: "This video can't be played here (not found, or embedding is disabled)."
+        case 2, 100, 101, 150, 152: "This video can't be played here (not found, or embedding is disabled)."
         default: "Player error \(code)."
         }
     }

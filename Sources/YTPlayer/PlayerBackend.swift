@@ -4,6 +4,8 @@ import Observation
 @MainActor @Observable
 final class PlaybackState {
     var isPlaying = false
+    /// Paused or ended, as opposed to not started yet; only these pin the control bar.
+    var isPaused = false
     var isLoading = true
     var currentTime: Double = 0
     /// 0 while unknown, which disables the seek slider.

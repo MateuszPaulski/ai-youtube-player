@@ -1,16 +1,16 @@
 import XCTest
 
 final class ControlsVisibilityTests: XCTestCase {
-    private func visible(playing: Bool = true, pointer: Bool = false, dragging: Bool = false, smoke: Bool = false) -> Bool {
-        ControlsVisibility.isVisible(isPlaying: playing, pointerRecent: pointer, dragging: dragging, smoke: smoke)
+    private func visible(paused: Bool = false, pointer: Bool = false, dragging: Bool = false, smoke: Bool = false) -> Bool {
+        ControlsVisibility.isVisible(isPaused: paused, pointerRecent: pointer, dragging: dragging, smoke: smoke)
     }
 
-    func testHiddenWhilePlayingAndIdle() {
+    func testHiddenWhilePlayingLoadingOrBufferingAndIdle() {
         XCTAssertFalse(visible())
     }
 
-    func testShownWhilePaused() {
-        XCTAssertTrue(visible(playing: false))
+    func testPinnedWhilePausedOrEnded() {
+        XCTAssertTrue(visible(paused: true))
     }
 
     func testShownOnRecentPointerOrDrag() {

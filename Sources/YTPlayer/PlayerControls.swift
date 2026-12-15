@@ -11,14 +11,14 @@ struct PlayerControls: View {
     @State private var fullScreen = false
 
     private var visible: Bool {
-        ControlsVisibility.isVisible(isPlaying: state.isPlaying, pointerRecent: session.controlsVisible, dragging: dragging, smoke: session.smoke)
+        ControlsVisibility.isVisible(isPaused: state.isPaused, pointerRecent: session.controlsVisible, dragging: dragging, smoke: session.smoke)
     }
 
     var body: some View {
         HStack(spacing: 10) {
             iconButton(state.isPlaying ? "pause.fill" : "play.fill", state.isPlaying ? "Pause" : "Play") { session.togglePlay() }
             Text(TimeFormat.string(scrub ?? state.currentTime)).monospacedDigit()
-            Slider(value: Binding(get: { scrub ?? state.currentTime }, set: { scrub = $0 }), in: 0...max(state.duration, 1)) { editing in
+            Slider(value: Binding(get: { scrub ?? state.currentTime }, set: { if dragging { scrub = $0 } else { session.seek(to: $0) } }), in: 0...max(state.duration, 1)) { editing in
                 dragging = editing
                 if !editing, let target = scrub {
                     session.seek(to: target)
@@ -41,10 +41,11 @@ struct PlayerControls: View {
         .environment(\.colorScheme, .dark)
         .opacity(visible ? 1 : 0)
         .allowsHitTesting(visible)
+        .accessibilityHidden(!visible)
         .animation(.easeInOut(duration: 0.2), value: visible)
         .onAppear { fullScreen = session.isFullScreen }
-        .onReceive(NotificationCenter.default.publisher(for: NSWindow.didEnterFullScreenNotification)) { _ in fullScreen = true }
-        .onReceive(NotificationCenter.default.publisher(for: NSWindow.didExitFullScreenNotification)) { _ in fullScreen = false }
+        .onReceive(NotificationCenter.default.publisher(for: NSWindow.didEnterFullScreenNotification)) { _ in fullScreen = session.isFullScreen }
+        .onReceive(NotificationCenter.default.publisher(for: NSWindow.didExitFullScreenNotification)) { _ in fullScreen = session.isFullScreen }
     }
 
     private func iconButton(_ symbol: String, _ label: String, action: @escaping () -> Void) -> some View {
