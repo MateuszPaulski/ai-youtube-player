@@ -11,6 +11,10 @@ settings:
     GENERATE_INFOPLIST_FILE: YES
     MARKETING_VERSION: "1.0"
     CURRENT_PROJECT_VERSION: "1"
+packages:
+  YouTubeKit:
+    url: https://github.com/alexeichhorn/YouTubeKit
+    exactVersion: 0.4.12
 targets:
   YTPlayer:
     type: application
@@ -18,6 +22,10 @@ targets:
     sources:
       - path: Sources/YTPlayer
         excludes: ["*.entitlements"]
+      - path: THIRD_PARTY_NOTICES.md
+        buildPhase: resources
+    dependencies:
+      - package: YouTubeKit
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: local.yt-player.YTPlayer
