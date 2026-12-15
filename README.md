@@ -6,6 +6,15 @@ While a video plays the window has no title bar, only the video and our own cont
 
 Drag the window from anywhere on the video: press, move a few points and the window follows, while a plain click still reaches YouTube (so an ad's Skip button and a consent dialog stay clickable once the control bar has hidden). Double-click and clicks with Ctrl, Opt, Cmd or Shift held are YouTube's too. Dragging inside the video itself (for example panning a 360° video) moves the window instead. Resize from the edges (the window keeps 16:9). The last button on our bar switches the window to full screen and back.
 
+## Player: embed or native
+
+The Player menu (Window menu and menu-bar icon) switches between two ways of playing; the embed is the default and the choice is remembered. Switching while a video plays restarts it in the other player at about the same position, volume and mute.
+
+- YouTube Embed: YouTube's own player in a web view, with its ads and overlays.
+- Native (AVPlayer): no web view. The app asks YouTube for the video's stream address from your machine and plays it in AVPlayer, so there are no ads and no YouTube overlays, at up to 1080p. It starts in about 1.5 to 2.5 seconds, works against YouTube's Terms of Service, can break whenever YouTube changes its internals, and will not play some videos (age-restricted, private, made for kids, members-only). It is a trial; see [ADR-0003](docs/adr/0003-native-playback-via-stream-extraction.md).
+
+The same control bar and keys work in both. A click on the native video toggles play/pause; in the embed it reaches YouTube's page.
+
 ## Clipboard
 
 Watch Clipboard (Edit menu and menu-bar icon, on by default, remembered between launches) notices a YouTube video link you copy while the app is running and shows "Play copied video?" with Play and Dismiss at the top of the window. Only links copied after launch count, and nothing plays until you press Play; Esc, Dismiss or 8 seconds close the banner. Switching the toggle off stops all clipboard checks. If macOS asks whether YT Player may paste from other apps, choose Allow in System Settings > Privacy & Security > Paste from Other Apps, or turn Watch Clipboard off. On macOS before 15.4 the app has to read copied text to check whether it is a YouTube link (nothing but a YouTube video id is kept, and nothing is sent anywhere); content that password managers mark as concealed is never read.
@@ -29,11 +38,11 @@ Tests: `xcodebuild -project YTPlayer.xcodeproj -scheme YTPlayerTests -destinatio
 | Opt+Cmd+T | Toggle Always on Top (remembered between launches) |
 | Cmd+W / Cmd+Q | Close / quit |
 
-The menu-bar icon (a play-rectangle symbol) offers Open URL… (brings the window to the front, ready for typing), Always on Top (the same setting as in the Window menu) and Quit YT Player.
+The menu-bar icon (a play-rectangle symbol) offers Open URL… (brings the window to the front, ready for typing), Always on Top and Player (the same settings as in the Window menu), Watch Clipboard and Quit YT Player.
 
 ## Launch arguments
 
-`YTPlayer.app/Contents/MacOS/YTPlayer -url "https://youtu.be/dQw4w9WgXcQ"` starts playing straight away. `-alwaysOnTop YES|NO` overrides the stored preference for that run (the menu toggle has no effect during such a run). `-watchClipboard YES|NO` does the same for Watch Clipboard.
+`YTPlayer.app/Contents/MacOS/YTPlayer -url "https://youtu.be/dQw4w9WgXcQ"` starts playing straight away. `-alwaysOnTop YES|NO` overrides the stored preference for that run (the menu toggle has no effect during such a run). `-watchClipboard YES|NO` does the same for Watch Clipboard. `-player embed|native` does the same for the Player menu (an unknown value plays in the embed; in a smoke run it fails).
 
 `YTPlayer.app/Contents/MacOS/YTPlayer -url <url> -smokeTest YES` is the test launch: it runs invisibly (transparent window, no Dock or menu-bar icon), muted, without ever taking focus and without touching the clipboard. On PLAYING it logs what it checked and `smoke ok` and exits 0; any failure, including the app becoming active or terminating early, exits 2, and a run never outlives 30 s. The lines, in order:
 
@@ -51,4 +60,20 @@ smoke ok
 
 `embed controls=0 iframe=true` is read back from the embedded player's own address, so a build that failed to hide YouTube's bar fails the run. `hitContent` says a click at the centre of the video would reach the player, `hitControls` that a click on the control bar (forced visible in a smoke run) would not; the run fails if either is wrong.
 
-Videos with embedding disabled by their owner cannot play; see [ADR-0001](docs/adr/0001-youtube-embed-in-wkwebview.md).
+With `-player native` the run loads the video's stream instead of the embed and, besides the lines above, logs:
+
+```
+load id=… start=… player=native
+extract took=…s source=hls
+ready
+state=PLAYING
+native source=hls size=…x… duration=…
+```
+
+in place of the `embed controls=0 iframe=true` line. It waits up to 3 s for the picture to have a size and fails unless the video is playing. The player is silent (volume 0) and a run never activates the app, as in the embed. A native run reads one video's page and stream address from YouTube, so keep such runs few; YouTube may bot-check an address that asks too often. `-player bogus` exits 2 at once.
+
+Videos with embedding disabled by their owner cannot play in the embed; see [ADR-0001](docs/adr/0001-youtube-embed-in-wkwebview.md).
+
+## Third-party software
+
+The native player uses [YouTubeKit](https://github.com/alexeichhorn/YouTubeKit) (MIT) and the JavaScript it bundles; their licences are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md), which is also inside the app bundle. The package is pinned by version in `project.yml` and by commit in `scripts/check-packages.sh`.
