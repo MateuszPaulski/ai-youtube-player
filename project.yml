@@ -1,0 +1,32 @@
+name: YTPlayer
+options:
+  deploymentTarget:
+    macOS: "14.0"
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    CODE_SIGN_STYLE: Manual
+    CODE_SIGN_IDENTITY: "-"
+    DEVELOPMENT_TEAM: ""
+    GENERATE_INFOPLIST_FILE: YES
+    MARKETING_VERSION: "1.0"
+    CURRENT_PROJECT_VERSION: "1"
+targets:
+  YTPlayer:
+    type: application
+    platform: macOS
+    sources:
+      - path: Sources/YTPlayer
+        excludes: ["*.entitlements"]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: local.yt-player.YTPlayer
+        PRODUCT_NAME: YTPlayer
+        INFOPLIST_KEY_CFBundleDisplayName: YT Player
+        INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.video
+        ENABLE_HARDENED_RUNTIME: YES
+        CODE_SIGN_ENTITLEMENTS: Sources/YTPlayer/YTPlayer.entitlements
+  YTPlayerTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources: [Tests, Sources/YTPlayer/YouTubeURL.swift]
