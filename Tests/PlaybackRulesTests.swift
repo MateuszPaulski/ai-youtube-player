@@ -24,4 +24,10 @@ final class PlaybackRulesTests: XCTestCase {
         let known = ["videoUnavailable", "videoAgeRestricted", "videoPrivate", "membersOnly", "videoRegionBlocked", "liveStreamError"]
         XCTAssertEqual(Set(known.map { PlaybackRules.extractMessage(kind: $0, isNetworkError: false) }).count, known.count)
     }
+
+    func testReachedEnd() {
+        XCTAssertFalse(PlaybackRules.reachedEnd(time: 5, duration: 0))
+        XCTAssertTrue(PlaybackRules.reachedEnd(time: 99.8, duration: 100))
+        XCTAssertFalse(PlaybackRules.reachedEnd(time: 99, duration: 100))
+    }
 }

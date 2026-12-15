@@ -6,6 +6,11 @@ enum PlaybackRules {
         duration > 0 && duration - currentTime < 1 ? fallback : currentTime
     }
 
+    /// True within a quarter second of a known duration, for players whose own item duration can't be trusted.
+    static func reachedEnd(time: Double, duration: Double) -> Bool {
+        duration > 0 && time >= duration - 0.25
+    }
+
     /// 403 is YouTube refusing a stream URL that expired or was requested too early.
     static func playbackMessage(domain: String, code: Int, httpStatus: Int?) -> String {
         if httpStatus == 403 || (domain == "CoreMediaErrorDomain" && code == -12660) {

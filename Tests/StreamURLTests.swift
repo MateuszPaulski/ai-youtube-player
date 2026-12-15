@@ -28,4 +28,10 @@ final class StreamURLTests: XCTestCase {
         XCTAssertEqual(StreamURL.query(url("https://example.com/v?name=a%20b%2Fc"), "name"), "a b/c")
         XCTAssertNil(StreamURL.query(url("https://example.com/v?name=1"), "other"))
     }
+
+    func testDuration() {
+        XCTAssertEqual(StreamURL.duration(url("https://example.com/v?itag=140&dur=634.624&x=y")), 634.624)
+        XCTAssertNil(StreamURL.duration(url("https://example.com/v?itag=140")))
+        for bad in ["abc", "0", "-1", "inf", "nan"] { XCTAssertNil(StreamURL.duration(url("https://example.com/v?dur=\(bad)")), bad) }
+    }
 }

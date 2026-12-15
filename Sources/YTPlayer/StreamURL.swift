@@ -13,4 +13,9 @@ enum StreamURL {
     static func itag(_ url: URL) -> Int? {
         query(url, "itag").flatMap { Int($0) }
     }
+
+    /// The track length in seconds from the `dur` parameter of an audio stream address.
+    static func duration(_ url: URL) -> Double? {
+        query(url, "dur").flatMap { Double($0) }.flatMap { $0.isFinite && $0 > 0 ? $0 : nil }
+    }
 }
