@@ -87,14 +87,25 @@ final class MusicBackend: PlayerBackend {
         let first = player.currentTime().seconds
         for _ in 0..<30 where player.currentTime().seconds - first < 0.5 { try? await Task.sleep(for: .milliseconds(100)) }
         let (time0, clock0) = (player.currentTime().seconds, ContinuousClock.now)
-        try? await Task.sleep(for: .seconds(1))
-        let time = player.currentTime().seconds
-        let clock = (time - time0) / (clock0.duration(to: .now) / .seconds(1))
-        let facts = spectrumView.renderOnce()
-        let bar = facts.levels.indices.max { facts.levels[$0] < facts.levels[$1] } ?? 0
+        // A real track can be quiet at any one moment, so the loudest of the frames seen counts: for the 1 s clock window, and up to 5 s while nothing was heard.
+        var (time, clock, measured) = (time0, 0.0, false)
+        var (peak, tallest, bar) = (Float(0), CGFloat(0), 0)
+        var last = spectrumView.renderOnce()
+        while true {
+            try? await Task.sleep(for: .milliseconds(100))
+            last = spectrumView.renderOnce()
+            tallest = max(tallest, last.tallest)
+            if last.peak > peak { (peak, bar) = (last.peak, last.levels.indices.max { last.levels[$0] < last.levels[$1] } ?? 0) }
+            let elapsed = clock0.duration(to: .now) / .seconds(1)
+            if !measured && elapsed >= 1 {
+                (time, measured) = (player.currentTime().seconds, true)
+                clock = (time - time0) / elapsed
+            }
+            if measured && (peak > 0.01 || elapsed >= 5) { break }
+        }
         let avDuration = player.currentItem?.duration.seconds ?? 0
-        let line = String(format: "music source=%@ duration=%.1f avDuration=%.1f clock=%.2fx rate=%d taps=%d peak=%.2f bar=%d bars=%d tallest=%.0f time=%.1f", source, state.duration, avDuration, clock, Int(facts.sampleRate), facts.calls, facts.peak, bar, facts.bars, facts.tallest, time)
-        return ([line], facts.calls > 0 && facts.peak > 0.01 && driver.isPlaying && (0.9...1.1).contains(clock) && facts.tallest > SpectrumView.baseline)
+        let line = String(format: "music source=%@ duration=%.1f avDuration=%.1f clock=%.2fx rate=%d taps=%d peak=%.2f bar=%d bars=%d tallest=%.0f time=%.1f", source, state.duration, avDuration, clock, Int(last.sampleRate), last.calls, peak, bar, last.bars, tallest, time)
+        return ([line], last.calls > 0 && peak > 0.01 && driver.isPlaying && (0.9...1.1).contains(clock) && tallest > SpectrumView.baseline)
     }
 
     func tearDown() {
