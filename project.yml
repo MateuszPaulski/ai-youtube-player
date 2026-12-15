@@ -26,7 +26,7 @@ targets:
         excludes: ["*.entitlements"]
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: local.yt-player.YTPlayerSpike
+        PRODUCT_BUNDLE_IDENTIFIER: local.yt-player.StartTimeWarm
         PRODUCT_NAME: YTPlayer
         INFOPLIST_KEY_CFBundleDisplayName: YT Player
         INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.video

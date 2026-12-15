@@ -5,7 +5,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
 }
 
-@main
 struct YTPlayerApp: App {
     @NSApplicationDelegateAdaptor private var delegate: AppDelegate
     @State private var model = PlayerModel()
