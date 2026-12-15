@@ -3,7 +3,7 @@
 
 `python3 -m http.server` ignores Range, and the player's loader depends on it. Bounded ranges get 206 at --bounded-rate;
 open-ended and no-Range requests get --open-rate (YouTube's media servers throttle them the same way); suffix ranges get 416.
-Every request is logged to stderr as one line: method, Range, status, bytes, ms.
+Every request is logged to stderr as one line: method, Range, status, bytes, ms, and t (when it started, in ms since the server did).
 """
 import argparse
 import re
@@ -17,6 +17,7 @@ args = None
 data = b""
 lock = threading.Lock()
 count = 0
+begun = time.monotonic()
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -75,7 +76,7 @@ class Handler(BaseHTTPRequestHandler):
                     time.sleep(len(piece) / rate)
         except (BrokenPipeError, ConnectionResetError):
             pass
-        print(f"GET range={rng or '-'} -> {status} bytes={sent} ms={(time.monotonic() - started) * 1000:.0f}", file=sys.stderr, flush=True)
+        print(f"GET range={rng or '-'} -> {status} bytes={sent} ms={(time.monotonic() - started) * 1000:.0f} t={(started - begun) * 1000:.0f}", file=sys.stderr, flush=True)
 
 
 def main():
