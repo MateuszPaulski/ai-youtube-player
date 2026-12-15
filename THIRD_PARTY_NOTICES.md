@@ -32,11 +32,11 @@ SOFTWARE.
 
 ## JavaScript bundled inside YouTubeKit
 
-YouTubeKit ships these under `Sources/YouTubeKit/Resources/` and runs them in JavaScriptCore. The texts are the `LICENSE` files of the upstream repositories at the tag named.
+YouTubeKit ships these under `Sources/YouTubeKit/Resources/` and runs them in JavaScriptCore. The texts are the `LICENSE` files of the upstream repositories at the tag named; only the meriyah version is stated inside the bundled files, so for the other two the tag is explained in its own paragraph.
 
-### meriyah 7.4.2 (`meriyah.umd.js`)
+### meriyah (`meriyah.umd.js`)
 
-https://github.com/meriyah/meriyah, tag v7.4.2, file `LICENSE.md`.
+https://github.com/meriyah/meriyah, tag v7.4.2 (the version stated inside the bundled file), file `LICENSE.md`.
 
 ```
 ISC License
@@ -48,9 +48,9 @@ Permission to use, copy, modify, and/or distribute this software for any purpose
 THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 ```
 
-### astring 1.9.0 (`astring.umd.js`)
+### astring (`astring.umd.js`)
 
-https://github.com/davidbonnet/astring, tag v1.9.0, file `LICENSE`. The version is the one that yt-dlp/ejs 0.9.0 depends on; the copy inside YouTubeKit carries no version string.
+https://github.com/davidbonnet/astring, tag v1.9.0, file `LICENSE`. The bundled file states no version; 1.9.0 is the version that yt-dlp/ejs 0.9.0 depends on.
 
 ```
 Copyright (c) 2015, David Bonnet <david@bonnet.cc>
@@ -76,7 +76,7 @@ THE SOFTWARE.
 
 ### yt-dlp/ejs (`yt_ejs_helper.js`)
 
-https://github.com/yt-dlp/ejs, tag 0.9.0, file `LICENSE`. The bundled file's own header says `SPDX-License-Identifier: Unlicense` and does not name an ejs version.
+https://github.com/yt-dlp/ejs, tag 0.9.0 (the latest release when this notice was written; the bundled file names no version), file `LICENSE`. The bundled file's own header says `SPDX-License-Identifier: Unlicense`.
 
 ```
 This is free and unencumbered software released into the public domain.
