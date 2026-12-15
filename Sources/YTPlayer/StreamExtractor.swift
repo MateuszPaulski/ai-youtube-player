@@ -3,7 +3,7 @@ import YouTubeKit
 
 struct ExtractedStream: Sendable {
     let url: URL
-    /// "hls" or "itag18".
+    /// "hls", "itag18" or "itag140".
     let source: String
 }
 
@@ -14,14 +14,18 @@ struct ExtractError: Error {
 /// The only file that imports YouTubeKit.
 enum StreamExtractor {
     /// Reads the video's own page and YouTube's player endpoints from this machine only; never the library's remote mode, which would send the video id to a third-party server.
-    /// The HLS manifest comes from `livestreams`, which skips the ~4 s of JavaScript signature solving that `streams` does; `streams` runs only when there is no manifest.
-    @concurrent static func extract(id: String) async throws(ExtractError) -> ExtractedStream {
+    /// The HLS manifest comes from `livestreams`, which skips the ~4 s of JavaScript signature solving that `streams` does; `streams` runs only when there is no manifest. Music reads the full stream list for the audio-only stream and accepts that cost.
+    @concurrent static func extract(id: String, audioOnly: Bool = false) async throws(ExtractError) -> ExtractedStream {
         let started = ContinuousClock.now
         do {
             let youTube = YouTube(videoID: id, methods: [.local])
             try await youTube.checkAvailability()
             let stream: ExtractedStream
-            if let hls = try await youTube.livestreams.first(where: { $0.streamType == .hls }) {
+            if audioOnly {
+                guard let audio = try await youTube.streams.first(where: { StreamURL.itag($0.url) == 140 }) else { throw YouTubeKitError.extractError }
+                try await audio.waitUntilAvailable()
+                stream = ExtractedStream(url: audio.url, source: "itag140")
+            } else if let hls = try await youTube.livestreams.first(where: { $0.streamType == .hls }) {
                 stream = ExtractedStream(url: hls.url, source: "hls")
             } else {
                 Log.event("extract slow path: no HLS stream, reading the stream list")

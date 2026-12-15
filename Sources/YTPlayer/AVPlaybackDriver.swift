@@ -18,6 +18,8 @@ final class AVPlaybackDriver {
     /// While a seek is in flight the player may still report the old time, so the poll leaves `currentTime` alone.
     private var pendingSeeks = 0
     private var lastState: String?
+    /// AVPlayer reports about twice the real length for YouTube's audio-only files, so such a player sets the true one and the end is detected from it.
+    var knownDuration: Double?
 
     init(state: PlaybackState, smoke: Bool) {
         self.state = state
@@ -25,8 +27,7 @@ final class AVPlaybackDriver {
     }
 
     /// Starts at `state.currentTime` and plays unless the user paused, so a seek or pause made while the address was still being read sticks.
-    func load(_ url: URL) {
-        let item = AVPlayerItem(url: url)
+    func load(_ item: AVPlayerItem) {
         observers = [
             NotificationCenter.default.addObserver(forName: .AVPlayerItemDidPlayToEndTime, object: item, queue: .main) { [weak self] _ in
                 MainActor.assumeIsolated { self?.finish() }
@@ -102,9 +103,12 @@ final class AVPlaybackDriver {
             onEvent?(.ready)
         }
         let time = player.currentTime().seconds
-        if pendingSeeks == 0, time.isFinite { state.currentTime = time }
+        if pendingSeeks == 0, time.isFinite {
+            state.currentTime = time
+            if let knownDuration, PlaybackRules.reachedEnd(time: time, duration: knownDuration) { return finish() }
+        }
         let duration = item.duration.seconds
-        state.duration = duration.isFinite && duration > 0 ? duration : 0
+        state.duration = knownDuration ?? (duration.isFinite && duration > 0 ? duration : 0)
         let name: String
         switch player.timeControlStatus {
         case .playing: name = "PLAYING"
