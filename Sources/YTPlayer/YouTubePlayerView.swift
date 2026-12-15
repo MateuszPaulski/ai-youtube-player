@@ -90,6 +90,8 @@ struct YouTubePlayerView: NSViewRepresentable {
             case .leftMouseDown:
                 pendingDown = nil
                 let point = event.locationInWindow
+                // The clipboard banner sits over the video; a press on it is SwiftUI's.
+                guard hitsWebView(at: point, in: window) else { return false }
                 let modifierDown = !event.modifierFlags.intersection([.control, .option, .command, .shift]).isEmpty
                 guard event.clickCount == 1, DragGesture.decide(down: point, current: point, bounds: bounds, modifierDown: modifierDown) == .pending else { return false }
                 pendingDown = event
@@ -110,6 +112,11 @@ struct YouTubePlayerView: NSViewRepresentable {
             default:
                 return false
             }
+        }
+
+        private func hitsWebView(at point: NSPoint, in window: NSWindow) -> Bool {
+            guard let webView, let hit = window.contentView?.superview?.hitTest(point) else { return false }
+            return hit.isDescendant(of: webView)
         }
 
         func stop() {
@@ -146,7 +153,10 @@ struct YouTubePlayerView: NSViewRepresentable {
         private func didStartPlaying() {
             stop()
             guard model.smokeTest else { return }
-            if let window = webView?.window { Self.dump(window, dragMonitor: dragMonitor != nil) }
+            if let webView, let window = webView.window {
+                let centre = webView.convert(NSPoint(x: webView.bounds.midX, y: webView.bounds.midY), to: nil)
+                Self.dump(window, dragMonitor: dragMonitor != nil, hitWeb: hitsWebView(at: centre, in: window))
+            }
             exit(0)
         }
 
@@ -157,12 +167,12 @@ struct YouTubePlayerView: NSViewRepresentable {
             }
         }
 
-        private static func dump(_ window: NSWindow, dragMonitor: Bool) {
+        private static func dump(_ window: NSWindow, dragMonitor: Bool, hitWeb: Bool) {
             let style = window.styleMask
             let buttonsHidden = [NSWindow.ButtonType.closeButton, .miniaturizeButton, .zoomButton]
                 .allSatisfy { window.standardWindowButton($0)?.isHidden ?? true }
             Log.event("window titled=\(style.contains(.titled)) resizable=\(style.contains(.resizable)) fullSize=\(style.contains(.fullSizeContentView)) buttonsHidden=\(buttonsHidden) level=\(window.level.rawValue) frame=\(NSStringFromRect(window.frame))")
-            Log.event("drag monitor=\(dragMonitor ? "installed" : "missing") bottomBand=\(Int(DragGesture.bottomBand))")
+            Log.event("drag monitor=\(dragMonitor ? "installed" : "missing") bottomBand=\(Int(DragGesture.bottomBand)) hitWeb=\(hitWeb)")
         }
 
         func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction) async -> WKNavigationActionPolicy {

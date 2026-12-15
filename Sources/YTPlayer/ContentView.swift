@@ -3,6 +3,7 @@ import SwiftUI
 struct ContentView: View {
     @Environment(PlayerModel.self) private var model
     @AppStorage("alwaysOnTop") private var alwaysOnTop = false
+    @AppStorage("watchClipboard") private var watchClipboard = true
     @State private var text = ""
     @State private var parseError: String?
     @FocusState private var focused: Bool
@@ -33,7 +34,24 @@ struct ContentView: View {
                 .onAppear { focused = true }
             }
         }
+        .overlay(alignment: .top) {
+            if let offer = model.clipboardOffer { banner(for: offer) }
+        }
         .background(WindowAccessor(model: model, compact: isCompact, alwaysOnTop: alwaysOnTop))
+        .onChange(of: watchClipboard, initial: true) { _, on in model.setClipboardWatching(on) }
+    }
+
+    /// In the input state Return belongs to the URL field, so Play is the default action only while playing.
+    private func banner(for offer: VideoRequest) -> some View {
+        HStack {
+            Text("Play copied video?")
+            Button("Play") { model.acceptOffer() }
+                .keyboardShortcut(isCompact ? .defaultAction : nil)
+            Button("Dismiss") { model.dismissOffer(reason: "button") }.keyboardShortcut(.cancelAction)
+        }
+        .padding(8)
+        .background(.regularMaterial, in: Capsule())
+        .padding(.top, 8)
     }
 
     private func submit() {

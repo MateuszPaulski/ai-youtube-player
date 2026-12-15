@@ -41,6 +41,11 @@ enum YouTubeURL {
         return VideoRequest(id: id, start: seconds(value("t") ?? value("start")))
     }
 
+    /// Like `parse`, but a bare video id is nil: only something that is visibly a link counts.
+    static func parseURL(_ input: String) -> VideoRequest? {
+        isVideoID(input.trimmingCharacters(in: .whitespacesAndNewlines)) ? nil : parse(input)
+    }
+
     private static func isVideoID(_ s: String) -> Bool {
         s.utf8.count == 11 && s.allSatisfy { ($0.isASCII && ($0.isLetter || $0.isNumber)) || $0 == "_" || $0 == "-" }
     }

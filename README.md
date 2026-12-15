@@ -4,6 +4,10 @@ Minimal macOS app: paste a YouTube URL, watch the video in a bare player window 
 
 While a video plays the window has no title bar, only the video. Drag the window from anywhere on the video: press, move a few points and the window follows, while a plain click still reaches YouTube. The bottom 56 pt (YouTube's control bar) is left alone so its seek bar and volume slider keep working. Double-click is YouTube's (full screen), and so are clicks with Ctrl, Opt, Cmd or Shift held. Dragging inside the video itself (for example panning a 360° video) moves the window instead. Resize from the edges (the window keeps 16:9).
 
+## Clipboard
+
+Watch Clipboard (Edit menu and menu-bar icon, on by default, remembered between launches) notices a YouTube video link you copy while the app is running and shows "Play copied video?" with Play and Dismiss at the top of the window. Only links copied after launch count, and nothing plays until you press Play; Esc, Dismiss or 8 seconds close the banner. Switching the toggle off stops all clipboard checks. If macOS asks whether YT Player may paste from other apps, choose Allow in System Settings > Privacy & Security > Paste from Other Apps, or turn Watch Clipboard off.
+
 ## Build and run
 
 Needs Xcode 27 and [XcodeGen](https://github.com/yonaskolb/XcodeGen) (`brew install xcodegen`).
@@ -27,6 +31,6 @@ The menu-bar icon (a play-rectangle symbol) offers Open URL… (brings the windo
 
 ## Launch arguments
 
-`YTPlayer.app/Contents/MacOS/YTPlayer -url "https://youtu.be/dQw4w9WgXcQ"` starts playing straight away. `-alwaysOnTop YES|NO` overrides the stored preference for that run (the menu toggle has no effect during such a run).
+`YTPlayer.app/Contents/MacOS/YTPlayer -url "https://youtu.be/dQw4w9WgXcQ"` starts playing straight away. `-alwaysOnTop YES|NO` overrides the stored preference for that run (the menu toggle has no effect during such a run). `-watchClipboard YES|NO` does the same for Watch Clipboard.
 
 Videos with embedding disabled by their owner cannot play; see [ADR-0001](docs/adr/0001-youtube-embed-in-wkwebview.md).

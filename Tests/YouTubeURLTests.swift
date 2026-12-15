@@ -57,4 +57,12 @@ final class YouTubeURLTests: XCTestCase {
             XCTAssertNil(YouTubeURL.parse(s), s)
         }
     }
+
+    func testParseURL() {
+        XCTAssertNil(YouTubeURL.parseURL(id))
+        XCTAssertNil(YouTubeURL.parseURL("  \(id)\n"))
+        XCTAssertEqual(YouTubeURL.parseURL("https://youtu.be/\(id)"), VideoRequest(id: id, start: 0))
+        XCTAssertEqual(YouTubeURL.parseURL("youtu.be/\(id)"), VideoRequest(id: id, start: 0))
+        XCTAssertNil(YouTubeURL.parseURL("watch this https://youtu.be/\(id)"))
+    }
 }
