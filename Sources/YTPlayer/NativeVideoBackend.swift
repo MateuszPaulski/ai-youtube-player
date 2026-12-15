@@ -2,6 +2,8 @@ import AppKit
 import AVFoundation
 
 final class VideoLayerView: NSView {
+    /// Windowed clicks are taken by the input monitor; in full screen the monitor stands aside and the click arrives here.
+    var onClick: (() -> Void)?
     var playerLayer: AVPlayerLayer? { layer as? AVPlayerLayer }
 
     init() {
@@ -11,6 +13,11 @@ final class VideoLayerView: NSView {
     }
 
     @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
+
+    override func mouseDown(with event: NSEvent) {
+        guard window?.styleMask.contains(.fullScreen) == true, event.clickCount == 1 else { return super.mouseDown(with: event) }
+        onClick?()
+    }
 
     override func makeBackingLayer() -> CALayer {
         let layer = AVPlayerLayer()
@@ -36,6 +43,10 @@ final class NativeVideoBackend: PlayerBackend {
     init() {
         driver = AVPlaybackDriver(state: state, smoke: PlayerModel.smokeTestRequested)
         layerView.playerLayer?.player = driver.player
+        layerView.onClick = { [weak self] in
+            guard let self else { return }
+            if state.isPlaying { pause() } else { play() }
+        }
     }
 
     func load(_ start: PlayerStart) {

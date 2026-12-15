@@ -65,6 +65,7 @@ With `-player native` the run loads the video's stream instead of the embed and,
 ```
 load id=… start=… player=native
 extract took=…s source=hls
+state=BUFFERING
 ready
 state=PLAYING
 native source=hls size=…x… duration=…
