@@ -1,6 +1,6 @@
 @preconcurrency import AVFoundation
 
-/// Serves AVPlayer's reads of one audio file from aligned 1 MiB chunks, so its many small reads cost few requests to the server. Left alone AVPlayer's reads are tiny or open-ended, and YouTube's media servers throttle open-ended ones to about the bitrate. Up to 4 chunks stay in memory; nothing is written to disk.
+/// Serves AVPlayer's reads of one audio file from aligned 1 MiB chunks, so its many small reads cost few requests to the server. AVPlayer reads a progressive file as many small ranges (about 70 before ready on a local test file, none open-ended). Up to 4 chunks stay in memory; nothing is written to disk.
 @MainActor
 final class RangeLoader: NSObject, AVAssetResourceLoaderDelegate {
     private static let cachedChunks = 4

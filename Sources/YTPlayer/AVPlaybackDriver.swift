@@ -18,7 +18,7 @@ final class AVPlaybackDriver {
     /// While a seek is in flight the player may still report the old time, so the poll leaves `currentTime` alone.
     private var pendingSeeks = 0
     private var lastState: String?
-    /// AVPlayer reports about twice the real length for YouTube's audio-only files, so such a player sets the true one and the end is detected from it.
+    /// Measured: AVPlayer reports about twice the real length for YouTube's audio-only file, so such a player sets the true one and the end is detected from it.
     var knownDuration: Double?
 
     init(state: PlaybackState, smoke: Bool) {
