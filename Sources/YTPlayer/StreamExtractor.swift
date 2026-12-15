@@ -15,7 +15,7 @@ struct ExtractError: Error {
 enum StreamExtractor {
     /// Reads the video's own page and YouTube's player endpoints from this machine only; never the library's remote mode, which would send the video id to a third-party server.
     /// The HLS manifest comes from `livestreams`, which skips the ~4 s of JavaScript signature solving that `streams` does; `streams` runs only when there is no manifest.
-    @concurrent static func extract(id: String) async throws -> ExtractedStream {
+    @concurrent static func extract(id: String) async throws(ExtractError) -> ExtractedStream {
         let started = ContinuousClock.now
         do {
             let youTube = YouTube(videoID: id, methods: [.local])
@@ -32,18 +32,13 @@ enum StreamExtractor {
                 stream = ExtractedStream(url: muxed.url, source: "itag18")
             }
             guard StreamURL.isPlayable(stream.url) else { throw YouTubeKitError.extractError }
-            Log.event(String(format: "extract took=%.2fs source=%@", seconds(since: started), stream.source))
+            Log.event(String(format: "extract took=%.2fs source=%@", started.duration(to: .now) / .seconds(1), stream.source))
             return stream
         } catch {
             let kind = (error as? YouTubeKitError)?.rawValue
             let nsError = error as NSError
-            Log.event(String(format: "extract failed after %.2fs: %@", seconds(since: started), kind ?? "\(nsError.domain) \(nsError.code)"))
+            Log.event(String(format: "extract failed after %.2fs: %@", started.duration(to: .now) / .seconds(1), kind ?? "\(nsError.domain) \(nsError.code)"))
             throw ExtractError(message: PlaybackRules.extractMessage(kind: kind, isNetworkError: error is URLError))
         }
-    }
-
-    private static func seconds(since start: ContinuousClock.Instant) -> Double {
-        let elapsed = start.duration(to: .now).components
-        return Double(elapsed.seconds) + Double(elapsed.attoseconds) / 1e18
     }
 }

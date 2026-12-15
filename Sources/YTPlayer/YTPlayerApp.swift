@@ -76,7 +76,7 @@ struct YTPlayerApp: App {
 
     private var playerPicker: some View {
         Picker("Player", selection: $playerRaw) {
-            ForEach(PlayerKind.allCases) { Text($0.title).tag($0.rawValue) }
+            ForEach(PlayerKind.allCases, id: \.self) { Text($0.title).tag($0.rawValue) }
         }
     }
 }

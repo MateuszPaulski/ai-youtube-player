@@ -9,7 +9,6 @@ final class VideoLayerView: NSView {
     init() {
         super.init(frame: .zero)
         wantsLayer = true
-        playerLayer?.videoGravity = .resizeAspect
     }
 
     @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
@@ -54,7 +53,7 @@ final class NativeVideoBackend: PlayerBackend {
         driver.setVolume(start.volume ?? 1)
         driver.setMuted(start.muted)
         loadTask = Task { [weak self] in
-            do {
+            do throws(ExtractError) {
                 let stream = try await StreamExtractor.extract(id: id)
                 // A switch or a failed run can tear this backend down while the extraction was still running.
                 guard !Task.isCancelled, let self else { return }
@@ -62,8 +61,7 @@ final class NativeVideoBackend: PlayerBackend {
                 driver.load(stream.url, start: start.position)
             } catch {
                 guard !Task.isCancelled else { return }
-                let message = (error as? ExtractError)?.message ?? "Couldn't read this video's streams (YouTube may have changed)."
-                self?.onEvent?(.failed(message))
+                self?.onEvent?(.failed(error.message))
             }
         }
     }

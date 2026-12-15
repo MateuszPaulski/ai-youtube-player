@@ -13,7 +13,6 @@ final class AVPlaybackDriver {
     private let smoke: Bool
     private var pollTask: Task<Void, Never>?
     private var observers: [any NSObjectProtocol] = []
-    private var announcedReady = false
     private var ended = false
     private var failed = false
     /// While a seek is in flight the player may still report the old time, so the poll leaves `currentTime` and the end check alone.
@@ -96,8 +95,7 @@ final class AVPlaybackDriver {
     private func poll() {
         guard let item = player.currentItem, !failed else { return }
         if item.status == .failed { return fail(item.error as NSError?) }
-        if item.status == .readyToPlay, !announcedReady {
-            announcedReady = true
+        if item.status == .readyToPlay, state.isLoading {
             state.isLoading = false
             onEvent?(.ready)
         }
@@ -106,7 +104,7 @@ final class AVPlaybackDriver {
         let duration = item.duration.seconds
         state.duration = duration.isFinite && duration > 0 ? duration : 0
         let status = player.timeControlStatus
-        if pendingSeeks == 0, !ended, announcedReady, PlaybackRules.hasEnded(currentTime: state.currentTime, duration: state.duration, isPlaying: status != .paused) {
+        if pendingSeeks == 0, !ended, !state.isLoading, PlaybackRules.hasEnded(currentTime: state.currentTime, duration: state.duration, isPlaying: status != .paused) {
             return finish()
         }
         let name: String

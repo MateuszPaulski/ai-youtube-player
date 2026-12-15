@@ -2,11 +2,9 @@ enum PlayerLayout: Equatable, Sendable {
     case video
 }
 
-enum PlayerKind: String, CaseIterable, Identifiable, Sendable {
+enum PlayerKind: String, CaseIterable, Sendable {
     case embed
     case native
-
-    var id: String { rawValue }
 
     var title: String {
         switch self {
