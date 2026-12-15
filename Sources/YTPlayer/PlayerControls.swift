@@ -16,10 +16,7 @@ struct PlayerControls: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            Button { session.togglePlay() } label: {
-                Image(systemName: state.isPlaying ? "pause.fill" : "play.fill").frame(width: 20)
-            }
-            .accessibilityLabel(state.isPlaying ? "Pause" : "Play")
+            iconButton(state.isPlaying ? "pause.fill" : "play.fill", state.isPlaying ? "Pause" : "Play") { session.togglePlay() }
             Text(TimeFormat.string(scrub ?? state.currentTime)).monospacedDigit()
             Slider(value: Binding(get: { scrub ?? state.currentTime }, set: { scrub = $0 }), in: 0...max(state.duration, 1)) { editing in
                 dragging = editing
@@ -30,16 +27,10 @@ struct PlayerControls: View {
             }
             .disabled(state.duration <= 0)
             Text(TimeFormat.string(state.duration)).monospacedDigit()
-            Button { session.toggleMute() } label: {
-                Image(systemName: state.isMuted || state.volume == 0 ? "speaker.slash.fill" : "speaker.wave.2.fill").frame(width: 20)
-            }
-            .accessibilityLabel(state.isMuted ? "Unmute" : "Mute")
+            iconButton(state.isMuted || state.volume == 0 ? "speaker.slash.fill" : "speaker.wave.2.fill", state.isMuted ? "Unmute" : "Mute") { session.toggleMute() }
             Slider(value: Binding(get: { state.volume }, set: { session.setVolume($0) }), in: 0...1) { dragging = $0 }
                 .frame(width: 80)
-            Button { session.toggleFullScreen() } label: {
-                Image(systemName: fullScreen ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right").frame(width: 20)
-            }
-            .accessibilityLabel(fullScreen ? "Exit Full Screen" : "Enter Full Screen")
+            iconButton(fullScreen ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right", fullScreen ? "Exit Full Screen" : "Enter Full Screen") { session.toggleFullScreen() }
         }
         .buttonStyle(.borderless)
         .font(.callout)
@@ -54,5 +45,9 @@ struct PlayerControls: View {
         .onAppear { fullScreen = session.isFullScreen }
         .onReceive(NotificationCenter.default.publisher(for: NSWindow.didEnterFullScreenNotification)) { _ in fullScreen = true }
         .onReceive(NotificationCenter.default.publisher(for: NSWindow.didExitFullScreenNotification)) { _ in fullScreen = false }
+    }
+
+    private func iconButton(_ symbol: String, _ label: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) { Image(systemName: symbol).frame(width: 20) }.accessibilityLabel(label)
     }
 }

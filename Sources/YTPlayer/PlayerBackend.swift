@@ -13,14 +13,14 @@ final class PlaybackState {
     var isMuted = false
 }
 
-enum PlayerEvent: Equatable, Sendable {
+enum PlayerEvent: Sendable {
     case ready
     /// "PLAYING", "PAUSED", "BUFFERING", "ENDED" ...
     case state(String)
     case failed(String)
 }
 
-struct PlayerStart: Equatable, Sendable {
+struct PlayerStart: Sendable {
     var request: VideoRequest
     var muted: Bool
 }

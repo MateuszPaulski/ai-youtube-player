@@ -7,16 +7,15 @@ final class PlayerSession {
     private(set) var controlsVisible = false
     /// Set by the host's input monitor; read for the smoke run's dump.
     @ObservationIgnored var inputMonitorInstalled = false
-    @ObservationIgnored private(set) var smoke = false
     @ObservationIgnored private var model: PlayerModel?
     @ObservationIgnored private var watchdog: Task<Void, Never>?
     @ObservationIgnored private var hideTask: Task<Void, Never>?
     @ObservationIgnored private var smokeStarted = false
+    var smoke: Bool { model?.smokeTest ?? false }
 
     func start(_ request: VideoRequest, kind: PlayerKind, model: PlayerModel) {
         tearDown()
         self.model = model
-        smoke = model.smokeTest
         smokeStarted = false
         let backend = kind.makeBackend()
         backend.onEvent = { [weak self] in self?.handle($0) }

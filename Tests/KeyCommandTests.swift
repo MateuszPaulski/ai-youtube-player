@@ -2,8 +2,8 @@ import AppKit
 import XCTest
 
 final class KeyCommandTests: XCTestCase {
-    private func decide(_ keyCode: UInt16, _ flags: NSEvent.ModifierFlags = [], editing: Bool = false) -> KeyAction? {
-        KeyCommand.decide(keyCode: keyCode, modifiers: flags.rawValue, editingText: editing)
+    private func decide(_ keyCode: UInt16, _ flags: NSEvent.ModifierFlags = [], editing: Bool = false, isRepeat: Bool = false) -> KeyAction? {
+        KeyCommand.decide(keyCode: keyCode, modifiers: flags, editingText: editing, isRepeat: isRepeat)
     }
 
     func testMappedKeys() {
@@ -15,11 +15,11 @@ final class KeyCommandTests: XCTestCase {
     }
 
     func testHeldSpaceIsSwallowedButDoesNothing() {
-        XCTAssertEqual(KeyCommand.decide(keyCode: 49, modifiers: 0, editingText: false, isRepeat: true), .ignore)
-        XCTAssertEqual(KeyCommand.decide(keyCode: 124, modifiers: 0, editingText: false, isRepeat: true), .seek(5))
-        XCTAssertEqual(KeyCommand.decide(keyCode: 125, modifiers: 0, editingText: false, isRepeat: true), .volume(-0.1))
-        XCTAssertNil(KeyCommand.decide(keyCode: 49, modifiers: NSEvent.ModifierFlags.command.rawValue, editingText: false, isRepeat: true))
-        XCTAssertNil(KeyCommand.decide(keyCode: 49, modifiers: 0, editingText: true, isRepeat: true))
+        XCTAssertEqual(decide(49, isRepeat: true), .ignore)
+        XCTAssertEqual(decide(124, isRepeat: true), .seek(5))
+        XCTAssertEqual(decide(125, isRepeat: true), .volume(-0.1))
+        XCTAssertNil(decide(49, .command, isRepeat: true))
+        XCTAssertNil(decide(49, editing: true, isRepeat: true))
     }
 
     func testOtherKeysAreNotOurs() {
