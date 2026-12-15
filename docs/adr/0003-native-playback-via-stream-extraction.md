@@ -20,8 +20,8 @@ A native player, `NativeVideoBackend`, plays the video in an `AVPlayer` inside a
 ## Consequences
 
 - This works against YouTube's Terms of Service. It can break whenever YouTube changes its internals, and the library may need an update, or may stop working, before it is fixed.
-- No ads and no YouTube overlays. Quality goes up to 1080p H.264/AAC.
-- Start takes about 1.5 to 2.5 seconds; fetching the watch page is the floor.
+- No ads and no YouTube overlays. Quality adapts to the window and the connection (H.264/AAC); the largest picture seen in testing was 854x480, in a small window.
+- Start takes about 3 seconds as measured: about 1.5 seconds to read the stream address (fetching the watch page is the floor), then 1 to 1.5 seconds until the first frame.
 - Only one of the YouTube client profiles the library uses returns the HLS manifest. If that changes, the adapter drops to 360p until the library catches up.
 - Stream URLs are tied to the requesting IP address and expire after about six hours.
 - YouTube bot-checks requests that look non-standard, so the app sends only what the library sends and keeps the number of extractions low.

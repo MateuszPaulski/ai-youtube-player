@@ -5,7 +5,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     @MainActor static var everActive = false
 
     func applicationWillFinishLaunching(_ notification: Notification) {
-        // A 5 % per-entry limit applies: the default 20 MB disk size would refuse YouTube's 2.7 MB player script, which is cacheable for a year and read on every native start.
+        // YouTubeKit reads YouTube's player script (about 2.7 MB, cacheable) through URLSession.shared on every native start; the default 20 MB disk cache refuses an entry that size.
         URLCache.shared = URLCache(memoryCapacity: 16 << 20, diskCapacity: 128 << 20)
         guard PlayerModel.smokeTestRequested else { return }
         NSApp.setActivationPolicy(.prohibited)

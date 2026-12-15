@@ -11,7 +11,7 @@ Drag the window from anywhere on the video: press, move a few points and the win
 The Player menu (Window menu and menu-bar icon) switches between two ways of playing; the embed is the default and the choice is remembered. Switching while a video plays restarts it in the other player at about the same position, volume and mute.
 
 - YouTube Embed: YouTube's own player in a web view, with its ads and overlays.
-- Native (AVPlayer): no web view. The app asks YouTube for the video's stream address from your machine and plays it in AVPlayer, so there are no ads and no YouTube overlays, at up to 1080p. It starts in about 1.5 to 2.5 seconds, works against YouTube's Terms of Service, can break whenever YouTube changes its internals, and will not play some videos (age-restricted, private, made for kids, members-only). It is a trial; see [ADR-0003](docs/adr/0003-native-playback-via-stream-extraction.md).
+- Native (AVPlayer): no web view. The app asks YouTube for the video's stream address from your machine and plays it in AVPlayer, so there are no ads and no YouTube overlays, and the quality adapts. It starts in about 3 seconds (about 1.5 s to read the stream address, then 1 to 1.5 s until the first frame), works against YouTube's Terms of Service, can break whenever YouTube changes its internals, and will not play some videos (age-restricted, private, made for kids, members-only). It is a trial; see [ADR-0003](docs/adr/0003-native-playback-via-stream-extraction.md).
 
 The same control bar and keys work in both. A click on the native video toggles play/pause; in the embed it reaches YouTube's page.
 

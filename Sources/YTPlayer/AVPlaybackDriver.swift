@@ -16,6 +16,8 @@ final class AVPlaybackDriver {
     private var announcedReady = false
     private var ended = false
     private var failed = false
+    /// While a seek is in flight the player may still report the old time, so the poll leaves `currentTime` and the end check alone.
+    private var pendingSeeks = 0
     private var lastState: String?
 
     init(state: PlaybackState, smoke: Bool) {
@@ -62,7 +64,10 @@ final class AVPlaybackDriver {
         guard seconds.isFinite else { return }
         ended = false
         state.currentTime = max(seconds, 0)
-        player.seek(to: CMTime(seconds: max(seconds, 0), preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero)
+        pendingSeeks += 1
+        player.seek(to: CMTime(seconds: max(seconds, 0), preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero) { [weak self] _ in
+            Task { @MainActor in self?.pendingSeeks -= 1 }
+        }
     }
 
     func setVolume(_ volume: Double) {
@@ -97,11 +102,11 @@ final class AVPlaybackDriver {
             onEvent?(.ready)
         }
         let time = player.currentTime().seconds
-        if time.isFinite { state.currentTime = time }
+        if pendingSeeks == 0, time.isFinite { state.currentTime = time }
         let duration = item.duration.seconds
         state.duration = duration.isFinite && duration > 0 ? duration : 0
         let status = player.timeControlStatus
-        if !ended, announcedReady, PlaybackRules.hasEnded(currentTime: state.currentTime, duration: state.duration, isPlaying: status != .paused) {
+        if pendingSeeks == 0, !ended, announcedReady, PlaybackRules.hasEnded(currentTime: state.currentTime, duration: state.duration, isPlaying: status != .paused) {
             return finish()
         }
         let name: String
