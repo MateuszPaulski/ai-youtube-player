@@ -12,7 +12,7 @@ The Player menu (Window menu and menu-bar icon) switches between three ways of p
 
 - YouTube Embed: YouTube's own player in a web view, with its ads and overlays.
 - Native (AVPlayer): no web view. The app asks YouTube for the video's stream address from your machine and plays it in AVPlayer, so there are no ads and no YouTube overlays, and the quality adapts. It starts in about 3 seconds (about 1.5 s to read the stream address, then 1 to 1.5 s until the first frame), works against YouTube's Terms of Service, can break whenever YouTube changes its internals, and will not play some videos (age-restricted, private, members-only). It keeps YouTube's player script, and whatever else YouTube marks cacheable, in the app's sandboxed cache (up to 128 MB). It is a trial; see [ADR-0003](docs/adr/0003-native-playback-via-stream-extraction.md).
-- Music (spectrum): audio only, with 28 live spectrum bars instead of a picture. It reads the video's audio-only stream, so it starts slowly (one measured start took about 18 seconds: 5.7 s reading the full stream list, then 12 s while AVPlayer read the whole 10 MB file), and it works against YouTube's Terms of Service like the native player. The bars follow the track and keep moving while muted. It is a trial; see [ADR-0004](docs/adr/0004-music-player-audio-only-stream.md).
+- Music (spectrum): audio only, with 28 live spectrum bars instead of a picture. It reads the video's audio-only stream, so it starts in about 7 to 9 seconds as measured (5 to 8 s reading the full stream list, then 1 to 3 s while the app downloads the whole track into memory, about the size of the audio file, up to 128 MiB), and it works against YouTube's Terms of Service like the native player. The bars follow the track and keep moving while muted. It is a trial; see [ADR-0004](docs/adr/0004-music-player-audio-only-stream.md).
 
 The same control bar and keys work in all three. A click on the native video or the bars toggles play/pause; in the embed it reaches YouTube's page.
 
@@ -80,13 +80,13 @@ With `-player music` the run reads the audio-only stream instead and logs, in pl
 load id=… start=… player=music
 extract took=…s source=itag140
 state=BUFFERING
-music ready after=…s fetched=…/…MB chunks=… slowest=…s first=206 redirected=…
+music ready after=…s fetched=…/…MB chunks=… slowest=…s first=206 redirected=… open=…
 ready
 state=PLAYING
 music source=itag140 duration=… avDuration=… clock=1.00x rate=44100 taps=… peak=… bar=… bars=28 tallest=… time=…
 ```
 
-It fails unless audio samples reached the tap (`taps`, `peak`), the bars were drawn above their 2 pt baseline (`tallest`, in points, from one frame of the same render step the display link runs), the player is playing and its clock runs at about real time. `chunks` in the `music ready` line counts the HTTP requests, each a 1 MiB chunk; `avDuration` is what AVPlayer reports, `duration` what the app uses. Like a native run, it reads from YouTube, so keep such runs few.
+It fails unless audio samples reached the tap (`taps`, `peak`), the bars were drawn above their 2 pt baseline (`tallest`, in points, from one frame of the same render step the display link runs), the player is playing and its clock runs at about real time. `chunks` in the `music ready` line counts the HTTP requests, each a 1 MiB range of the file (the whole track is downloaded, three at a time), and `open` the reads AVPlayer made to the end of the file; `avDuration` is what AVPlayer reports, `duration` what the app uses. Like a native run, it reads from YouTube, so keep such runs few.
 
 `-musicSource http://127.0.0.1:<port>/<file>?dur=<seconds>` (smoke runs only; the host must be `127.0.0.1` or `localhost`) plays a local file instead and never reads YouTube. It prints `extract skipped: -musicSource` and `source=local`, and anything else fails the run at once. `-url` is still needed but is not fetched. The server answers Range requests, which `python3 -m http.server` does not:
 
