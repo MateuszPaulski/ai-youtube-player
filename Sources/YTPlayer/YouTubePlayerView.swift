@@ -90,7 +90,8 @@ struct YouTubePlayerView: NSViewRepresentable {
             case .leftMouseDown:
                 pendingDown = nil
                 let point = event.locationInWindow
-                guard event.clickCount == 1, DragGesture.decide(down: point, current: point, bounds: bounds) == .pending else { return false }
+                let modifierDown = !event.modifierFlags.intersection([.control, .option, .command, .shift]).isEmpty
+                guard event.clickCount == 1, DragGesture.decide(down: point, current: point, bounds: bounds, modifierDown: modifierDown) == .pending else { return false }
                 pendingDown = event
                 return true
             case .leftMouseDragged:

@@ -20,6 +20,7 @@ final class PlayerModel {
 
     var phase: Phase = .input(error: nil)
     let smokeTest: Bool
+    @ObservationIgnored weak var window: NSWindow?
 
     /// Read from the argument domain only, so a stored default can't change a normal launch: `-url <string> -smokeTest YES`.
     init() {
@@ -36,7 +37,9 @@ final class PlayerModel {
     func showURLField() {
         phase = .input(error: nil)
         NSApp.activate()
-        NSApp.windows.first(where: \.canBecomeMain)?.makeKeyAndOrderFront(nil)
+        guard let window else { return }
+        if window.isMiniaturized { window.deminiaturize(nil) }
+        window.makeKeyAndOrderFront(nil)
     }
 
     func fail(_ message: String) {

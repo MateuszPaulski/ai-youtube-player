@@ -2,7 +2,7 @@
 
 Minimal macOS app: paste a YouTube URL, watch the video in a bare player window that can stay on top of other windows.
 
-While a video plays the window has no title bar, only the video. Drag the window from anywhere on the video: press, move a few points and the window follows, while a plain click still reaches YouTube. The bottom 56 pt (YouTube's control bar) is left alone so its seek bar and volume slider keep working. Double-click is YouTube's (full screen). Resize from the edges (the window keeps 16:9).
+While a video plays the window has no title bar, only the video. Drag the window from anywhere on the video: press, move a few points and the window follows, while a plain click still reaches YouTube. The bottom 56 pt (YouTube's control bar) is left alone so its seek bar and volume slider keep working. Double-click is YouTube's (full screen), and so are clicks with Ctrl, Opt, Cmd or Shift held. Dragging inside the video itself (for example panning a 360° video) moves the window instead. Resize from the edges (the window keeps 16:9).
 
 ## Build and run
 

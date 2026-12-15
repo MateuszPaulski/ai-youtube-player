@@ -22,6 +22,10 @@ final class DragGestureTests: XCTestCase {
         XCTAssertEqual(DragGesture.decide(down: CGPoint(x: 400, y: 56), current: CGPoint(x: 400, y: 56), bounds: bounds), .pending)
     }
 
+    func testModifierKeyPassesThrough() {
+        XCTAssertEqual(DragGesture.decide(down: centre, current: centre, bounds: bounds, modifierDown: true), .passThrough)
+    }
+
     func testOutsideBoundsPassesThrough() {
         for p in [CGPoint(x: -1, y: 225), CGPoint(x: 400, y: 451), CGPoint(x: 900, y: 225)] {
             XCTAssertEqual(DragGesture.decide(down: p, current: CGPoint(x: p.x + 50, y: p.y), bounds: bounds), .passThrough)

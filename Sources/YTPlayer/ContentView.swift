@@ -33,7 +33,7 @@ struct ContentView: View {
                 .onAppear { focused = true }
             }
         }
-        .background(WindowAccessor(compact: isCompact, alwaysOnTop: alwaysOnTop))
+        .background(WindowAccessor(model: model, compact: isCompact, alwaysOnTop: alwaysOnTop))
     }
 
     private func submit() {
@@ -46,10 +46,15 @@ struct ContentView: View {
 }
 
 struct WindowAccessor: NSViewRepresentable {
+    let model: PlayerModel
     let compact: Bool
     let alwaysOnTop: Bool
 
-    func makeNSView(context: Context) -> ChromeView { ChromeView() }
+    func makeNSView(context: Context) -> ChromeView {
+        let view = ChromeView()
+        view.model = model
+        return view
+    }
 
     func updateNSView(_ view: ChromeView, context: Context) {
         view.compact = compact
@@ -60,12 +65,14 @@ struct WindowAccessor: NSViewRepresentable {
 
 /// Applies the window chrome; `viewDidMoveToWindow` covers the first pass, when the window isn't there yet.
 final class ChromeView: NSView {
+    var model: PlayerModel?
     var compact = false
     var alwaysOnTop = false
     private var wasCompact = false
     private var needsFit = false
 
     override func viewDidMoveToWindow() {
+        model?.window = window
         NotificationCenter.default.addObserver(self, selector: #selector(fitIfNeeded), name: NSWindow.didExitFullScreenNotification, object: window)
         apply()
     }
