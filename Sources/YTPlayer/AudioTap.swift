@@ -28,6 +28,8 @@ final class TapSink: @unchecked Sendable {
     func append(_ list: UnsafeMutablePointer<AudioBufferList>, frames: Int) {
         _ = lock.withLockIfAvailableUnchecked {
             let buffers = UnsafeMutableAudioBufferListPointer(list)
+            var frames = frames
+            for buffer in buffers { frames = min(frames, Int(buffer.mDataByteSize) / MemoryLayout<Float>.size) }
             guard supported, frames > 0, buffers.count > 0 else { return }
             let gain = 1 / Float(buffers.count)
             for frame in max(frames - Self.ringSize, 0)..<frames {
@@ -60,12 +62,11 @@ enum AudioTap {
     static func audioMix(track: AVAssetTrack, sink: TapSink) -> AVAudioMix? {
         var callbacks = MTAudioProcessingTapCallbacks(
             version: kMTAudioProcessingTapCallbacksVersion_0,
-            clientInfo: Unmanaged.passRetained(sink).toOpaque(),
+            clientInfo: Unmanaged.passUnretained(sink).toOpaque(),
             init: tapInit, finalize: tapFinalize, prepare: tapPrepare, unprepare: nil, process: tapProcess)
         var created: MTAudioProcessingTap?
         let status = MTAudioProcessingTapCreate(kCFAllocatorDefault, &callbacks, kMTAudioProcessingTapCreationFlag_PreEffects, &created)
         guard status == noErr, let tap = created else {
-            Unmanaged.passUnretained(sink).release()
             Log.event("music tap failed status=\(status)")
             return nil
         }
@@ -78,11 +79,12 @@ enum AudioTap {
 }
 
 // The callbacks are plain functions, never closures inside an actor-isolated type, so they stay nonisolated on the audio thread.
+/// The tap takes its own retain on the sink here and gives it back in `tapFinalize`, so the sink can never die before the tap whatever creation does.
 private func tapInit(_ tap: MTAudioProcessingTap, _ clientInfo: UnsafeMutableRawPointer?, _ storage: UnsafeMutablePointer<UnsafeMutableRawPointer?>) {
-    storage.pointee = clientInfo
+    storage.pointee = clientInfo.map { Unmanaged<TapSink>.fromOpaque($0).retain().toOpaque() }
 }
 
-/// The tap owns one retain on the sink, so the sink can never die before the tap.
+
 private func tapFinalize(_ tap: MTAudioProcessingTap) {
     Unmanaged<TapSink>.fromOpaque(MTAudioProcessingTapGetStorage(tap)).release()
 }
@@ -92,6 +94,7 @@ private func tapPrepare(_ tap: MTAudioProcessingTap, _ maxFrames: CMItemCount, _
     let planarFloat = format.mFormatID == kAudioFormatLinearPCM
         && format.mFormatFlags & kAudioFormatFlagIsFloat != 0
         && format.mFormatFlags & kAudioFormatFlagIsNonInterleaved != 0
+        && format.mBitsPerChannel == 32
     Unmanaged<TapSink>.fromOpaque(MTAudioProcessingTapGetStorage(tap)).takeUnretainedValue().prepare(sampleRate: format.mSampleRate, supported: planarFloat)
 }
 

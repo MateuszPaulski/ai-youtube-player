@@ -10,6 +10,16 @@ enum StreamURL {
         url.scheme?.lowercased() == "https"
     }
 
+    static func isLoopback(_ url: URL) -> Bool {
+        ["127.0.0.1", "localhost"].contains(url.host)
+    }
+
+    /// A redirect keeps the original scheme, and a loopback source stays on loopback.
+    static func isTrustedRedirect(from original: URL, to target: URL, loopbackOnly: Bool) -> Bool {
+        guard let scheme = original.scheme?.lowercased(), target.scheme?.lowercased() == scheme else { return false }
+        return !loopbackOnly || isLoopback(target)
+    }
+
     static func itag(_ url: URL) -> Int? {
         query(url, "itag").flatMap { Int($0) }
     }

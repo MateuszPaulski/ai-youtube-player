@@ -2,4 +2,5 @@
 .claude/
 *.xcodeproj/
 build/
+*.m4a
 DerivedData/

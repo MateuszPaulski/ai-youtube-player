@@ -22,10 +22,28 @@ final class ByteRangeTests: XCTestCase {
     }
 
     func testChunksCoverTheResourceOnce() {
-        XCTAssertEqual(ByteRange.chunks(total: 2 * mebi + 5), [0...(mebi - 1), mebi...(2 * mebi - 1), (2 * mebi)...(2 * mebi + 4)])
-        XCTAssertEqual(ByteRange.chunks(total: mebi), [0...(mebi - 1)])
-        XCTAssertEqual(ByteRange.chunks(total: 1), [0...0])
-        XCTAssertEqual(ByteRange.chunks(total: 0), [])
+        XCTAssertEqual(ByteRange.chunks(total: 2 * mebi + 5, limit: 10), [0...(mebi - 1), mebi...(2 * mebi - 1), (2 * mebi)...(2 * mebi + 4)])
+        XCTAssertEqual(ByteRange.chunks(total: mebi, limit: 10), [0...(mebi - 1)])
+        XCTAssertEqual(ByteRange.chunks(total: 1, limit: 10), [0...0])
+        XCTAssertEqual(ByteRange.chunks(total: 0, limit: 10), [])
+    }
+
+    func testChunkListIsBoundedByTheLimitNotTheTotal() {
+        let chunks = ByteRange.chunks(total: ByteRange.maxTotal, limit: 128)
+        XCTAssertEqual(chunks.count, 128)
+        XCTAssertEqual(chunks.last, (127 * mebi)...(128 * mebi - 1))
+        XCTAssertEqual(ByteRange.chunks(total: .max, limit: 2).count, 2)
+        XCTAssertEqual(ByteRange.chunks(total: 5 * mebi, limit: 0), [])
+    }
+
+    func testChunkNeverOverflows() {
+        XCTAssertNotNil(ByteRange.chunk(containing: .max, total: nil))
+        XCTAssertEqual(ByteRange.chunk(containing: .max - 1, total: nil)?.upperBound, .max - 1)
+        XCTAssertEqual(ByteRange.chunk(containing: .max - 1, total: .max)?.upperBound, .max - 1)
+        XCTAssertNil(ByteRange.chunk(containing: .max, total: .max))
+        XCTAssertNil(ByteRange.chunk(containing: .min, total: nil))
+        XCTAssertNil(ByteRange.chunk(containing: 0, total: .min))
+        XCTAssertNil(ByteRange.chunk(containing: 0, total: 0))
     }
 
     func testSliceServesTheRequestedPartOfAChunk() {
@@ -41,10 +59,26 @@ final class ByteRangeTests: XCTestCase {
         XCTAssertNil(ByteRange.slice(offset: 0, end: nil, chunkStart: 1000, length: 1000))
     }
 
+    func testSliceNeverOverflows() {
+        XCTAssertEqual(ByteRange.slice(offset: 0, end: .max, chunkStart: 0, length: 1000), 0..<1000)
+        XCTAssertEqual(ByteRange.slice(offset: 5, end: .max, chunkStart: 3, length: 10), 2..<10)
+        XCTAssertNil(ByteRange.slice(offset: .max, end: nil, chunkStart: 0, length: 1000))
+        XCTAssertNil(ByteRange.slice(offset: .min, end: nil, chunkStart: 0, length: 1000))
+        XCTAssertNil(ByteRange.slice(offset: 0, end: .min, chunkStart: 0, length: 1000))
+    }
+
     func testTotalFromContentRange() {
         XCTAssertEqual(ByteRange.total(contentRange: "bytes 0-1/21700000"), 21_700_000)
         XCTAssertNil(ByteRange.total(contentRange: "bytes */100"))
         XCTAssertNil(ByteRange.total(contentRange: "garbage"))
         XCTAssertNil(ByteRange.total(contentRange: nil))
+    }
+
+    func testTotalMustBeBetweenOneAndFourGiB() {
+        XCTAssertEqual(ByteRange.total(contentRange: "bytes 0-1/4294967296"), ByteRange.maxTotal)
+        XCTAssertEqual(ByteRange.total(contentRange: "bytes 0-0/1"), 1)
+        XCTAssertNil(ByteRange.total(contentRange: "bytes 0-1/4294967297"))
+        XCTAssertNil(ByteRange.total(contentRange: "bytes 0-1/0"))
+        XCTAssertNil(ByteRange.total(contentRange: "bytes 0-1/99999999999999999999"))
     }
 }

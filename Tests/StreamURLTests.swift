@@ -29,6 +29,19 @@ final class StreamURLTests: XCTestCase {
         XCTAssertNil(StreamURL.query(url("https://example.com/v?name=1"), "other"))
     }
 
+    func testRedirectKeepsTheSchemeAndLoopbackSourcesStayOnLoopback() {
+        let source = url("https://a.example.com/v")
+        XCTAssertTrue(StreamURL.isTrustedRedirect(from: source, to: url("https://b.example.org/v?r=1"), loopbackOnly: false))
+        XCTAssertTrue(StreamURL.isTrustedRedirect(from: source, to: url("HTTPS://b.example.org/v"), loopbackOnly: false))
+        XCTAssertFalse(StreamURL.isTrustedRedirect(from: source, to: url("http://b.example.org/v"), loopbackOnly: false))
+        XCTAssertFalse(StreamURL.isTrustedRedirect(from: source, to: url("file:///tmp/v"), loopbackOnly: false))
+        let local = url("http://127.0.0.1:8765/t.m4a")
+        XCTAssertTrue(StreamURL.isTrustedRedirect(from: local, to: url("http://127.0.0.1:8765/t.m4a?r=1"), loopbackOnly: true))
+        XCTAssertTrue(StreamURL.isTrustedRedirect(from: local, to: url("http://localhost:9/t.m4a"), loopbackOnly: true))
+        XCTAssertFalse(StreamURL.isTrustedRedirect(from: local, to: url("http://example.com/t.m4a"), loopbackOnly: true))
+        XCTAssertFalse(StreamURL.isTrustedRedirect(from: local, to: url("https://127.0.0.1/t.m4a"), loopbackOnly: true))
+    }
+
     func testDuration() {
         XCTAssertEqual(StreamURL.duration(url("https://example.com/v?itag=140&dur=634.624&x=y")), 634.624)
         XCTAssertNil(StreamURL.duration(url("https://example.com/v?itag=140")))

@@ -53,7 +53,7 @@ final class MusicBackend: PlayerBackend {
                 // A switch or a failed run can tear this backend down while the address was still being read.
                 guard !Task.isCancelled, let self else { return }
                 self.source = source
-                let loader = RangeLoader(source: url)
+                let loader = RangeLoader(source: url, loopbackOnly: source == "local")
                 self.loader = loader
                 loadStarted = .now
                 let track = try await loader.asset.loadTracks(withMediaType: .audio).first
@@ -122,7 +122,7 @@ final class MusicBackend: PlayerBackend {
     /// Smoke runs only: `-musicSource <url>` plays a loopback file instead of reading YouTube, and never falls back to reading YouTube.
     private static func localSource() throws(ExtractError) -> URL? {
         guard PlayerModel.smokeTestRequested, let value = UserDefaults.standard.volatileDomain(forName: UserDefaults.argumentDomain)["musicSource"] as? String else { return nil }
-        guard let url = URL(string: value), url.scheme == "http", ["127.0.0.1", "localhost"].contains(url.host) else {
+        guard let url = URL(string: value), url.scheme == "http", StreamURL.isLoopback(url) else {
             throw ExtractError(message: "-musicSource must be an http URL on 127.0.0.1.")
         }
         return url

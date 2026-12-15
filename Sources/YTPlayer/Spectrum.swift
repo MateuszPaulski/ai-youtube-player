@@ -32,8 +32,12 @@ final class Spectrum {
         [window, windowed, real, imag, magnitude].forEach { $0.deallocate() }
     }
 
-    /// `samples` holds `Self.size` values and `out` `Self.bars`. A full-scale sine reads 1, one at -60 dBFS reads 0.
+    /// `samples` holds `Self.size` values and `out` `Self.bars`. A full-scale sine reads 1, one at -60 dBFS reads 0. A level that isn't finite, or any sample rate outside 8 to 384 kHz, reads 0.
     func levels(_ samples: UnsafeBufferPointer<Float>, sampleRate: Double, into out: inout [Float]) {
+        guard (8_000...384_000).contains(sampleRate) else {
+            for i in out.indices { out[i] = 0 }
+            return
+        }
         if sampleRate != rate {
             rate = sampleRate
             ranges = Self.binRanges(size: Self.size, sampleRate: sampleRate)
@@ -47,8 +51,9 @@ final class Spectrum {
         let scale = 2 / Float(Self.size)
         for (bar, bins) in ranges.enumerated() {
             var peak: Float = 0
-            vDSP_maxv(magnitude + bins.lowerBound, 1, &peak, vDSP_Length(bins.count))
-            out[bar] = min(max((20 * log10f(peak * scale) + 60) / 60, 0), 1)
+            if !bins.isEmpty { vDSP_maxv(magnitude + bins.lowerBound, 1, &peak, vDSP_Length(bins.count)) }
+            let level = (20 * log10f(peak * scale) + 60) / 60
+            out[bar] = level.isFinite ? min(max(level, 0), 1) : 0
         }
     }
 

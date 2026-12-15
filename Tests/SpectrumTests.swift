@@ -34,6 +34,29 @@ final class SpectrumTests: XCTestCase {
         XCTAssertEqual(levels(sine(1100, amplitude: 0.01, rate: 44_100))[expected], 0.33, accuracy: 0.05)
     }
 
+    func testOtherSampleRatesGiveFiniteLevels() {
+        for rate in [22_050.0, 8_000.0, 96_000.0] {
+            let result = levels(sine(1100, amplitude: 1, rate: rate), rate: rate)
+            XCTAssertTrue(result.allSatisfy { $0.isFinite && (0...1).contains($0) }, "\(rate)")
+            XCTAssertGreaterThan(result.max() ?? 0, 0.5, "\(rate)")
+        }
+    }
+
+    func testUnusableSampleRatesGiveZeros() {
+        let zeros = [Float](repeating: 0, count: Spectrum.bars)
+        for rate in [0.0, 7_999.0, -44_100, .nan, .infinity, 1e9] {
+            XCTAssertEqual(levels(sine(1100, amplitude: 1, rate: 44_100), rate: rate), zeros, "\(rate)")
+        }
+    }
+
+    func testNonFiniteSamplesGiveFiniteLevels() {
+        for bad in [Float.nan, .infinity, -.infinity] {
+            var samples = sine(1100, amplitude: 1, rate: 44_100)
+            samples[100] = bad
+            XCTAssertTrue(levels(samples).allSatisfy { $0.isFinite && (0...1).contains($0) }, "\(bad)")
+        }
+    }
+
     func testSilenceIsZero() {
         XCTAssertEqual(levels([Float](repeating: 0, count: Spectrum.size)), [Float](repeating: 0, count: Spectrum.bars))
     }
