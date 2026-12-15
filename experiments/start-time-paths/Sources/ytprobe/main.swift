@@ -293,8 +293,11 @@ func direct(id: String, clientKey: String, visitor: String?, dumpDir: String?) a
             if let skip = ad["skipOffsetMilliseconds"] as? Double { wait += skip / 1000 } else { wait += 1 }
         }
     }
+    // YouTube can answer with another video's response; both libraries discard it (YouTube.swift:407-410, yt-dlp _video.py:3123-3127).
+    let returnedID = (json["videoDetails"] as? [String: Any])?["videoId"] as? String
+    let wrongVideo = streaming != nil && returnedID != id
     let result = DirectResult(
-        status: playability?["status"] as? String ?? "http \(http)",
+        status: wrongVideo ? "WRONG_VIDEO" : playability?["status"] as? String ?? "http \(http)",
         reason: playability?["reason"] as? String,
         hls: (streaming?["hlsManifestUrl"] as? String).flatMap(URL.init(string:)),
         audio140: (best140?["url"] as? String).flatMap(URL.init(string:)),
