@@ -1,0 +1,6 @@
+HO +0.001 start id=M7lc1UVf-VE mode=poster native=none pid=76845 epoch=1797341488.045 policy=2 alpha=0.00 ignoresMouse=true frame={{853, 465}, {854, 480}}
+HO +0.001 PIDS app=76845  epoch=1797341488.045 next=load
+HO +0.605 POSTER maxresdefault status=200 bytes=89330 took=594ms dns=1 connect=244 tls=150 ttfb=394 total=590 proto=h2 reused=false
+HO +0.621 POSTER decoded 1280x720 in 15.9ms and committed to the layer
+HO +0.642 TITLE oembed status=200 bytes=862 title="YouTube Developers Live: Embedded Web Player Customization" took=631ms dns=1 connect=259 tls=139 ttfb=625 total=627 proto=h2 reused=false
+HO +0.962 done code=0 appActive=false frontIsMe=false clockViolations=0 evalErrors=0

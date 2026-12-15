@@ -1,0 +1,39 @@
+HO +0.001 start id=none mode=dry native=none pid=38209 epoch=1797340819.574 policy=2 alpha=0.00 ignoresMouse=true frame={{853, 1905}, {854, 480}}
+HO +0.001 PIDS app=38209  epoch=1797340819.575 next=load
+HO +0.073 page mute SPI applied
+HO +0.128 embed load issued dry=true
+HO +0.300 frame hello embed=false main=true vis=hidden href=about:blank
+HO +0.380 frame hello embed=true main=false vis=hidden href=data:text/html;base64,PCFkb2N0eXBlIGh0bWw+PGh0bWw+PGhlYWQ+PG1ldGEgbmFtZT0icmVmZXJyZXIiIGNv
+HO +0.381 frame videoFound ct=0.000 size=0x0
+HO +0.391 embed ready
+HO +0.414 frame v:waiting ct=0.000 size=0x0
+HO +0.414 embed state=3 muted=true
+HO +0.787 frame v:resize ct=0.000 size=0x0
+HO +1.727 frame v:loadeddata ct=0.000 size=960x540
+HO +1.729 frame v:resize ct=0.000 size=960x540
+HO +1.748 frame firstVideoFrame ct=0.000 size=960x540
+HO +2.154 frame v:playing ct=0.000 size=960x540
+HO +2.154 embed state=1 muted=true
+HO +2.159 RESULT embed ready=+0.391 playing=+2.154 windowVisible=false
+HO +2.162 CPU phase=load dur=2.16s app=8.0% web=n/a gpu=n/a net=n/a sum=8.0%
+HO +2.162 PIDS app=38209 gpu=38321 net=38334 web=38323 epoch=1797340821.736 next=embedQuiet
+HO +2.162 frame v:waiting ct=0.000 size=960x540
+HO +2.162 embed state=3 muted=true
+HO +2.163 frame v:playing ct=0.000 size=960x540
+HO +2.163 embed state=1 muted=true
+HO +4.237 CPU phase=embedQuiet dur=2.07s app=1.9% web=n/a gpu=n/a net=n/a sum=1.9%
+HO +4.237 PIDS app=38209 gpu=38321 net=38334 web=38323 epoch=1797340823.811 next=embedProbed
+HO +4.531 frame v:resize ct=2.368 size=1920x1080
+HO +5.668 VIS page=hidden frame=hidden window.visible=false rAF=0.0/s timer10ms=1.0/s videoFrameCallbacks=22.8/s presentedFrames=0.0/s dropped=0
+HO +5.668 EMBED video ad=0 buf=12 cls=html5-video-player dry ct=3.504829875666426 dropped=0 dur=600 h=1080 hasV=1 muted=1 nFrames=88 paused=0 pn2=1797340825241 pn=1797340825241 rate=1 rs=4 total=0 vis=hidden vol=1 w=1920
+HO +5.668 EMBED api dn=1797340825240 dur=0 muted=1 pn2=1797340825240 pn=1797340825240 q=dry raf=1 rate=1 st=1 t=2.828742500334581 tick=11 vis=hidden vol=100
+HO +5.668 VOLUME element=1.000 api=100 => player attenuation 0.0 dB (native plays unattenuated)
+HO +5.668 PROBE roundTrip frame n=35 mean=0.6ms sd=0.2 min=0.2 max=1.2 | api n=19 mean=0.4ms sd=0.2 min=0.1 max=0.6
+HO +5.668 CLOCK in-frame currentTime: n=35 slope=0.99985 rms=0.23ms
+HO +5.668 CLOCK api getCurrentTime minus in-frame: n=19 mean=-497.4ms sd=239.5 min=-943.2 max=-42.3 distinctValues=2/19
+HO +5.668 CLOCK video frames (rVFC): n=60 fps=22.8 slope=1.00003 rms=0.26ms | currentTime minus frame-on-screen: n=60 mean=0.2ms sd=0.3 min=-0.3 max=0.7
+HO +5.728 API getCurrentTime before/after a 60 ms synchronous loop [before, after, loopMs]=[2.8287425003345814,2.8287425003345814,60]
+HO +5.729 API messages from player frame (key:count) currentTime:13 muted:13 playerState:13 volume:13
+HO +5.729 API currentTime deliveries: interval n=12 mean=382.0ms sd=338.0 min=2.0 max=1008.0
+HO +6.353 VOLCMD setVolume -> element volumechange: n=4 mean=-0.1ms sd=0.1 min=-0.2 max=0.1 changes=["0.40", "1.00", "0.60", "1.00"]
+HO +6.353 done code=0 appActive=false frontIsMe=false clockViolations=0 evalErrors=0

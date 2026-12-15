@@ -1,0 +1,6 @@
+HO +0.001 start id=dQw4w9WgXcQ mode=poster native=none pid=77883 epoch=1797341497.288 policy=2 alpha=0.00 ignoresMouse=true frame={{853, 465}, {854, 480}}
+HO +0.001 PIDS app=77883  epoch=1797341497.289 next=load
+HO +0.199 POSTER hqdefault status=200 bytes=21011 took=188ms dns=1 connect=107 tls=76 ttfb=147 total=186 proto=h2 reused=false
+HO +0.204 POSTER decoded 480x360 in 5.0ms and committed to the layer
+HO +0.220 TITLE oembed status=200 bytes=868 title="Rick Astley - Never Gonna Give You Up (Official Video) (4K R" took=210ms dns=1 connect=132 tls=81 ttfb=205 total=207 proto=h2 reused=false
+HO +0.540 done code=0 appActive=false frontIsMe=false clockViolations=0 evalErrors=0

@@ -549,8 +549,11 @@ final class Handover: NSObject, WKScriptMessageHandler {
         let before = await deltaSample()
         log(String(format: "HANDOVER native playing hidden=%@ %.0fms after creation at t=%.3f (asked %.3f); uncorrected native-minus-embed=%.0fms", String(moving), (playing - created) * 1000, player.currentTime().seconds, guess, (before?.delta ?? .nan) * 1000))
         guard moving else { return false }
-        await timedTrial("handover", lead: num("hoRetarget", 0.35), hold: hold, cpu: true, created: created)
-        return true
+        // A start time is missed when the target lies outside what the primed player has buffered; the next attempt finds it loaded.
+        for (attempt, lead) in [num("hoRetarget", 0.35), 0.6, 1.2].enumerated() {
+            if await timedTrial("handover#\(attempt + 1)", lead: lead, hold: hold, cpu: true, created: created) { return true }
+        }
+        return false
     }
 
     private func nativeNow() -> (host: Double, time: Double) {
@@ -601,8 +604,9 @@ final class Handover: NSObject, WKScriptMessageHandler {
     }
 
     /// Best-seam candidate: exact seek ahead of the embed, preroll, then a start pinned to the host time at which the embed reaches that position.
-    private func timedTrial(_ label: String, lead: Double, hold: Double, cpu: Bool, created: Double? = nil) async {
-        guard let player, let fit = embedFit() else { log("TRIAL \(label) skipped: no embed clock"); return }
+    @discardableResult
+    private func timedTrial(_ label: String, lead: Double, hold: Double, cpu: Bool, created: Double? = nil) async -> Bool {
+        guard let player, let fit = embedFit() else { log("TRIAL \(label) skipped: no embed clock"); return false }
         player.pause()
         player.automaticallyWaitsToMinimizeStalling = false
         let began = HostClock.now()
@@ -614,11 +618,11 @@ final class Handover: NSObject, WKScriptMessageHandler {
         let prerolled = player.status == .readyToPlay ? await player.preroll(atRate: 1) : false
         let afterPreroll = HostClock.now()
         let displayable = await waitUntil(timeout: 1) { self.playerLayer.isReadyForDisplay }
-        guard let fresh = embedFit() else { log("TRIAL \(label) lost the embed clock"); return }
+        guard let fresh = embedFit() else { log("TRIAL \(label) lost the embed clock"); return false }
         let startHost = fresh.x(for: target)
         let slack = startHost - HostClock.now()
         log(String(format: "TRIAL %@ lead=%.2fs target=%.3f seek(zero tol)=%@ in %.0fms landed%+.1fms preroll=%@ in %.0fms readyForDisplay=%@ slack=%.0fms => minimum lead %.0fms; embed clock n=%d rms=%.2fms slope=%.5f", label, lead, target, String(sought), (afterSeek - began) * 1000, (landed - target) * 1000, String(prerolled), (afterPreroll - afterSeek) * 1000, String(displayable), slack * 1000, (lead - slack) * 1000, fresh.n, fresh.rms * 1000, fresh.slope))
-        guard slack > 0.03 else { log("TRIAL \(label) MISSED its start time"); return }
+        guard slack > 0.03 else { log("TRIAL \(label) MISSED its start time"); return false }
         player.setRate(1, time: targetTime, atHostTime: CMTime(seconds: startHost, preferredTimescale: 1_000_000_000))
         let watcher = Task { @MainActor in await self.watchFrames(until: startHost + 1.0) }
         await pause(startHost - HostClock.now())
@@ -634,6 +638,7 @@ final class Handover: NSObject, WKScriptMessageHandler {
         let gaps = zip(after.dropFirst(), after).map { $0.host - $1.host }
         let size = player.currentItem?.presentationSize ?? .zero
         log(String(format: "FRAMES %@ stillBeforeStart=%d (pts%+.0fms vs target) firstNewFrame=%@ framesInFirstSecond=%d gap %@ frame pts minus timebase %@ size=%dx%d", label, before.count, ((before.last?.pts ?? target) - target) * 1000, after.first.map { String(format: "%.0fms after start, pts%+.0fms", ($0.host - startHost) * 1000, ($0.pts - target) * 1000) } ?? "none", after.count, msStats(gaps), msStats(after.map { $0.pts - $0.item }), Int(size.width), Int(size.height)))
+        return true
     }
 
     private func driftCheck(_ label: String) async {

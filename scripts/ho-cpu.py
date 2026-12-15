@@ -21,7 +21,7 @@ for line in open(f"{out}/ps.txt"):
     minutes, seconds = parts[2].split(":")
     series[parts[1]].append((float(parts[0]), int(minutes) * 60 + float(seconds)))
     name = parts[3].strip().rsplit("/", 1)[-1]
-    names[parts[1]] = {"YTPlayer": "app"}.get(name, name.replace("com.apple.WebKit.", "").lower())
+    names.setdefault(parts[1], {"YTPlayer": "app"}.get(name, name.replace("com.apple.WebKit.", "").lower()))
 
 def at(samples, t):
     """Cumulative CPU seconds at time t; a helper that did not exist yet counts as 0."""

@@ -1,0 +1,37 @@
+curl timings, 2026-12-15, seconds. First line of each block is a new connection, the rest reuse it.
+
+== thumbnails i.ytimg.com/vi/<id>/<name>.jpg (status bytes connect tls ttfb total, pixel size)
+M7lc1UVf-VE maxresdefault 200  89330 0.038 0.097 0.161 0.229 1280x720
+M7lc1UVf-VE sddefault     200  36588 reuse       0.050 0.061 640x480
+M7lc1UVf-VE hqdefault     200  22712 reuse       0.033 0.041 480x360 (black bars top and bottom)
+M7lc1UVf-VE mqdefault     200  11314 reuse       0.052 0.057 320x180
+M7lc1UVf-VE hq720         200 114253 reuse       0.036 0.076 1280x720
+M7lc1UVf-VE default       200   3893 reuse       0.035 0.035 120x90
+M7lc1UVf-VE vi_webp/maxresdefault.webp 200 61548 reuse 0.054 0.064 1280x720
+dQw4w9WgXcQ maxresdefault 200  65324 0.038 0.091 0.127 0.170 1280x720
+dQw4w9WgXcQ sddefault     200  31029 reuse       0.020 0.039 640x480
+dQw4w9WgXcQ hqdefault     200  21011 reuse       0.021 0.038 480x360 (black bars)
+dQw4w9WgXcQ mqdefault     200  10303 reuse       0.020 0.035 320x180
+dQw4w9WgXcQ hq720         200  65324 reuse       0.037 0.068 1280x720
+dQw4w9WgXcQ default       200   2888 reuse       0.021 0.021 120x90
+dQw4w9WgXcQ vi_webp/maxresdefault.webp 200 28620 reuse 0.018 0.039 1280x720
+aqz-KE-bpKQ maxresdefault 200 108323 0.037 0.091 0.126 0.187 1278x720
+aqz-KE-bpKQ sddefault     200  46793 reuse       0.035 0.062 640x480
+aqz-KE-bpKQ hqdefault     200  32195 reuse       0.026 0.048 480x360 (black bars)
+aqz-KE-bpKQ mqdefault     200  17034 reuse       0.036 0.055 320x180
+aqz-KE-bpKQ hq720         200 179638 reuse       0.036 0.106 1280x720
+aqz-KE-bpKQ default       200   4120 reuse       0.017 0.017 120x90
+aqz-KE-bpKQ vi_webp/maxresdefault.webp 200 135454 reuse 0.024 0.057 1278x720
+hqdefault on a new connection each: 0.119, 0.139, 0.102 total
+nonexistent id AAAAAAAAAAA: maxresdefault 404 (1097-byte 120x90 placeholder) 0.143 new connection; hqdefault 404 0.054 reused
+
+== oEmbed www.youtube.com/oembed?url=…watch?v=<id>&format=json (status bytes connect tls ttfb total)
+M7lc1UVf-VE 200 862 0.021 0.058 0.112 0.113 | reused 0.053
+dQw4w9WgXcQ 200 868 0.024 0.062 0.133 0.134 | reused 0.089
+aqz-KE-bpKQ 200 859 0.042 0.098 0.167 0.167 | reused 0.063
+nonexistent id: 404, 9 bytes, 0.256
+Fields: title, author_name, author_url, thumbnail_url (hqdefault), html. No Set-Cookie header.
+
+== in the sandboxed app, new process, URLSession ephemeral (poster1/poster2 logs)
+maxresdefault 89 KB: fetched 594 ms, decoded 16 ms, on the layer at +0.621 s; title at +0.642 s
+hqdefault 21 KB: fetched 188 ms, decoded 5 ms, on the layer at +0.204 s; title at +0.220 s
