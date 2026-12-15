@@ -11,7 +11,7 @@ Drag the window from anywhere on the video: press, move a few points and the win
 The Player menu (Window menu and menu-bar icon) switches between two ways of playing; the embed is the default and the choice is remembered. Switching while a video plays restarts it in the other player at about the same position, volume and mute.
 
 - YouTube Embed: YouTube's own player in a web view, with its ads and overlays.
-- Native (AVPlayer): no web view. The app asks YouTube for the video's stream address from your machine and plays it in AVPlayer, so there are no ads and no YouTube overlays, and the quality adapts. It starts in about 3 seconds (about 1.5 s to read the stream address, then 1 to 1.5 s until the first frame), works against YouTube's Terms of Service, can break whenever YouTube changes its internals, and will not play some videos (age-restricted, private, made for kids, members-only). It keeps YouTube's player script, and whatever else YouTube marks cacheable, in the app's sandboxed cache (up to 128 MB). It is a trial; see [ADR-0003](docs/adr/0003-native-playback-via-stream-extraction.md).
+- Native (AVPlayer): no web view. The app asks YouTube for the video's stream address from your machine and plays it in AVPlayer, so there are no ads and no YouTube overlays, and the quality adapts. It starts in about 3 seconds (about 1.5 s to read the stream address, then 1 to 1.5 s until the first frame), works against YouTube's Terms of Service, can break whenever YouTube changes its internals, and will not play some videos (age-restricted, private, members-only). It keeps YouTube's player script, and whatever else YouTube marks cacheable, in the app's sandboxed cache (up to 128 MB). It is a trial; see [ADR-0003](docs/adr/0003-native-playback-via-stream-extraction.md).
 
 The same control bar and keys work in both. A click on the native video toggles play/pause; in the embed it reaches YouTube's page.
 
@@ -71,7 +71,7 @@ state=PLAYING
 native source=hls size=…x… duration=…
 ```
 
-in place of the `embed controls=0 iframe=true` line. It waits up to 3 s for the picture to have a size and fails unless the video is playing. The player is silent (volume 0) and a run never activates the app, as in the embed. A native run reads one video's page and stream address from YouTube, so keep such runs few; YouTube may bot-check an address that asks too often. `-player bogus` exits 2 at once.
+in place of the `embed controls=0 iframe=true` line. It waits up to 3 s for the picture to have a size and fails unless the video is playing. The player is silent (volume 0) and a run never activates the app, as in the embed. In a smoke run the player comes from `-player` alone (the embed without it), never from the menu's stored choice. A native run reads one video's page and stream address from YouTube, so keep such runs few; YouTube may bot-check an address that asks too often. `-player bogus` exits 2 at once.
 
 Videos with embedding disabled by their owner cannot play in the embed; see [ADR-0001](docs/adr/0001-youtube-embed-in-wkwebview.md).
 
