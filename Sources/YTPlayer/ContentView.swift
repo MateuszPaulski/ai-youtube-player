@@ -35,13 +35,13 @@ struct ContentView: View {
             }
         }
         .overlay(alignment: .top) {
-            if let offer = model.clipboardOffer { banner(for: offer) }
+            if model.clipboardOffer != nil { banner }
         }
         .background(WindowAccessor(model: model, compact: isCompact, alwaysOnTop: alwaysOnTop))
         .onChange(of: watchClipboard, initial: true) { _, on in model.setClipboardWatching(on) }
     }
 
-    private func banner(for offer: VideoRequest) -> some View {
+    private var banner: some View {
         HStack {
             Text("Play copied video?")
             Button("Play") { model.acceptOffer() }

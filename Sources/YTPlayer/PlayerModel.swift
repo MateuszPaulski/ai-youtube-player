@@ -14,7 +14,12 @@ final class PlayerModel {
         return (arguments["smokeTest"] as? String).map { NSString(string: $0).boolValue } ?? false
     }
 
-    var phase: Phase = .input(error: nil)
+    /// Every route into `.playing` (typed URL, offer, launch argument) passes here, so a banner for that video never outlives it.
+    var phase: Phase = .input(error: nil) {
+        didSet {
+            if case .playing(let request) = phase, request.id == clipboardOffer?.id { dismissOffer(reason: "playing") }
+        }
+    }
     var clipboardOffer: VideoRequest?
     let smokeTest: Bool
     @ObservationIgnored weak var window: NSWindow?

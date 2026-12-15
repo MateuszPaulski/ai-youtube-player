@@ -96,6 +96,42 @@ final class ClipboardWatcherTests: XCTestCase {
         XCTAssertEqual(reads, 1)
     }
 
+    /// Yields until `condition` holds; a fake read that is suspended on a continuation resumes only through these turns.
+    private func until(_ condition: () -> Bool, line: UInt = #line) async {
+        for _ in 0..<10_000 where !condition() { await Task.yield() }
+        XCTAssertTrue(condition(), line: line)
+    }
+
+    func testSuspendedReadBlocksSecondReadAndDropsStaleResult() async {
+        var pending: CheckedContinuation<String?, Never>?
+        watcher.readLink = { [unowned self] in
+            reads += 1
+            return await withCheckedContinuation { pending = $0 }
+        }
+        watcher.setEnabled(true)
+        count = 8
+        watcher.poll()
+        await until { pending != nil }
+        XCTAssertEqual(reads, 1)
+
+        watcher.poll()
+        watcher.poll()
+        XCTAssertEqual(reads, 1)
+
+        count = 9
+        pending?.resume(returning: "https://youtu.be/dQw4w9WgXcQ")
+        pending = nil
+        await until { watcher.poll(); return reads == 2 }
+        XCTAssertTrue(offers.isEmpty)
+
+        pending?.resume(returning: "https://youtu.be/jNQXAC9IVRw")
+        pending = nil
+        await until { offers.count == 1 }
+        XCTAssertEqual(offers, [VideoRequest(id: "jNQXAC9IVRw", start: 0)])
+        watcher.poll()
+        XCTAssertEqual(reads, 2)
+    }
+
     func testPlayingVideoIsNotOffered() async {
         watcher.playingID = { "dQw4w9WgXcQ" }
         watcher.setEnabled(true)

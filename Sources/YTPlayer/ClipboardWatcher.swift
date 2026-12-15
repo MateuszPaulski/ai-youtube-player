@@ -42,6 +42,7 @@ final class ClipboardWatcher {
             timer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
                 MainActor.assumeIsolated { self?.poll() }
             }
+            timer?.tolerance = 0.2
         }
         Log.event("clipboard watch=\(on ? "on" : "off")")
     }
