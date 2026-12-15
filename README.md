@@ -6,14 +6,15 @@ While a video plays the window has no title bar, only the video and our own cont
 
 Drag the window from anywhere on the video: press, move a few points and the window follows, while a plain click still reaches YouTube (so an ad's Skip button and a consent dialog stay clickable once the control bar has hidden). Double-click and clicks with Ctrl, Opt, Cmd or Shift held are YouTube's too. Dragging inside the video itself (for example panning a 360° video) moves the window instead. Resize from the edges (the window keeps 16:9). The last button on our bar switches the window to full screen and back.
 
-## Player: embed or native
+## Player: embed, native or music
 
-The Player menu (Window menu and menu-bar icon) switches between two ways of playing; the embed is the default and the choice is remembered. Switching while a video plays restarts it in the other player at about the same position, volume and mute.
+The Player menu (Window menu and menu-bar icon) switches between three ways of playing; the embed is the default and the choice is remembered. Switching while a video plays restarts it in the other player at about the same position, volume and mute.
 
 - YouTube Embed: YouTube's own player in a web view, with its ads and overlays.
 - Native (AVPlayer): no web view. The app asks YouTube for the video's stream address from your machine and plays it in AVPlayer, so there are no ads and no YouTube overlays, and the quality adapts. It starts in about 3 seconds (about 1.5 s to read the stream address, then 1 to 1.5 s until the first frame), works against YouTube's Terms of Service, can break whenever YouTube changes its internals, and will not play some videos (age-restricted, private, members-only). It keeps YouTube's player script, and whatever else YouTube marks cacheable, in the app's sandboxed cache (up to 128 MB). It is a trial; see [ADR-0003](docs/adr/0003-native-playback-via-stream-extraction.md).
+- Music (spectrum): audio only, with 28 live spectrum bars instead of a picture. It reads the video's audio-only stream, so it starts in about 5 to 15 seconds (reading the full stream list takes longer than the native player's manifest), and it works against YouTube's Terms of Service like the native player. The bars follow the track and keep moving while muted. It is a trial; see [ADR-0004](docs/adr/0004-music-player-audio-only-stream.md).
 
-The same control bar and keys work in both. A click on the native video toggles play/pause; in the embed it reaches YouTube's page.
+The same control bar and keys work in all three. A click on the native video or the bars toggles play/pause; in the embed it reaches YouTube's page.
 
 ## Clipboard
 
@@ -42,7 +43,7 @@ The menu-bar icon (a play-rectangle symbol) offers Open URL… (brings the windo
 
 ## Launch arguments
 
-`YTPlayer.app/Contents/MacOS/YTPlayer -url "https://youtu.be/dQw4w9WgXcQ"` starts playing straight away. `-alwaysOnTop YES|NO` overrides the stored preference for that run (the menu toggle has no effect during such a run). `-watchClipboard YES|NO` does the same for Watch Clipboard. `-player embed|native` does the same for the Player menu (an unknown value plays in the embed; in a smoke run it fails).
+`YTPlayer.app/Contents/MacOS/YTPlayer -url "https://youtu.be/dQw4w9WgXcQ"` starts playing straight away. `-alwaysOnTop YES|NO` overrides the stored preference for that run (the menu toggle has no effect during such a run). `-watchClipboard YES|NO` does the same for Watch Clipboard. `-player embed|native|music` does the same for the Player menu (an unknown value plays in the embed; in a smoke run it fails).
 
 `YTPlayer.app/Contents/MacOS/YTPlayer -url <url> -smokeTest YES` is the test launch: it runs invisibly (transparent window, no Dock or menu-bar icon), muted, without ever taking focus and without touching the clipboard. On PLAYING it logs what it checked and `smoke ok` and exits 0; any failure, including the app becoming active or terminating early, exits 2, and a run never outlives 30 s. The lines, in order:
 
@@ -72,6 +73,27 @@ native source=hls size=…x… duration=…
 ```
 
 in place of the `embed controls=0 iframe=true` line. It waits up to 3 s for the picture to have a size and fails unless the video is playing. The player is silent (volume 0) and a run never activates the app, as in the embed. In a smoke run the player comes from `-player` alone (the embed without it), never from the menu's stored choice. A native run reads one video's page and stream address from YouTube, so keep such runs few; YouTube may bot-check an address that asks too often. `-player bogus` exits 2 at once.
+
+With `-player music` the run reads the audio-only stream instead and logs, in place of the `embed controls` line:
+
+```
+load id=… start=… player=music
+extract took=…s source=itag140
+state=BUFFERING
+music ready after=…s fetched=…/…MB chunks=… slowest=…s first=206 redirected=…
+ready
+state=PLAYING
+music source=itag140 duration=… avDuration=… clock=1.00x rate=44100 taps=… peak=… bar=… time=…
+```
+
+It fails unless audio samples reached the tap (`taps`, `peak`), the player is playing and its clock runs at about real time. `avDuration` is what AVPlayer reports, `duration` what the app uses. Like a native run, it reads from YouTube, so keep such runs few.
+
+`-musicSource http://127.0.0.1:<port>/<file>?dur=<seconds>` (smoke runs only; the host must be `127.0.0.1` or `localhost`) plays a local file instead and never reads YouTube. It prints `extract skipped: -musicSource` and `source=local`, and anything else fails the run at once. `-url` is still needed but is not fetched. The server answers Range requests, which `python3 -m http.server` does not:
+
+```sh
+ffmpeg -f lavfi -i "sine=frequency=1100:sample_rate=44100:duration=600" -c:a aac -b:a 128k -movflags +dash+global_sidx tone.m4a
+python3 -I scripts/range-server.py --file tone.m4a --port 8765   # also: --redirect-first, --status-after N CODE, --bounded-rate, --open-rate
+```
 
 Videos with embedding disabled by their owner cannot play in the embed; see [ADR-0001](docs/adr/0001-youtube-embed-in-wkwebview.md).
 
