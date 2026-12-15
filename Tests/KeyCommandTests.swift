@@ -14,6 +14,14 @@ final class KeyCommandTests: XCTestCase {
         XCTAssertEqual(decide(125), .volume(-0.1))
     }
 
+    func testHeldSpaceIsSwallowedButDoesNothing() {
+        XCTAssertEqual(KeyCommand.decide(keyCode: 49, modifiers: 0, editingText: false, isRepeat: true), .ignore)
+        XCTAssertEqual(KeyCommand.decide(keyCode: 124, modifiers: 0, editingText: false, isRepeat: true), .seek(5))
+        XCTAssertEqual(KeyCommand.decide(keyCode: 125, modifiers: 0, editingText: false, isRepeat: true), .volume(-0.1))
+        XCTAssertNil(KeyCommand.decide(keyCode: 49, modifiers: NSEvent.ModifierFlags.command.rawValue, editingText: false, isRepeat: true))
+        XCTAssertNil(KeyCommand.decide(keyCode: 49, modifiers: 0, editingText: true, isRepeat: true))
+    }
+
     func testOtherKeysAreNotOurs() {
         XCTAssertNil(decide(0))
         XCTAssertNil(decide(36))

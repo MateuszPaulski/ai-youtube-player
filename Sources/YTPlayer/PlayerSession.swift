@@ -55,13 +55,20 @@ final class PlayerSession {
         pointerMoved()
     }
 
-    func setVolume(_ volume: Double) { backend?.setVolume(volume) }
+    var isFullScreen: Bool { backend?.view.window?.styleMask.contains(.fullScreen) ?? false }
+    func toggleFullScreen() { backend?.view.window?.toggleFullScreen(nil) }
+
+    /// Raising the volume unmutes, whether it comes from a key or the slider.
+    func setVolume(_ volume: Double) {
+        guard let backend else { return }
+        if volume > 0, backend.state.isMuted { backend.setMuted(false) }
+        backend.setVolume(volume)
+    }
     func toggleMute() { backend.map { $0.setMuted(!$0.state.isMuted) } }
 
     func nudgeVolume(by delta: Double) {
         guard let backend else { return }
-        if delta > 0, backend.state.isMuted { backend.setMuted(false) }
-        backend.setVolume(backend.state.volume + delta)
+        setVolume(backend.state.volume + delta)
         pointerMoved()
     }
 

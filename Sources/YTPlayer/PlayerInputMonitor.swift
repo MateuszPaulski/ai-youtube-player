@@ -42,10 +42,11 @@ final class PlayerInputMonitor {
 
     private func handleKey(_ event: NSEvent, in window: NSWindow) -> Bool {
         let editing = window.firstResponder is NSText
-        switch KeyCommand.decide(keyCode: event.keyCode, modifiers: event.modifierFlags.rawValue, editingText: editing) {
+        switch KeyCommand.decide(keyCode: event.keyCode, modifiers: event.modifierFlags.rawValue, editingText: editing, isRepeat: event.isARepeat) {
         case .togglePlay: session.togglePlay()
         case .seek(let delta): session.seek(by: delta)
         case .volume(let delta): session.nudgeVolume(by: delta)
+        case .ignore: break
         case nil: return false
         }
         return true

@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 
 struct PlayerControls: View {
@@ -7,6 +8,7 @@ struct PlayerControls: View {
     let session: PlayerSession
     @State private var scrub: Double?
     @State private var dragging = false
+    @State private var fullScreen = false
 
     private var visible: Bool {
         ControlsVisibility.isVisible(isPlaying: state.isPlaying, pointerRecent: session.controlsVisible, dragging: dragging, smoke: session.smoke)
@@ -34,6 +36,10 @@ struct PlayerControls: View {
             .accessibilityLabel(state.isMuted ? "Unmute" : "Mute")
             Slider(value: Binding(get: { state.volume }, set: { session.setVolume($0) }), in: 0...1) { dragging = $0 }
                 .frame(width: 80)
+            Button { session.toggleFullScreen() } label: {
+                Image(systemName: fullScreen ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right").frame(width: 20)
+            }
+            .accessibilityLabel(fullScreen ? "Exit Full Screen" : "Enter Full Screen")
         }
         .buttonStyle(.borderless)
         .font(.callout)
@@ -45,5 +51,8 @@ struct PlayerControls: View {
         .opacity(visible ? 1 : 0)
         .allowsHitTesting(visible)
         .animation(.easeInOut(duration: 0.2), value: visible)
+        .onAppear { fullScreen = session.isFullScreen }
+        .onReceive(NotificationCenter.default.publisher(for: NSWindow.didEnterFullScreenNotification)) { _ in fullScreen = true }
+        .onReceive(NotificationCenter.default.publisher(for: NSWindow.didExitFullScreenNotification)) { _ in fullScreen = false }
     }
 }

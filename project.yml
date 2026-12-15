@@ -36,7 +36,6 @@ targets:
       - Sources/YTPlayer/DragGesture.swift
       - Sources/YTPlayer/Log.swift
       - Sources/YTPlayer/ClipboardWatcher.swift
-      - Sources/YTPlayer/PlayerKind.swift
       - Sources/YTPlayer/KeyCommand.swift
       - Sources/YTPlayer/TimeFormat.swift
       - Sources/YTPlayer/ControlsVisibility.swift
