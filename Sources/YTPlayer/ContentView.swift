@@ -52,7 +52,7 @@ struct WindowAccessor: NSViewRepresentable {
     let compact: Bool
     let alwaysOnTop: Bool
 
-    final class Coordinator { var wasCompact: Bool? }
+    final class Coordinator { var wasCompact = false }
 
     func makeCoordinator() -> Coordinator { Coordinator() }
     func makeNSView(context: Context) -> NSView { NSView() }
@@ -72,7 +72,7 @@ struct WindowAccessor: NSViewRepresentable {
             if compact {
                 window.contentAspectRatio = NSSize(width: 16, height: 9)
                 window.contentMinSize = NSSize(width: 356, height: 200)
-                if coordinator.wasCompact != true {
+                if !coordinator.wasCompact {
                     let topLeft = NSPoint(x: window.frame.minX, y: window.frame.maxY)
                     let width = window.contentRect(forFrameRect: window.frame).width
                     window.setContentSize(NSSize(width: width, height: width * 9 / 16))

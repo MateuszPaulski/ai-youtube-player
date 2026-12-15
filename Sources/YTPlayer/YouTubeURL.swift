@@ -41,7 +41,7 @@ enum YouTubeURL {
     }
 
     private static func isVideoID(_ s: String) -> Bool {
-        s.utf8.count == 11 && s.utf8.allSatisfy { ($0 >= 48 && $0 <= 57) || ($0 >= 65 && $0 <= 90) || ($0 >= 97 && $0 <= 122) || $0 == 95 || $0 == 45 }
+        s.utf8.count == 11 && s.allSatisfy { ($0.isASCII && ($0.isLetter || $0.isNumber)) || $0 == "_" || $0 == "-" }
     }
 
     /// "90", "90s", "1m30s", "1h2m3s"; anything else, including values over ~31 years, is 0.
