@@ -43,4 +43,4 @@ jobs:
         run: xcodebuild -project YTPlayer.xcodeproj -scheme YTPlayerTests -destination "$DESTINATION" -derivedDataPath build test
 
       - name: Build the app
-        run: xcodebuild -project YTPlayer.xcodeproj -scheme YTPlayer -configuration Release -destination "$DESTINATION" -derivedDataPath build build
+        run: scripts/build-app.sh

@@ -27,6 +27,8 @@ final class PlayerModel {
         smokeTest = (arguments["smokeTest"] as? String).map { NSString(string: $0).boolValue } ?? false
         if let url = arguments["url"] as? String, let request = YouTubeURL.parse(url) {
             phase = .playing(request)
+        } else if smokeTest {
+            fail("-smokeTest needs a valid -url.")
         }
     }
 

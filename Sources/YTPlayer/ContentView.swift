@@ -52,37 +52,57 @@ struct WindowAccessor: NSViewRepresentable {
     let compact: Bool
     let alwaysOnTop: Bool
 
-    final class Coordinator { var wasCompact = false }
+    func makeNSView(context: Context) -> ChromeView { ChromeView() }
 
-    func makeCoordinator() -> Coordinator { Coordinator() }
-    func makeNSView(context: Context) -> NSView { NSView() }
+    func updateNSView(_ view: ChromeView, context: Context) {
+        view.compact = compact
+        view.alwaysOnTop = alwaysOnTop
+        view.apply()
+    }
+}
 
-    func updateNSView(_ view: NSView, context: Context) {
-        let coordinator = context.coordinator
-        // The view has no window yet on the first pass, so apply on the next main-queue turn.
-        Task { @MainActor [compact, alwaysOnTop] in
-            guard let window = view.window else { return }
-            window.styleMask.formUnion([.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView])
-            window.titleVisibility = .hidden
-            window.titlebarAppearsTransparent = true
-            window.level = alwaysOnTop ? .floating : .normal
-            for button in [NSWindow.ButtonType.closeButton, .miniaturizeButton, .zoomButton] {
-                window.standardWindowButton(button)?.isHidden = compact
-            }
-            if compact {
-                window.contentAspectRatio = NSSize(width: 16, height: 9)
-                window.contentMinSize = NSSize(width: 356, height: 200)
-                if !coordinator.wasCompact {
-                    let topLeft = NSPoint(x: window.frame.minX, y: window.frame.maxY)
-                    let width = window.contentRect(forFrameRect: window.frame).width
-                    window.setContentSize(NSSize(width: width, height: width * 9 / 16))
-                    window.setFrameTopLeftPoint(topLeft)
-                }
-            } else {
-                window.contentResizeIncrements = NSSize(width: 1, height: 1)
-            }
-            coordinator.wasCompact = compact
+/// Applies the window chrome; `viewDidMoveToWindow` covers the first pass, when the window isn't there yet.
+final class ChromeView: NSView {
+    var compact = false
+    var alwaysOnTop = false
+    private var wasCompact = false
+
+    override func viewDidMoveToWindow() { apply() }
+
+    func apply() {
+        guard let window else { return }
+        window.styleMask.formUnion([.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView])
+        window.titleVisibility = .hidden
+        window.titlebarAppearsTransparent = true
+        window.level = alwaysOnTop ? .floating : .normal
+        for button in [NSWindow.ButtonType.closeButton, .miniaturizeButton, .zoomButton] {
+            window.standardWindowButton(button)?.isHidden = compact
         }
+        if compact {
+            window.contentAspectRatio = NSSize(width: 16, height: 9)
+            window.contentMinSize = NSSize(width: 356, height: 200)
+            if !wasCompact, !window.styleMask.contains(.fullScreen) { fitToVideo(window) }
+        } else {
+            window.contentResizeIncrements = NSSize(width: 1, height: 1)
+        }
+        wasCompact = compact
+    }
+
+    /// Keeps the width and the top-left corner where they fit; otherwise shrinks and moves the window onto the screen so the player controls stay reachable.
+    private func fitToVideo(_ window: NSWindow) {
+        var size = NSSize(width: window.frame.width, height: window.frame.width * 9 / 16)
+        let visible = window.screen?.visibleFrame
+        if let visible {
+            let scale = min(1, visible.width / size.width, visible.height / size.height)
+            size = NSSize(width: size.width * scale, height: size.height * scale)
+        }
+        var frame = window.frameRect(forContentRect: NSRect(origin: .zero, size: size))
+        frame.origin = NSPoint(x: window.frame.minX, y: window.frame.maxY - frame.height)
+        if let visible {
+            frame.origin.x = min(max(frame.minX, visible.minX), visible.maxX - frame.width)
+            frame.origin.y = min(max(frame.minY, visible.minY), visible.maxY - frame.height)
+        }
+        window.setFrame(frame, display: true)
     }
 }
 

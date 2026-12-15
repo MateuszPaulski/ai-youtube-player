@@ -17,7 +17,8 @@ enum YouTubeURL {
         let s = input.trimmingCharacters(in: .whitespacesAndNewlines)
         if isVideoID(s) { return VideoRequest(id: s, start: 0) }
 
-        let withScheme = s.contains("://") ? s : "https://" + s
+        let hasScheme = s.range(of: "^[A-Za-z][A-Za-z0-9+.-]*://", options: .regularExpression) != nil
+        let withScheme = hasScheme ? s : "https://" + s
         guard let c = URLComponents(string: withScheme),
               let scheme = c.scheme?.lowercased(), scheme == "http" || scheme == "https",
               let host = c.host?.lowercased(), hosts.contains(host) else { return nil }
@@ -44,7 +45,7 @@ enum YouTubeURL {
         s.utf8.count == 11 && s.allSatisfy { ($0.isASCII && ($0.isLetter || $0.isNumber)) || $0 == "_" || $0 == "-" }
     }
 
-    /// "90", "90s", "1m30s", "1h2m3s"; anything else, including values over ~31 years, is 0.
+    /// "90", "90s", "1m30s", "1m30", "1h2m3s"; anything else, including values over ~31 years, is 0.
     private static func seconds(_ s: String?) -> Int {
         guard let s, !s.isEmpty else { return 0 }
         if let n = Int(s) { return (0..<cap).contains(n) ? n : 0 }
@@ -61,6 +62,6 @@ enum YouTubeURL {
             guard total < cap else { return 0 }
             digits = ""
         }
-        return digits.isEmpty ? total : 0
+        return digits.isEmpty ? total : digits.count <= 9 ? total + (Int(digits) ?? 0) : 0
     }
 }

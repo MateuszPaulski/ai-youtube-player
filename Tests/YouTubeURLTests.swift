@@ -32,6 +32,7 @@ final class YouTubeURLTests: XCTestCase {
         request("https://www.youtube.com/watch?v=\(id)&list=PL123&si=abc&t=42", start: 42)
         request("https://youtu.be/\(id)?si=x&t=1m5s", start: 65)
         request("https://www.youtube.com/watch?v=\(id)&start=7", start: 7)
+        request("youtube.com/watch?v=\(id)&x=http://a")
     }
 
     func testTimeFormats() {
@@ -39,6 +40,7 @@ final class YouTubeURLTests: XCTestCase {
         request("youtu.be/\(id)?t=90s", start: 90)
         request("youtu.be/\(id)?t=1m30s", start: 90)
         request("youtu.be/\(id)?t=1h2m3s", start: 3723)
+        request("youtu.be/\(id)?t=1m30", start: 90)
         request("youtu.be/\(id)?t=abc", start: 0)
         request("youtu.be/\(id)?t=1x", start: 0)
         request("youtu.be/\(id)?t=", start: 0)
@@ -50,7 +52,7 @@ final class YouTubeURLTests: XCTestCase {
     func testRejected() {
         for s in ["https://vimeo.com/123", "https://notyoutube.com/watch?v=\(id)", "youtube.com/watch",
                   "https://www.youtube.com/watch?v=dQw4w9WgXc", "", "hello world", "javascript:alert(1)",
-                  "ftp://youtube.com/watch?v=\(id)", "https://youtube.com.evil.com/watch?v=\(id)"] {
+                  "ftp://youtube.com/watch?v=\(id)", "ftp://youtube.com/watch?v=\(id)&x=https://a", "https://youtube.com.evil.com/watch?v=\(id)"] {
             XCTAssertNil(YouTubeURL.parse(s), s)
         }
     }
