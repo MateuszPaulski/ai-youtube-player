@@ -8,6 +8,11 @@ enum ByteRange {
         return first...min(first + size - 1, (total ?? .max) - 1)
     }
 
+    /// Every chunk of a resource of `total` bytes, lowest first.
+    static func chunks(total: Int64, size: Int64 = chunkSize) -> [ClosedRange<Int64>] {
+        stride(from: 0, to: total, by: Int(size)).compactMap { chunk(containing: $0, total: total, size: size) }
+    }
+
     /// The part of a chunk's `length` bytes, which start at `chunkStart`, that serves a read from `offset` to `end` (inclusive; nil: to the end of the resource). Nil when it holds none of them.
     static func slice(offset: Int64, end: Int64?, chunkStart: Int64, length: Int) -> Range<Int>? {
         let lo = Int(offset - chunkStart)

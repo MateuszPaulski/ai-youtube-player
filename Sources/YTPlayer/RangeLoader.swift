@@ -1,9 +1,11 @@
 @preconcurrency import AVFoundation
 
-/// Serves AVPlayer's reads of one audio file from aligned 1 MiB chunks, so its many small reads cost few requests to the server. AVPlayer reads a progressive file as many small ranges (about 70 before ready on a local test file, none open-ended). Up to 4 chunks stay in memory; nothing is written to disk.
+/// Serves AVPlayer's reads of one audio file from memory. The file is downloaded once, in aligned 1 MiB ranges, three at a time, starting when the first reply gives its size; a chunk a read waits for is fetched at once if it is not already on its way. Nothing is written to disk.
 @MainActor
 final class RangeLoader: NSObject, AVAssetResourceLoaderDelegate {
-    private static let cachedChunks = 4
+    /// AVPlayer reads the whole file before it starts, and again while playing, so every chunk stays: 128 MiB is about 2 hours of audio. Only a longer file drops the least recently used.
+    private static let cachedChunks = 128
+    private static let parallelFetches = 3
 
     let asset: AVURLAsset
     /// The status of the last reply that was not a partial-content one.
@@ -22,10 +24,14 @@ final class RangeLoader: NSObject, AVAssetResourceLoaderDelegate {
     private var slowest = 0.0
     private var firstStatus: Int?
     private var redirected = false
+    /// Chunks the background download still has to fetch, lowest first.
+    private var pending: [ClosedRange<Int64>] = []
+    private var downloads: [Task<Void, Never>] = []
+    private var openReads = 0
 
-    /// `chunks` counts the HTTP requests made.
+    /// `chunks` counts the HTTP requests made; `open` the loading requests that asked for the rest of the file.
     var stats: String {
-        String(format: "fetched=%.1f/%.1fMB chunks=%d slowest=%.2fs first=%d redirected=%@", Double(fetched) / 1e6, Double(total ?? 0) / 1e6, requests, slowest, firstStatus ?? 0, redirected ? "true" : "false")
+        String(format: "fetched=%.1f/%.1fMB chunks=%d slowest=%.2fs first=%d redirected=%@ open=%d", Double(fetched) / 1e6, Double(total ?? 0) / 1e6, requests, slowest, firstStatus ?? 0, redirected ? "true" : "false", openReads)
     }
 
     init(source: URL) {
@@ -39,6 +45,8 @@ final class RangeLoader: NSObject, AVAssetResourceLoaderDelegate {
     func cancelAll() {
         tasks.values.forEach { $0.cancel() }
         fetches.values.forEach { $0.cancel() }
+        downloads.forEach { $0.cancel() }
+        pending = []
         tasks = [:]
         fetches = [:]
         session.invalidateAndCancel()
@@ -60,6 +68,7 @@ final class RangeLoader: NSObject, AVAssetResourceLoaderDelegate {
         let data = request.dataRequest
         var offset = data?.currentOffset ?? 0
         // Without a data request only the file's size and type are wanted, which the first bytes give.
+        if data?.requestsAllDataToEndOfResource == true { openReads += 1 }
         let end = data.map { $0.requestsAllDataToEndOfResource ? nil : $0.requestedOffset + Int64($0.requestedLength) - 1 } ?? 1
         while end.map({ offset <= $0 }) ?? true, let range = ByteRange.chunk(containing: offset, total: total) {
             let body = await chunk(range)
@@ -89,6 +98,23 @@ final class RangeLoader: NSObject, AVAssetResourceLoaderDelegate {
         return await fetches[range.lowerBound]?.value
     }
 
+    private func startDownload(_ size: Int64) {
+        pending = Array(ByteRange.chunks(total: size).prefix(Self.cachedChunks))
+        downloads = (0..<Self.parallelFetches).map { _ in Task { await download() } }
+    }
+
+    /// A refused chunk is logged by `fetch`; it ends this worker and, as the list empties, the others.
+    private func download() async {
+        while !Task.isCancelled, !pending.isEmpty {
+            let range = pending.removeFirst()
+            if cache[range.lowerBound] != nil || fetches[range.lowerBound] != nil { continue }
+            if await chunk(range) == nil {
+                pending = []
+                return
+            }
+        }
+    }
+
     private func fetch(_ range: ClosedRange<Int64>) async -> Data? {
         defer { fetches[range.lowerBound] = nil }
         var urlRequest = URLRequest(url: source)
@@ -103,6 +129,7 @@ final class RangeLoader: NSObject, AVAssetResourceLoaderDelegate {
             refusedStatus = http?.statusCode ?? 0
             return nil
         }
+        if total == nil { startDownload(size) }
         total = size
         if response.url != urlRequest.url { redirected = true }
         source = response.url ?? source

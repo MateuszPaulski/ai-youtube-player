@@ -21,6 +21,13 @@ final class ByteRangeTests: XCTestCase {
         XCTAssertNil(ByteRange.chunk(containing: -1, total: nil))
     }
 
+    func testChunksCoverTheResourceOnce() {
+        XCTAssertEqual(ByteRange.chunks(total: 2 * mebi + 5), [0...(mebi - 1), mebi...(2 * mebi - 1), (2 * mebi)...(2 * mebi + 4)])
+        XCTAssertEqual(ByteRange.chunks(total: mebi), [0...(mebi - 1)])
+        XCTAssertEqual(ByteRange.chunks(total: 1), [0...0])
+        XCTAssertEqual(ByteRange.chunks(total: 0), [])
+    }
+
     func testSliceServesTheRequestedPartOfAChunk() {
         XCTAssertEqual(ByteRange.slice(offset: 100, end: nil, chunkStart: 0, length: 1000), 100..<1000)
         XCTAssertEqual(ByteRange.slice(offset: 100, end: 199, chunkStart: 0, length: 1000), 100..<200)

@@ -22,10 +22,10 @@ final class PlayerKindTests: XCTestCase {
         XCTAssertTrue(PlayerKind.allCases.allSatisfy { $0.layout == .video })
     }
 
-    func testLoadTimeoutsEndBeforeTheSmokeDeadline() {
+    func testLoadTimeouts() {
         XCTAssertEqual(PlayerKind.embed.loadTimeout, .seconds(15))
         XCTAssertEqual(PlayerKind.native.loadTimeout, .seconds(20))
-        XCTAssertEqual(PlayerKind.music.loadTimeout, .seconds(25))
-        XCTAssertTrue(PlayerKind.allCases.allSatisfy { $0.loadTimeout < .seconds(30) })
+        XCTAssertEqual(PlayerKind.music.loadTimeout, .seconds(60))
+        XCTAssertTrue([PlayerKind.embed, .native].allSatisfy { $0.loadTimeout < .seconds(30) })
     }
 }

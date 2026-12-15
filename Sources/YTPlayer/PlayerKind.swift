@@ -15,12 +15,12 @@ enum PlayerKind: String, CaseIterable, Sendable {
         }
     }
 
-    /// Native and music stay under the 30 s smoke deadline, so their own timeout is what ends a stuck run. Music reads the full stream list and waits for the stream address to become usable; one measured start took about 18 s.
+    /// Native stays under the 30 s smoke deadline, so its own timeout is what ends a stuck run. Music downloads the whole track before it starts (an hour of audio is about 58 MB), so it gets longer; the smoke deadline still ends a stuck smoke run.
     var loadTimeout: Duration {
         switch self {
         case .embed: .seconds(15)
         case .native: .seconds(20)
-        case .music: .seconds(25)
+        case .music: .seconds(60)
         }
     }
 
