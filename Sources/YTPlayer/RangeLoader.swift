@@ -17,7 +17,7 @@ final class RangeLoader: NSObject, AVAssetResourceLoaderDelegate {
     }
     private var source: URL
     private let session: URLSession
-    /// Set first thing in `cancelAll`: an invalidated session raises an Objective-C exception when asked for a task, so nothing may reach it afterwards.
+    /// Set first thing in `cancelAll`: stops new fetches and refusals once the player is torn down.
     private var closed = false
     private var tasks: [ObjectIdentifier: Task<Void, Never>] = [:]
     /// In-flight fetches by chunk start. They outlive the loading request that started them, which may be cancelled while another one waits on the same chunk.
@@ -42,7 +42,10 @@ final class RangeLoader: NSObject, AVAssetResourceLoaderDelegate {
     /// With `loopbackOnly`, a redirect may not leave the loopback host.
     init(source: URL, loopbackOnly: Bool) {
         self.source = source
-        session = URLSession(configuration: .ephemeral, delegate: RedirectGuard(original: source, loopbackOnly: loopbackOnly), delegateQueue: nil)
+        let configuration = URLSessionConfiguration.ephemeral
+        // One request must not keep growing forever; the per-chunk timeout does not bound a slow trickle.
+        configuration.timeoutIntervalForResource = 60
+        session = URLSession(configuration: configuration, delegate: RedirectGuard(original: source, loopbackOnly: loopbackOnly), delegateQueue: nil)
         // A custom scheme is what makes AVFoundation ask this delegate instead of fetching the address itself; nothing the asset then names may load on its own.
         asset = AVURLAsset(url: URL(string: "ytp-audio://track.m4a")!, options: [AVURLAssetReferenceRestrictionsKey: AVAssetReferenceRestrictions.forbidAll.rawValue])
         super.init()
@@ -58,8 +61,10 @@ final class RangeLoader: NSObject, AVAssetResourceLoaderDelegate {
         pending = []
         tasks = [:]
         fetches = [:]
-        session.invalidateAndCancel()
     }
+
+    /// Only here: every fetch Task holds the loader, so none can still be asking the session for a task.
+    deinit { session.invalidateAndCancel() }
 
     nonisolated func resourceLoader(_ resourceLoader: AVAssetResourceLoader, shouldWaitForLoadingOfRequestedResource loadingRequest: AVAssetResourceLoadingRequest) -> Bool {
         MainActor.assumeIsolated {
@@ -79,10 +84,10 @@ final class RangeLoader: NSObject, AVAssetResourceLoaderDelegate {
         var offset = data?.currentOffset ?? 0
         // Without a data request only the file's size and type are wanted, which the first bytes give.
         if data?.requestsAllDataToEndOfResource == true { openReads += 1 }
-        let end = data.map { $0.requestsAllDataToEndOfResource ? nil : $0.requestedOffset + Int64($0.requestedLength) - 1 } ?? 1
+        let end = data.map { $0.requestsAllDataToEndOfResource ? nil : $0.requestedOffset > .max - Int64($0.requestedLength) ? .max : $0.requestedOffset + Int64($0.requestedLength) - 1 } ?? 1
         while end.map({ offset <= $0 }) ?? true, let range = ByteRange.chunk(containing: offset, total: total) {
             let body = await chunk(range)
-            guard !request.isCancelled else { return }
+            guard !request.isCancelled, !request.isFinished else { return }
             guard !Task.isCancelled else { return request.finishLoading(with: URLError(.cancelled)) }
             guard let body, let part = ByteRange.slice(offset: offset, end: end, chunkStart: range.lowerBound, length: body.count) else {
                 return request.finishLoading(with: URLError(.badServerResponse))
@@ -167,7 +172,7 @@ final class RangeLoader: NSObject, AVAssetResourceLoaderDelegate {
 
     private func refuse(_ status: Int, at offset: Int64) {
         if refusedStatus == nil { Log.event("music range status=\(status) offset=\(offset)") }
-        refusedStatus = status
+        if refusedStatus ?? 0 == 0 { refusedStatus = status }
     }
 }
 

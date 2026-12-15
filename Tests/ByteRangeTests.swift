@@ -57,7 +57,7 @@ final class ByteRangeTests: XCTestCase {
         XCTAssertNil(ByteRange.slice(offset: 0, end: nil, chunkStart: 1000, length: 1000))
     }
 
-    func testSliceNeverOverflows() {
+    func testSliceHandlesExtremeOffsetsAndEnds() {
         XCTAssertEqual(ByteRange.slice(offset: 0, end: .max, chunkStart: 0, length: 1000), 0..<1000)
         XCTAssertEqual(ByteRange.slice(offset: 5, end: .max, chunkStart: 3, length: 10), 2..<10)
         XCTAssertNil(ByteRange.slice(offset: .max, end: nil, chunkStart: 0, length: 1000))

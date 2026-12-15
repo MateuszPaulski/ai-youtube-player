@@ -42,6 +42,8 @@ class Handler(BaseHTTPRequestHandler):
         rng = self.headers.get("Range")
         if args.redirect_first and ("r", "1") not in parse_qsl(query):
             return self.reply(302, b"", started, rng, {"Location": self.path + ("&" if query else "?") + "r=1"})
+        if args.redirect_to and number == 1:
+            return self.reply(302, b"", started, rng, {"Location": args.redirect_to})
         if args.status_after is not None and number > args.status_after[0]:
             return self.reply(args.status_after[1], b"", started, rng)
         match = re.fullmatch(r"bytes=(\d*)-(\d*)", rng or "")
@@ -87,6 +89,7 @@ def main():
     parser.add_argument("--bounded-rate", type=int, default=3_000_000, help="bytes/s for bounded ranges")
     parser.add_argument("--open-rate", type=int, default=30_000, help="bytes/s for open-ended or no-Range requests")
     parser.add_argument("--redirect-first", action="store_true", help="302 any request without r=1 to the same path with r=1")
+    parser.add_argument("--redirect-to", metavar="URL", help="302 the first request to URL")
     parser.add_argument("--status-after", nargs=2, type=int, metavar=("N", "CODE"), help="answer every request after the first N with CODE")
     args = parser.parse_args()
     with open(args.file, "rb") as f:

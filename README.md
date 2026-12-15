@@ -93,7 +93,7 @@ It fails unless audio samples reached the tap (`taps`, `peak`), the bars were dr
 
 ```sh
 ffmpeg -f lavfi -i "sine=frequency=1100:sample_rate=44100:duration=600" -c:a aac -b:a 128k -movflags +dash+global_sidx tone.m4a
-python3 -I scripts/range-server.py --file tone.m4a --port 8765   # also: --redirect-first, --status-after N CODE, --bounded-rate, --open-rate
+python3 -I scripts/range-server.py --file tone.m4a --port 8765   # also: --redirect-first, --redirect-to URL, --status-after N CODE, --bounded-rate, --open-rate
 ```
 
 Videos with embedding disabled by their owner cannot play in the embed; see [ADR-0001](docs/adr/0001-youtube-embed-in-wkwebview.md).
