@@ -14,7 +14,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         Log.event("activated")
     }
 
-    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
+    /// A smoke run's only clean exit is `exit(0)` after PLAYING; the watchdog ends one whose window went away.
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
+        guard PlayerModel.smokeTestRequested else { return true }
+        Log.event("last window closed")
+        return false
+    }
+
+    func applicationWillTerminate(_ notification: Notification) {
+        guard PlayerModel.smokeTestRequested else { return }
+        Log.event("failed: terminated before playing")
+        exit(2)
+    }
 }
 
 @main

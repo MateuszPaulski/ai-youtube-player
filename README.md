@@ -33,6 +33,6 @@ The menu-bar icon (a play-rectangle symbol) offers Open URL… (brings the windo
 
 `YTPlayer.app/Contents/MacOS/YTPlayer -url "https://youtu.be/dQw4w9WgXcQ"` starts playing straight away. `-alwaysOnTop YES|NO` overrides the stored preference for that run (the menu toggle has no effect during such a run). `-watchClipboard YES|NO` does the same for Watch Clipboard.
 
-`YTPlayer.app/Contents/MacOS/YTPlayer -url <url> -smokeTest YES` is the test launch: it runs invisibly (transparent window, no Dock or menu-bar icon), muted, without ever taking focus and without touching the clipboard, logs a window dump and `smoke ok` on PLAYING and exits 0; any failure, including the app becoming active, exits 2.
+`YTPlayer.app/Contents/MacOS/YTPlayer -url <url> -smokeTest YES` is the test launch: it runs invisibly (transparent window, no Dock or menu-bar icon), muted, without ever taking focus and without touching the clipboard, logs a window dump and `smoke ok` on PLAYING and exits 0 (exit 0 always comes with `smoke ok`); any failure, including the app becoming active or terminating early, exits 2.
 
 Videos with embedding disabled by their owner cannot play; see [ADR-0001](docs/adr/0001-youtube-embed-in-wkwebview.md).
