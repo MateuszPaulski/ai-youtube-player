@@ -1,15 +1,20 @@
 @preconcurrency import AVFoundation
 
-/// Serves AVPlayer's reads of one audio file from memory. The whole file is downloaded once, starting when the first reply gives its size; a chunk a read waits for is fetched at once. Nothing is written to disk.
+/// Serves AVPlayer's reads of one audio file from memory. The whole file is downloaded once, in 1 MiB ranges: three at a time in the background, plus any chunk a read is waiting for. Nothing is written to disk.
 @MainActor
 final class RangeLoader: NSObject, AVAssetResourceLoaderDelegate {
-    /// AVPlayer reads the whole file before it starts, and again while playing, so every chunk stays: 128 MiB is about 2 hours of audio. Only a longer file drops the least recently used.
-    private static let cachedChunks = 128
+    static let tooLongMessage = "This track is too long for the music player (over about 2 hours)."
     private static let parallelFetches = 3
 
     let asset: AVURLAsset
-    /// The status of the last reply that was not a partial-content one.
+    /// Why the last range was refused: an HTTP status, or 0 when there was no HTTP reply.
     private(set) var refusedStatus: Int?
+    private var tooLong = false
+    /// What the user should read when a start fails because of this loader, if it knows.
+    var refusalMessage: String? {
+        if tooLong { return Self.tooLongMessage }
+        return refusedStatus == 403 ? PlaybackRules.playbackMessage(domain: "", code: 0, httpStatus: 403) : nil
+    }
     private var source: URL
     private let session: URLSession
     /// Set first thing in `cancelAll`: an invalidated session raises an Objective-C exception when asked for a task, so nothing may reach it afterwards.
@@ -18,8 +23,6 @@ final class RangeLoader: NSObject, AVAssetResourceLoaderDelegate {
     /// In-flight fetches by chunk start. They outlive the loading request that started them, which may be cancelled while another one waits on the same chunk.
     private var fetches: [Int64: Task<Data?, Never>] = [:]
     private var cache: [Int64: Data] = [:]
-    /// Cached chunk starts, least recently used first.
-    private var recent: [Int64] = []
     private var total: Int64?
     private var fetched: Int64 = 0
     private var requests = 0
@@ -48,6 +51,7 @@ final class RangeLoader: NSObject, AVAssetResourceLoaderDelegate {
 
     func cancelAll() {
         closed = true
+        asset.cancelLoading()
         tasks.values.forEach { $0.cancel() }
         fetches.values.forEach { $0.cancel() }
         downloads.forEach { $0.cancel() }
@@ -78,7 +82,8 @@ final class RangeLoader: NSObject, AVAssetResourceLoaderDelegate {
         let end = data.map { $0.requestsAllDataToEndOfResource ? nil : $0.requestedOffset + Int64($0.requestedLength) - 1 } ?? 1
         while end.map({ offset <= $0 }) ?? true, let range = ByteRange.chunk(containing: offset, total: total) {
             let body = await chunk(range)
-            guard !Task.isCancelled, !request.isCancelled else { return }
+            guard !request.isCancelled else { return }
+            guard !Task.isCancelled else { return request.finishLoading(with: URLError(.cancelled)) }
             guard let body, let part = ByteRange.slice(offset: offset, end: end, chunkStart: range.lowerBound, length: body.count) else {
                 return request.finishLoading(with: URLError(.badServerResponse))
             }
@@ -95,11 +100,7 @@ final class RangeLoader: NSObject, AVAssetResourceLoaderDelegate {
     }
 
     private func chunk(_ range: ClosedRange<Int64>) async -> Data? {
-        if let body = cache[range.lowerBound] {
-            recent.removeAll { $0 == range.lowerBound }
-            recent.append(range.lowerBound)
-            return body
-        }
+        if let body = cache[range.lowerBound] { return body }
         guard !closed else { return nil }
         if fetches[range.lowerBound] == nil { fetches[range.lowerBound] = Task { await fetch(range) } }
         return await fetches[range.lowerBound]?.value
@@ -107,7 +108,7 @@ final class RangeLoader: NSObject, AVAssetResourceLoaderDelegate {
 
     private func startDownload(_ size: Int64) {
         guard !closed else { return }
-        pending = ByteRange.chunks(total: size, limit: Self.cachedChunks)
+        pending = ByteRange.chunks(total: size)
         downloads = (0..<Self.parallelFetches).map { _ in Task { await download() } }
     }
 
@@ -130,28 +131,43 @@ final class RangeLoader: NSObject, AVAssetResourceLoaderDelegate {
         urlRequest.setValue("bytes=\(range.lowerBound)-\(range.upperBound)", forHTTPHeaderField: "Range")
         let started = ContinuousClock.now
         requests += 1
-        guard let (body, response) = try? await session.data(for: urlRequest), !Task.isCancelled else { return nil }
+        let body: Data
+        let response: URLResponse
+        do {
+            (body, response) = try await session.data(for: urlRequest)
+        } catch {
+            if !Task.isCancelled, !closed { refuse(0, at: range.lowerBound) }
+            return nil
+        }
+        guard !Task.isCancelled else { return nil }
         let http = response as? HTTPURLResponse
         firstStatus = firstStatus ?? http?.statusCode
         // A reply is taken only if it is the range asked for, of the one size the first reply gave: a longer body would also break the memory bound.
-        guard http?.statusCode == 206, let size = ByteRange.total(contentRange: http?.value(forHTTPHeaderField: "Content-Range")), total == nil || total == size,
-              Int64(body.count) == min(range.upperBound, size - 1) - range.lowerBound + 1 else {
-            if refusedStatus == nil { Log.event("music range status=\(http?.statusCode ?? 0) offset=\(range.lowerBound)") }
-            refusedStatus = http?.statusCode ?? 0
+        guard http?.statusCode == 206, let reply = ByteRange.parse(contentRange: http?.value(forHTTPHeaderField: "Content-Range")), total == nil || total == reply.total,
+              reply.first == range.lowerBound, reply.last == min(range.upperBound, reply.total - 1), Int64(body.count) == reply.last - reply.first + 1 else {
+            refuse(http?.statusCode ?? 0, at: range.lowerBound)
+            return nil
+        }
+        guard !ByteRange.isTooLong(total: reply.total) else {
+            Log.event("music track too long size=\(reply.total)")
+            tooLong = true
             return nil
         }
         if total == nil {
-            total = size
-            startDownload(size)
+            total = reply.total
+            startDownload(reply.total)
         }
         if response.url != urlRequest.url { redirected = true }
         source = response.url ?? source
         fetched += Int64(body.count)
         slowest = max(slowest, started.duration(to: .now) / .seconds(1))
         cache[range.lowerBound] = body
-        recent.append(range.lowerBound)
-        if recent.count > Self.cachedChunks { cache[recent.removeFirst()] = nil }
         return body
+    }
+
+    private func refuse(_ status: Int, at offset: Int64) {
+        if refusedStatus == nil { Log.event("music range status=\(status) offset=\(offset)") }
+        refusedStatus = status
     }
 }
 

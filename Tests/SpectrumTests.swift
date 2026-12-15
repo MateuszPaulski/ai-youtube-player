@@ -12,10 +12,10 @@ final class SpectrumTests: XCTestCase {
     }
 
     func testBinRangesAreNonEmptyContiguousAndInsideTheSpectrum() {
-        for rate in [44_100.0, 48_000.0] {
+        for rate in [8_000.0, 22_050.0, 44_100.0, 48_000.0, 96_000.0, 384_000.0] {
             let ranges = Spectrum.binRanges(sampleRate: rate)
-            XCTAssertEqual(ranges.count, 28)
-            XCTAssertTrue(ranges.allSatisfy { !$0.isEmpty && $0.lowerBound >= 1 && $0.upperBound <= 1024 })
+            XCTAssertEqual(ranges.count, 28, "\(rate)")
+            XCTAssertTrue(ranges.allSatisfy { !$0.isEmpty && $0.lowerBound >= 1 && $0.upperBound <= 1024 }, "\(rate)")
             for (previous, next) in zip(ranges, ranges.dropFirst()) { XCTAssertEqual(previous.upperBound, next.lowerBound) }
         }
     }

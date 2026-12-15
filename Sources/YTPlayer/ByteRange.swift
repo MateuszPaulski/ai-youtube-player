@@ -1,7 +1,16 @@
 enum ByteRange {
     static let chunkSize: Int64 = 1 << 20
-    /// The largest resource size accepted from a server's `Content-Range`.
-    static let maxTotal: Int64 = 4 << 30
+    /// The longest track the player takes, all of it held in memory: 128 MiB is about 2 hours of audio.
+    static let maxTotal: Int64 = 128 << 20
+
+    /// A parsed `Content-Range` header: bytes `first...last` of `total`.
+    struct Reply: Equatable {
+        let first: Int64
+        let last: Int64
+        let total: Int64
+    }
+
+    static func isTooLong(total: Int64) -> Bool { total > maxTotal }
 
     /// The aligned chunk (`chunkSize` bytes, clamped to the resource once `total` is known) that holds `offset`; nil past the end.
     static func chunk(containing offset: Int64, total: Int64?) -> ClosedRange<Int64>? {
@@ -11,9 +20,9 @@ enum ByteRange {
         return first...min(overflowed ? .max : last, (total ?? .max) - 1)
     }
 
-    /// The first `limit` chunks of a resource of `total` bytes, lowest first; never a list as long as `total` allows.
-    static func chunks(total: Int64, limit: Int) -> [ClosedRange<Int64>] {
-        stride(from: 0, to: total, by: Int(chunkSize)).prefix(limit).compactMap { chunk(containing: $0, total: total) }
+    /// Every chunk of a resource of `total` bytes, lowest first, and never more than `maxTotal` bytes' worth.
+    static func chunks(total: Int64) -> [ClosedRange<Int64>] {
+        stride(from: 0, to: min(total, maxTotal), by: Int(chunkSize)).compactMap { chunk(containing: $0, total: total) }
     }
 
     /// The part of a chunk's `length` bytes, which start at `chunkStart`, that serves a read from `offset` to `end` (inclusive; nil: to the end of the resource). Nil when it holds none of them.
@@ -24,8 +33,10 @@ enum ByteRange {
         return lo < hi ? lo..<hi : nil
     }
 
-    /// The resource size from `bytes 0-1023/21700000`; nil for `bytes */100`, garbage, no header, or a size outside 1...`maxTotal`.
-    static func total(contentRange: String?) -> Int64? {
-        contentRange?.wholeMatch(of: /bytes \d+-\d+\/(\d+)/).flatMap { Int64($0.1) }.flatMap { (1...maxTotal).contains($0) ? $0 : nil }
+    /// `bytes 0-1023/21700000`; nil for `bytes */100`, garbage, no header, or numbers that don't fit (`first <= last < total`).
+    static func parse(contentRange: String?) -> Reply? {
+        guard let match = contentRange?.wholeMatch(of: /bytes (\d+)-(\d+)\/(\d+)/),
+              let first = Int64(match.1), let last = Int64(match.2), let total = Int64(match.3), first <= last, last < total else { return nil }
+        return Reply(first: first, last: last, total: total)
     }
 }

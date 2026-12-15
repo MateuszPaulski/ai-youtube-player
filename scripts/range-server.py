@@ -2,7 +2,7 @@
 """Loopback file server for testing the music player offline: python3 -I scripts/range-server.py --file tone.m4a --port 8765
 
 `python3 -m http.server` ignores Range, and the player's loader depends on it. Bounded ranges get 206 at --bounded-rate;
-open-ended and no-Range requests get --open-rate (YouTube's media servers throttle them the same way); suffix ranges get 416.
+open-ended and no-Range requests get --open-rate (30 KB/s by default, to see what a slow open-ended read would do); suffix ranges get 416.
 Every request is logged to stderr as one line: method, Range, status, bytes, ms, and t (when it started, in ms since the server did).
 """
 import argparse
@@ -11,7 +11,7 @@ import sys
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from urllib.parse import urlsplit
+from urllib.parse import parse_qsl, urlsplit
 
 args = None
 data = b""
@@ -40,7 +40,7 @@ class Handler(BaseHTTPRequestHandler):
             number = count
         query = urlsplit(self.path).query
         rng = self.headers.get("Range")
-        if args.redirect_first and "r=1" not in query:
+        if args.redirect_first and ("r", "1") not in parse_qsl(query):
             return self.reply(302, b"", started, rng, {"Location": self.path + ("&" if query else "?") + "r=1"})
         if args.status_after is not None and number > args.status_after[0]:
             return self.reply(args.status_after[1], b"", started, rng)

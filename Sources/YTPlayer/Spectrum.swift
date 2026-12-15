@@ -57,9 +57,9 @@ final class Spectrum {
         }
     }
 
-    /// Log-spaced bar edges from 40 Hz to 16 kHz. A range starts where the previous one ended and holds at least one bin, so the low bars take successive single bins. Bin 0 (DC and Nyquist) is never used.
+    /// Log-spaced bar edges from 40 Hz to 16 kHz, or to the Nyquist frequency when that is lower. A range starts where the previous one ended and holds at least one bin, so the low bars take successive single bins. Bin 0 (DC and Nyquist) is never used.
     static func binRanges(sampleRate: Double) -> [Range<Int>] {
-        let (low, high) = (40.0, 16_000.0)
+        let (low, high) = (40.0, min(16_000.0, sampleRate / 2))
         let binWidth = sampleRate / Double(size)
         var start = max(Int((low / binWidth).rounded()), 1)
         return (1...bars).map { i in

@@ -25,10 +25,8 @@ final class MusicBackend: PlayerBackend {
     /// Logs the one line per start that says how much of the file was read before the player was ready, then forwards.
     private func relay(_ event: PlayerEvent) {
         if case .ready = event, let loader { Log.event(String(format: "music ready after=%.2fs %@", loadStarted.duration(to: .now) / .seconds(1), loader.stats)) }
-        // AVPlayer's own error for a refused range doesn't carry the status.
-        if case .failed = event, loader?.refusedStatus == 403 {
-            return onEvent?(.failed(PlaybackRules.playbackMessage(domain: "", code: 0, httpStatus: 403))) ?? ()
-        }
+        // AVPlayer's own error for a refused range doesn't say why.
+        if case .failed = event, let message = loader?.refusalMessage { return onEvent?(.failed(message)) ?? () }
         onEvent?(event)
     }
 
@@ -41,24 +39,13 @@ final class MusicBackend: PlayerBackend {
         state.isPlaying = true
         loadTask = Task { [weak self] in
             do {
-                let url: URL
-                let source: String
-                if let local = try Self.localSource() {
-                    Log.event("extract skipped: -musicSource")
-                    (url, source) = (local, "local")
-                } else {
-                    let stream = try await StreamExtractor.extract(id: id, audioOnly: true)
-                    (url, source) = (stream.url, stream.source)
-                }
+                let (url, source) = try await Self.source(id: id)
                 // A switch or a failed run can tear this backend down while the address was still being read.
-                guard !Task.isCancelled, let self else { return }
-                self.source = source
-                let loader = RangeLoader(source: url, loopbackOnly: source == "local")
-                self.loader = loader
-                loadStarted = .now
+                guard !Task.isCancelled, let loader = self?.startLoader(url: url, source: source) else { return }
+                // Only the loader is held across the wait, so a backend torn down meanwhile can be freed.
                 let track = try await loader.asset.loadTracks(withMediaType: .audio).first
-                guard !Task.isCancelled else { return }
-                guard let track else { return onEvent?(.failed("This video has no audio track.")) ?? () }
+                guard !Task.isCancelled, let self else { return }
+                guard let track else { return relay(.failed("This video has no audio track.")) }
                 let item = AVPlayerItem(asset: loader.asset)
                 item.audioMix = AudioTap.audioMix(track: track, sink: sink)
                 driver.knownDuration = StreamURL.duration(url)
@@ -72,6 +59,23 @@ final class MusicBackend: PlayerBackend {
                 self?.relay(.failed(message))
             }
         }
+    }
+
+    private func startLoader(url: URL, source: String) -> RangeLoader {
+        self.source = source
+        let loader = RangeLoader(source: url, loopbackOnly: source == "local")
+        self.loader = loader
+        loadStarted = .now
+        return loader
+    }
+
+    private static func source(id: String) async throws -> (url: URL, source: String) {
+        if let local = try localSource() {
+            Log.event("extract skipped: -musicSource")
+            return (local, "local")
+        }
+        let stream = try await StreamExtractor.extract(id: id, audioOnly: true)
+        return (stream.url, stream.source)
     }
 
     func play() { driver.play() }
@@ -123,7 +127,7 @@ final class MusicBackend: PlayerBackend {
     private static func localSource() throws(ExtractError) -> URL? {
         guard PlayerModel.smokeTestRequested, let value = UserDefaults.standard.volatileDomain(forName: UserDefaults.argumentDomain)["musicSource"] as? String else { return nil }
         guard let url = URL(string: value), url.scheme == "http", StreamURL.isLoopback(url) else {
-            throw ExtractError(message: "-musicSource must be an http URL on 127.0.0.1.")
+            throw ExtractError(message: "-musicSource must be an http URL on 127.0.0.1 or localhost.")
         }
         return url
     }
