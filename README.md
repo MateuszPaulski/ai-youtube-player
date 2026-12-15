@@ -6,7 +6,7 @@ While a video plays the window has no title bar, only the video. Drag the window
 
 ## Clipboard
 
-Watch Clipboard (Edit menu and menu-bar icon, on by default, remembered between launches) notices a YouTube video link you copy while the app is running and shows "Play copied video?" with Play and Dismiss at the top of the window. Only links copied after launch count, and nothing plays until you press Play; Esc, Dismiss or 8 seconds close the banner. Switching the toggle off stops all clipboard checks. If macOS asks whether YT Player may paste from other apps, choose Allow in System Settings > Privacy & Security > Paste from Other Apps, or turn Watch Clipboard off.
+Watch Clipboard (Edit menu and menu-bar icon, on by default, remembered between launches) notices a YouTube video link you copy while the app is running and shows "Play copied video?" with Play and Dismiss at the top of the window. Only links copied after launch count, and nothing plays until you press Play; Esc, Dismiss or 8 seconds close the banner. Switching the toggle off stops all clipboard checks. If macOS asks whether YT Player may paste from other apps, choose Allow in System Settings > Privacy & Security > Paste from Other Apps, or turn Watch Clipboard off. On macOS before 15.4 the app has to read copied text to check whether it is a YouTube link (nothing but a YouTube video id is kept, and nothing is sent anywhere); content that password managers mark as concealed is never read.
 
 ## Build and run
 
@@ -33,6 +33,6 @@ The menu-bar icon (a play-rectangle symbol) offers Open URL… (brings the windo
 
 `YTPlayer.app/Contents/MacOS/YTPlayer -url "https://youtu.be/dQw4w9WgXcQ"` starts playing straight away. `-alwaysOnTop YES|NO` overrides the stored preference for that run (the menu toggle has no effect during such a run). `-watchClipboard YES|NO` does the same for Watch Clipboard.
 
-`YTPlayer.app/Contents/MacOS/YTPlayer -url <url> -smokeTest YES` is the test launch: it runs invisibly (transparent window, no Dock or menu-bar icon), muted and without ever taking focus, logs a window dump and `smoke ok` on PLAYING and exits 0; any failure, including the app becoming active, exits 2.
+`YTPlayer.app/Contents/MacOS/YTPlayer -url <url> -smokeTest YES` is the test launch: it runs invisibly (transparent window, no Dock or menu-bar icon), muted, without ever taking focus and without touching the clipboard, logs a window dump and `smoke ok` on PLAYING and exits 0; any failure, including the app becoming active, exits 2.
 
 Videos with embedding disabled by their owner cannot play; see [ADR-0001](docs/adr/0001-youtube-embed-in-wkwebview.md).

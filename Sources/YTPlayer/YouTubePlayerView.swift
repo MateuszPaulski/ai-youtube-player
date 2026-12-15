@@ -210,7 +210,7 @@ struct YouTubePlayerView: NSViewRepresentable {
             window.onerror=function(m){post({event:"jsError",data:String(m)})};
             function onYouTubeIframeAPIReady(){
               new YT.Player('p',{width:'100%',height:'100%',videoId:'\(request.id)',
-                playerVars:{autoplay:1,playsinline:1,controls:1,rel:0,iv_load_policy:3,fs:1,disablekb:0,start:\(request.start),origin:'\(origin)',widget_referrer:'\(origin)'},
+                playerVars:{autoplay:1,playsinline:1,controls:1,rel:0,iv_load_policy:3,fs:1,disablekb:0,\(muted ? "mute:1," : "")start:\(request.start),origin:'\(origin)',widget_referrer:'\(origin)'},
                 events:{
                   onReady:function(e){post({event:"ready"});\(muted ? "e.target.mute();" : "")e.target.playVideo()},
                   onStateChange:function(e){post({event:"state",data:e.data,muted:e.target.isMuted()})},

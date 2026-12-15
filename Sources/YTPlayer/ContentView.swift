@@ -41,12 +41,10 @@ struct ContentView: View {
         .onChange(of: watchClipboard, initial: true) { _, on in model.setClipboardWatching(on) }
     }
 
-    /// In the input state Return belongs to the URL field, so Play is the default action only while playing.
     private func banner(for offer: VideoRequest) -> some View {
         HStack {
             Text("Play copied video?")
             Button("Play") { model.acceptOffer() }
-                .keyboardShortcut(isCompact ? .defaultAction : nil)
             Button("Dismiss") { model.dismissOffer(reason: "button") }.keyboardShortcut(.cancelAction)
         }
         .padding(8)

@@ -47,12 +47,14 @@ final class PlayerModel {
     }
 
     func setClipboardWatching(_ on: Bool) {
-        clipboard.setEnabled(on)
+        clipboard.setEnabled(on && !smokeTest)
         if !on { dismissOffer(reason: "off") }
     }
 
     private func offer(_ request: VideoRequest) {
-        Log.event("clipboard offer id=\(request.id) start=\(request.start)")
+        guard request != clipboardOffer else { return }
+        Log.event("clipboard offer")
+        let wasShowing = clipboardOffer != nil
         clipboardOffer = request
         offerTimeout?.cancel()
         offerTimeout = Task { [weak self] in
@@ -61,7 +63,7 @@ final class PlayerModel {
             self?.dismissOffer(reason: "timeout")
         }
         // Raises the window without activating the app, so typing elsewhere is not interrupted.
-        if let window, !window.isMiniaturized, !smokeTest { window.orderFrontRegardless() }
+        if !wasShowing, let window, !window.isMiniaturized, !smokeTest { window.orderFrontRegardless() }
     }
 
     func acceptOffer() {
@@ -72,8 +74,8 @@ final class PlayerModel {
     }
 
     func dismissOffer(reason: String) {
-        guard let request = clipboardOffer else { return }
-        Log.event("clipboard dismiss id=\(request.id) reason=\(reason)")
+        guard clipboardOffer != nil else { return }
+        Log.event("clipboard dismiss reason=\(reason)")
         clearOffer()
     }
 
