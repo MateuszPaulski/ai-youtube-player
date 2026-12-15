@@ -66,8 +66,12 @@ final class ChromeView: NSView {
     var compact = false
     var alwaysOnTop = false
     private var wasCompact = false
+    private var needsFit = false
 
-    override func viewDidMoveToWindow() { apply() }
+    override func viewDidMoveToWindow() {
+        NotificationCenter.default.addObserver(self, selector: #selector(fitIfNeeded), name: NSWindow.didExitFullScreenNotification, object: window)
+        apply()
+    }
 
     func apply() {
         guard let window else { return }
@@ -81,15 +85,22 @@ final class ChromeView: NSView {
         if compact {
             window.contentAspectRatio = NSSize(width: 16, height: 9)
             window.contentMinSize = NSSize(width: 356, height: 200)
-            if !wasCompact, !window.styleMask.contains(.fullScreen) { fitToVideo(window) }
+            if !wasCompact {
+                needsFit = true
+                // SwiftUI applies its own window frame after this pass, so fit on the next main-queue turn.
+                Task { @MainActor [weak self] in self?.fitIfNeeded() }
+            }
         } else {
+            needsFit = false
             window.contentResizeIncrements = NSSize(width: 1, height: 1)
         }
         wasCompact = compact
     }
 
     /// Keeps the width and the top-left corner where they fit; otherwise shrinks and moves the window onto the screen so the player controls stay reachable.
-    private func fitToVideo(_ window: NSWindow) {
+    @objc private func fitIfNeeded() {
+        guard needsFit, let window, !window.styleMask.contains(.fullScreen) else { return }
+        needsFit = false
         var size = NSSize(width: window.frame.width, height: window.frame.width * 9 / 16)
         let visible = window.screen?.visibleFrame
         if let visible {

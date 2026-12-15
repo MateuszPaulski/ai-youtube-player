@@ -41,6 +41,7 @@ final class YouTubeURLTests: XCTestCase {
         request("youtu.be/\(id)?t=1m30s", start: 90)
         request("youtu.be/\(id)?t=1h2m3s", start: 3723)
         request("youtu.be/\(id)?t=1m30", start: 90)
+        request("youtu.be/\(id)?t=1m999999999", start: 0)
         request("youtu.be/\(id)?t=abc", start: 0)
         request("youtu.be/\(id)?t=1x", start: 0)
         request("youtu.be/\(id)?t=", start: 0)

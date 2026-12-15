@@ -62,6 +62,8 @@ enum YouTubeURL {
             guard total < cap else { return 0 }
             digits = ""
         }
-        return digits.isEmpty ? total : digits.count <= 9 ? total + (Int(digits) ?? 0) : 0
+        guard !digits.isEmpty else { return total }
+        guard digits.count <= 9, let n = Int(digits), total + n < cap else { return 0 }
+        return total + n
     }
 }
