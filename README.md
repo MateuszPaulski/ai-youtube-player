@@ -1,3 +1,32 @@
 # yt-player
 
 Minimal macOS app: paste a YouTube URL, watch the video in a bare player window that can stay on top of other windows.
+
+While a video plays the window has no title bar, only the video. Drag the window from anywhere on the video: press, move a few points and the window follows, while a plain click still reaches YouTube. The bottom 56 pt (YouTube's control bar) is left alone so its seek bar and volume slider keep working. Double-click is YouTube's (full screen), and so are clicks with Ctrl, Opt, Cmd or Shift held. Dragging inside the video itself (for example panning a 360° video) moves the window instead. Resize from the edges (the window keeps 16:9).
+
+## Build and run
+
+Needs Xcode 27 and [XcodeGen](https://github.com/yonaskolb/XcodeGen) (`brew install xcodegen`).
+
+```sh
+scripts/build-app.sh   # prints the path of the built YTPlayer.app
+open build/Build/Products/Release/YTPlayer.app
+```
+
+Tests: `xcodebuild -project YTPlayer.xcodeproj -scheme YTPlayerTests -destination 'platform=macOS,arch=arm64' -derivedDataPath build test`
+
+## Shortcuts
+
+| Shortcut | Action |
+| --- | --- |
+| Cmd+L | Back to the URL field |
+| Opt+Cmd+T | Toggle Always on Top (remembered between launches) |
+| Cmd+W / Cmd+Q | Close / quit |
+
+The menu-bar icon (a play-rectangle symbol) offers Open URL… (brings the window to the front, ready for typing), Always on Top (the same setting as in the Window menu) and Quit YT Player.
+
+## Launch arguments
+
+`YTPlayer.app/Contents/MacOS/YTPlayer -url "https://youtu.be/dQw4w9WgXcQ"` starts playing straight away. `-alwaysOnTop YES|NO` overrides the stored preference for that run (the menu toggle has no effect during such a run).
+
+Videos with embedding disabled by their owner cannot play; see [ADR-0001](docs/adr/0001-youtube-embed-in-wkwebview.md).
