@@ -1,0 +1,115 @@
+@preconcurrency import AVFoundation
+import AppKit
+
+/// Plays the video's audio-only stream and shows live spectrum bars instead of a picture; see ADR-0004.
+@MainActor
+final class MusicBackend: PlayerBackend {
+    let state = PlaybackState()
+    var onEvent: (@MainActor (PlayerEvent) -> Void)?
+    var view: NSView { spectrumView }
+    var ownsContentClick: Bool { true }
+    private let sink = TapSink()
+    private let spectrumView: SpectrumView
+    private let driver: AVPlaybackDriver
+    private var loader: RangeLoader?
+    private var loadTask: Task<Void, Never>?
+    private var loadStarted = ContinuousClock.now
+    private var source = "unknown"
+
+    init() {
+        driver = AVPlaybackDriver(state: state, smoke: PlayerModel.smokeTestRequested)
+        spectrumView = SpectrumView(sink: sink)
+        driver.onEvent = { [weak self] in self?.relay($0) }
+    }
+
+    /// Logs the one line per start that says how much of the file was read before the player was ready, then forwards.
+    private func relay(_ event: PlayerEvent) {
+        if case .ready = event, let loader { Log.event(String(format: "music ready after=%.2fs %@", loadStarted.duration(to: .now) / .seconds(1), loader.stats)) }
+        onEvent?(event)
+    }
+
+    func load(_ start: PlayerStart) {
+        let id = start.request.id
+        driver.setVolume(start.volume ?? 1)
+        driver.setMuted(start.muted)
+        state.currentTime = start.position
+        // It autoplays once the address is read, so the first press while loading pauses.
+        state.isPlaying = true
+        loadTask = Task { [weak self] in
+            do {
+                let url: URL
+                let source: String
+                if let local = try Self.localSource() {
+                    Log.event("extract skipped: -musicSource")
+                    (url, source) = (local, "local")
+                } else {
+                    let stream = try await StreamExtractor.extract(id: id, audioOnly: true)
+                    (url, source) = (stream.url, stream.source)
+                }
+                // A switch or a failed run can tear this backend down while the address was still being read.
+                guard !Task.isCancelled, let self else { return }
+                self.source = source
+                let loader = RangeLoader(source: url)
+                self.loader = loader
+                loadStarted = .now
+                let track = try await loader.asset.loadTracks(withMediaType: .audio).first
+                guard !Task.isCancelled else { return }
+                guard let track else { return onEvent?(.failed("This video has no audio track.")) ?? () }
+                let item = AVPlayerItem(asset: loader.asset)
+                item.audioMix = AudioTap.audioMix(track: track, sink: sink)
+                driver.knownDuration = StreamURL.duration(url)
+                driver.load(item)
+            } catch {
+                guard !Task.isCancelled else { return }
+                let message = (error as? ExtractError)?.message ?? {
+                    let error = error as NSError
+                    return PlaybackRules.playbackMessage(domain: error.domain, code: error.code, httpStatus: nil)
+                }()
+                self?.onEvent?(.failed(message))
+            }
+        }
+    }
+
+    func play() { driver.play() }
+    func pause() { driver.pause() }
+    func seek(to seconds: Double) { driver.seek(to: seconds) }
+    func setVolume(_ volume: Double) { driver.setVolume(volume) }
+    func setMuted(_ muted: Bool) { driver.setMuted(muted) }
+
+    func smokeFacts() async -> (lines: [String], ok: Bool) {
+        for _ in 0..<30 where spectrumView.snapshot().calls == 0 { try? await Task.sleep(for: .milliseconds(100)) }
+        let player = driver.player
+        // The first moments after PLAYING may still be priming, so the rate is read once the timeline has moved.
+        let first = player.currentTime().seconds
+        for _ in 0..<30 where player.currentTime().seconds - first < 0.5 { try? await Task.sleep(for: .milliseconds(100)) }
+        let (time0, clock0) = (player.currentTime().seconds, ContinuousClock.now)
+        try? await Task.sleep(for: .seconds(1))
+        let time = player.currentTime().seconds
+        let clock = (time - time0) / (clock0.duration(to: .now) / .seconds(1))
+        let facts = spectrumView.snapshot()
+        let bar = facts.levels.indices.max { facts.levels[$0] < facts.levels[$1] } ?? 0
+        let avDuration = player.currentItem?.duration.seconds ?? 0
+        let line = String(format: "music source=%@ duration=%.1f avDuration=%.1f clock=%.2fx rate=%d taps=%d peak=%.2f bar=%d time=%.1f", source, state.duration, avDuration, clock, Int(facts.sampleRate), facts.calls, facts.peak, bar, time)
+        return ([line], facts.calls > 0 && facts.peak > 0.01 && driver.isPlaying && (0.9...1.1).contains(clock))
+    }
+
+    func tearDown() {
+        loadTask?.cancel()
+        loadTask = nil
+        onEvent = nil
+        spectrumView.stop()
+        // The mix owns the tap, whose finalize releases the sink.
+        driver.player.currentItem?.audioMix = nil
+        driver.tearDown()
+        loader?.cancelAll()
+    }
+
+    /// Smoke runs only: `-musicSource <url>` plays a loopback file instead of reading YouTube, and never falls back to reading YouTube.
+    private static func localSource() throws(ExtractError) -> URL? {
+        guard PlayerModel.smokeTestRequested, let value = UserDefaults.standard.volatileDomain(forName: UserDefaults.argumentDomain)["musicSource"] as? String else { return nil }
+        guard let url = URL(string: value), url.scheme == "http", ["127.0.0.1", "localhost"].contains(url.host) else {
+            throw ExtractError(message: "-musicSource must be an http URL on 127.0.0.1.")
+        }
+        return url
+    }
+}

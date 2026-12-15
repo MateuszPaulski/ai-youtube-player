@@ -4,6 +4,7 @@ final class PlayerKindTests: XCTestCase {
     func testParseIsCaseInsensitive() {
         XCTAssertEqual(PlayerKind.parse("embed"), .embed)
         XCTAssertEqual(PlayerKind.parse("NATIVE"), .native)
+        XCTAssertEqual(PlayerKind.parse("MUSIC"), .music)
         XCTAssertNil(PlayerKind.parse("bogus"))
         XCTAssertNil(PlayerKind.parse(""))
         XCTAssertNil(PlayerKind.parse(nil))
@@ -16,7 +17,7 @@ final class PlayerKindTests: XCTestCase {
     }
 
     func testEveryKindHasATitleAndAVideoLayout() {
-        XCTAssertEqual(PlayerKind.allCases, [.embed, .native])
+        XCTAssertEqual(PlayerKind.allCases, [.embed, .native, .music])
         XCTAssertEqual(Set(PlayerKind.allCases.map(\.title)).count, PlayerKind.allCases.count)
         XCTAssertTrue(PlayerKind.allCases.allSatisfy { $0.layout == .video })
     }
@@ -24,6 +25,7 @@ final class PlayerKindTests: XCTestCase {
     func testLoadTimeoutsEndBeforeTheSmokeDeadline() {
         XCTAssertEqual(PlayerKind.embed.loadTimeout, .seconds(15))
         XCTAssertEqual(PlayerKind.native.loadTimeout, .seconds(20))
+        XCTAssertEqual(PlayerKind.music.loadTimeout, .seconds(25))
         XCTAssertTrue(PlayerKind.allCases.allSatisfy { $0.loadTimeout < .seconds(30) })
     }
 }
