@@ -26,6 +26,5 @@ final class PlayerKindTests: XCTestCase {
         XCTAssertEqual(PlayerKind.embed.loadTimeout, .seconds(15))
         XCTAssertEqual(PlayerKind.native.loadTimeout, .seconds(20))
         XCTAssertEqual(PlayerKind.music.loadTimeout, .seconds(60))
-        XCTAssertTrue([PlayerKind.embed, .native].allSatisfy { $0.loadTimeout < .seconds(30) })
     }
 }

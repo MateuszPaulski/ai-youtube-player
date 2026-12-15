@@ -37,8 +37,7 @@ final class SpectrumView: NSView {
 
     /// The link retains its target, so it is dropped as soon as there is no window to draw in.
     override func viewDidMoveToWindow() {
-        link?.invalidate()
-        link = nil
+        stop()
         guard window != nil else { return }
         let link = displayLink(target: self, selector: #selector(tick(_:)))
         link.preferredFrameRateRange = CAFrameRateRange(minimum: 30, maximum: 60, preferred: 60)

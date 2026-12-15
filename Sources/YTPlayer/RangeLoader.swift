@@ -1,6 +1,6 @@
 @preconcurrency import AVFoundation
 
-/// Serves AVPlayer's reads of one audio file from memory. The file is downloaded once, in aligned 1 MiB ranges, three at a time, starting when the first reply gives its size; a chunk a read waits for is fetched at once if it is not already on its way. Nothing is written to disk.
+/// Serves AVPlayer's reads of one audio file from memory. The whole file is downloaded once, starting when the first reply gives its size; a chunk a read waits for is fetched at once. Nothing is written to disk.
 @MainActor
 final class RangeLoader: NSObject, AVAssetResourceLoaderDelegate {
     /// AVPlayer reads the whole file before it starts, and again while playing, so every chunk stays: 128 MiB is about 2 hours of audio. Only a longer file drops the least recently used.
@@ -156,7 +156,7 @@ final class RangeLoader: NSObject, AVAssetResourceLoaderDelegate {
 }
 
 /// Refuses a redirect to another scheme, or off loopback for a loopback source; the redirect's own reply then counts as a refusal.
-private final class RedirectGuard: NSObject, URLSessionTaskDelegate, @unchecked Sendable {
+private final class RedirectGuard: NSObject, URLSessionTaskDelegate, Sendable {
     private let original: URL
     private let loopbackOnly: Bool
 

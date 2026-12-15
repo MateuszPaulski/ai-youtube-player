@@ -7,7 +7,7 @@ final class Spectrum {
     static let bars = 28
 
     private let half = size / 2
-    private let log2n = vDSP_Length(11)
+    private let log2n = vDSP_Length(size.trailingZeroBitCount)
     private let setup: FFTSetup
     private let window: UnsafeMutablePointer<Float>
     private let windowed: UnsafeMutablePointer<Float>
@@ -40,7 +40,7 @@ final class Spectrum {
         }
         if sampleRate != rate {
             rate = sampleRate
-            ranges = Self.binRanges(size: Self.size, sampleRate: sampleRate)
+            ranges = Self.binRanges(sampleRate: sampleRate)
         }
         vDSP_vmul(samples.baseAddress!, 1, window, 1, windowed, 1, vDSP_Length(Self.size))
         var split = DSPSplitComplex(realp: real, imagp: imag)
@@ -57,12 +57,13 @@ final class Spectrum {
         }
     }
 
-    /// Log-spaced bar edges from `low` to `high` Hz. A range starts where the previous one ended and holds at least one bin, so the low bars take successive single bins and none is empty. Bin 0 (DC and Nyquist) is never used.
-    static func binRanges(count: Int = bars, size: Int, sampleRate: Double, low: Double = 40, high: Double = 16_000) -> [Range<Int>] {
+    /// Log-spaced bar edges from 40 Hz to 16 kHz. A range starts where the previous one ended and holds at least one bin, so the low bars take successive single bins. Bin 0 (DC and Nyquist) is never used.
+    static func binRanges(sampleRate: Double) -> [Range<Int>] {
+        let (low, high) = (40.0, 16_000.0)
         let binWidth = sampleRate / Double(size)
         var start = max(Int((low / binWidth).rounded()), 1)
-        return (1...count).map { i in
-            let edge = low * pow(high / low, Double(i) / Double(count))
+        return (1...bars).map { i in
+            let edge = low * pow(high / low, Double(i) / Double(bars))
             let end = min(max(Int((edge / binWidth).rounded()), start + 1), size / 2)
             defer { start = end }
             return start..<end

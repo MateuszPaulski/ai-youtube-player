@@ -84,7 +84,6 @@ private func tapInit(_ tap: MTAudioProcessingTap, _ clientInfo: UnsafeMutableRaw
     storage.pointee = clientInfo.map { Unmanaged<TapSink>.fromOpaque($0).retain().toOpaque() }
 }
 
-
 private func tapFinalize(_ tap: MTAudioProcessingTap) {
     Unmanaged<TapSink>.fromOpaque(MTAudioProcessingTapGetStorage(tap)).release()
 }

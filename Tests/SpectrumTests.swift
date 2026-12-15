@@ -13,7 +13,7 @@ final class SpectrumTests: XCTestCase {
 
     func testBinRangesAreNonEmptyContiguousAndInsideTheSpectrum() {
         for rate in [44_100.0, 48_000.0] {
-            let ranges = Spectrum.binRanges(size: Spectrum.size, sampleRate: rate)
+            let ranges = Spectrum.binRanges(sampleRate: rate)
             XCTAssertEqual(ranges.count, 28)
             XCTAssertTrue(ranges.allSatisfy { !$0.isEmpty && $0.lowerBound >= 1 && $0.upperBound <= 1024 })
             for (previous, next) in zip(ranges, ranges.dropFirst()) { XCTAssertEqual(previous.upperBound, next.lowerBound) }
@@ -21,7 +21,7 @@ final class SpectrumTests: XCTestCase {
     }
 
     func testFullScaleSineLightsTheBarHoldingItsBin() throws {
-        let ranges = Spectrum.binRanges(size: Spectrum.size, sampleRate: 44_100)
+        let ranges = Spectrum.binRanges(sampleRate: 44_100)
         let expected = try XCTUnwrap(ranges.firstIndex { $0.contains(51) })
         let result = levels(sine(1100, amplitude: 1, rate: 44_100))
         XCTAssertEqual(result.indices.max { result[$0] < result[$1] }, expected)
@@ -30,7 +30,7 @@ final class SpectrumTests: XCTestCase {
     }
 
     func testQuietSineReadsItsLevel() throws {
-        let expected = try XCTUnwrap(Spectrum.binRanges(size: Spectrum.size, sampleRate: 44_100).firstIndex { $0.contains(51) })
+        let expected = try XCTUnwrap(Spectrum.binRanges(sampleRate: 44_100).firstIndex { $0.contains(51) })
         XCTAssertEqual(levels(sine(1100, amplitude: 0.01, rate: 44_100))[expected], 0.33, accuracy: 0.05)
     }
 

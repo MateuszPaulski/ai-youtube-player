@@ -3,17 +3,17 @@ enum ByteRange {
     /// The largest resource size accepted from a server's `Content-Range`.
     static let maxTotal: Int64 = 4 << 30
 
-    /// The aligned chunk (`size` bytes, clamped to the resource once `total` is known) that holds `offset`; nil past the end.
-    static func chunk(containing offset: Int64, total: Int64?, size: Int64 = chunkSize) -> ClosedRange<Int64>? {
+    /// The aligned chunk (`chunkSize` bytes, clamped to the resource once `total` is known) that holds `offset`; nil past the end.
+    static func chunk(containing offset: Int64, total: Int64?) -> ClosedRange<Int64>? {
         guard offset >= 0, total.map({ offset < $0 }) ?? true else { return nil }
-        let first = offset / size * size
-        let (last, overflowed) = first.addingReportingOverflow(size - 1)
+        let first = offset / chunkSize * chunkSize
+        let (last, overflowed) = first.addingReportingOverflow(chunkSize - 1)
         return first...min(overflowed ? .max : last, (total ?? .max) - 1)
     }
 
     /// The first `limit` chunks of a resource of `total` bytes, lowest first; never a list as long as `total` allows.
-    static func chunks(total: Int64, size: Int64 = chunkSize, limit: Int) -> [ClosedRange<Int64>] {
-        stride(from: 0, to: total, by: Int(size)).prefix(limit).compactMap { chunk(containing: $0, total: total, size: size) }
+    static func chunks(total: Int64, limit: Int) -> [ClosedRange<Int64>] {
+        stride(from: 0, to: total, by: Int(chunkSize)).prefix(limit).compactMap { chunk(containing: $0, total: total) }
     }
 
     /// The part of a chunk's `length` bytes, which start at `chunkStart`, that serves a read from `offset` to `end` (inclusive; nil: to the end of the resource). Nil when it holds none of them.
