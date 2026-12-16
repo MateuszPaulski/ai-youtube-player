@@ -19,8 +19,8 @@ struct ContentView: View {
     var body: some View {
         Group {
             switch model.phase {
-            case .playing(let request):
-                PlayerScreen(request: request, kind: kind, model: model)
+            case .playing(let play):
+                PlayerScreen(play: play, kind: kind, model: model)
             case .input(let phaseError):
                 VStack(spacing: 6) {
                     TextField("Paste YouTube URL", text: $text)
@@ -60,7 +60,7 @@ struct ContentView: View {
             parseError = "Not a YouTube URL"
             return
         }
-        model.phase = .playing(request)
+        model.play(request)
     }
 }
 

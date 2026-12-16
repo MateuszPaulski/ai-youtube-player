@@ -11,20 +11,21 @@ final class PlayerSession {
     @ObservationIgnored private var watchdog: Task<Void, Never>?
     @ObservationIgnored private var hideTask: Task<Void, Never>?
     @ObservationIgnored private var smokeStarted = false
-    @ObservationIgnored private var loaded: VideoRequest?
+    @ObservationIgnored private var loaded: Play?
     var smoke: Bool { model?.smokeTest ?? false }
 
-    /// Volume and mute carry over while a video is on screen (a player switch, or a copied link accepted mid-video); a video opened from the URL field starts at full volume. The position carries only when the same request restarts in another player.
-    func start(_ request: VideoRequest, kind: PlayerKind, model: PlayerModel) {
+    /// Volume and mute carry over while a video is on screen (a player switch, a queued or copied link started mid-video); a video started with nothing on screen starts at full volume. The position carries only when the same play restarts in another player.
+    func start(_ play: Play, kind: PlayerKind, model: PlayerModel) {
+        let request = play.request
         let settled = backend?.state.isLoading == false ? backend?.state : nil
         var position = Double(request.start)
-        if loaded == request, let settled {
+        if loaded == play, let settled {
             position = PlaybackRules.resumeTime(currentTime: settled.currentTime, duration: settled.duration, fallback: position)
         }
         let volume = settled?.volume
         let muted = settled?.isMuted ?? false
         tearDown()
-        loaded = request
+        loaded = play
         self.model = model
         smokeStarted = false
         let backend = kind.makeBackend()
@@ -102,6 +103,9 @@ final class PlayerSession {
         case .state(let name):
             Log.event("state=\(name)")
             if name == "PLAYING" { didStartPlaying() }
+            if name == "ENDED", let loaded, let state = backend?.state {
+                model?.playerEnded(loaded, time: state.currentTime, duration: state.duration)
+            }
         case .failed(let message):
             watchdog?.cancel()
             model?.fail(message)
@@ -111,6 +115,8 @@ final class PlayerSession {
     private func didStartPlaying() {
         watchdog?.cancel()
         guard smoke, !smokeStarted, let backend else { return }
+        // A smoke run with `-queue` ends on the first start with nothing queued, after the advance.
+        guard model?.queue.items.isEmpty ?? true else { return Log.event("smoke waits for the queue") }
         smokeStarted = true
         Task { await finishSmokeRun(backend) }
     }

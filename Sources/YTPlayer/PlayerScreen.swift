@@ -1,7 +1,7 @@
 import SwiftUI
 
 struct PlayerScreen: View {
-    let request: VideoRequest
+    let play: Play
     let kind: PlayerKind
     let model: PlayerModel
     @State private var session = PlayerSession()
@@ -17,8 +17,8 @@ struct PlayerScreen: View {
                 PlayerControls(state: state, session: session)
             }
         }
-        .task(id: [request.id, String(request.start), kind.rawValue]) {
-            session.start(request, kind: kind, model: model)
+        .task(id: [String(play.serial), kind.rawValue]) {
+            session.start(play, kind: kind, model: model)
         }
         .onDisappear { session.tearDown() }
     }
