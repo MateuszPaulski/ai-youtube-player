@@ -55,22 +55,22 @@ struct PlayQueue: Equatable {
         return items[start...].first(where: { !$0.played }) ?? items[..<start].first(where: { !$0.played })
     }
 
-    /// Ignored for an item that has left the queue.
-    mutating func setTitle(_ title: TitleState, for id: QueueItem.ID) {
-        guard let index = items.firstIndex(where: { $0.id == id }) else { return }
-        items[index].title = title
+    /// The first found title of that video.
+    func title(for videoID: String) -> VideoTitle? {
+        for item in items where item.request.id == videoID { if case .found(let title) = item.title { return title } }
+        return nil
     }
 
-    /// Copies a found title to every waiting item for the same video, so one video is asked about once. A failed lookup is not copied: that video is asked again.
-    mutating func copyKnownTitles() {
-        var found: [String: TitleState] = [:]
-        for item in items { if case .found = item.title { found[item.request.id] = item.title } }
-        for index in items.indices where items[index].title == .pending {
-            if let title = found[items[index].request.id] { items[index].title = title }
-        }
+    func needsTitle(_ videoID: String) -> Bool {
+        items.contains { $0.request.id == videoID && $0.title == .pending }
     }
 
-    /// The oldest item still waiting for its title.
+    /// Sets every waiting row of that video, so one answer settles all its rows.
+    mutating func resolvePending(_ videoID: String, as title: TitleState) {
+        for index in items.indices where items[index].request.id == videoID && items[index].title == .pending { items[index].title = title }
+    }
+
+    /// The oldest row still waiting for its title, played ones included.
     var nextLookup: QueueItem? { items.first { $0.title == .pending } }
 }
 

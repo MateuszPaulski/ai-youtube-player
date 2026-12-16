@@ -147,52 +147,55 @@ final class PlayQueueTests: XCTestCase {
         XCTAssertEqual(queue.next(after: old)?.id, new)
     }
 
-    func testSetTitleIgnoredForRemovedItem() throws {
-        var queue = PlayQueue()
-        let id = try XCTUnwrap(queue.add(a, keeping: nil)).id
-        _ = queue.remove(id)
-        let before = queue
-        queue.setTitle(.failed, for: id)
-        XCTAssertEqual(queue, before)
-    }
+    private let c = VideoRequest(id: "ccccccccccc", start: 0)
+    private let title = VideoTitle(title: "T", author: nil)
 
-    func testNextLookupIsOldestPending() throws {
+    func testNextLookupIsOldestPendingIncludingPlayed() {
         var queue = PlayQueue()
         XCTAssertNil(queue.nextLookup)
-        let first = try XCTUnwrap(queue.add(a, keeping: nil)).id
-        let second = try XCTUnwrap(queue.add(b, keeping: nil)).id
-        let third = try XCTUnwrap(queue.add(a, keeping: nil)).id
-        queue.setTitle(.found(VideoTitle(title: "T", author: nil)), for: first)
-        queue.setTitle(.failed, for: second)
-        XCTAssertEqual(queue.nextLookup?.id, third)
-        queue.setTitle(.failed, for: third)
+        let ids = fill(&queue, [a, b, c])
+        queue.resolvePending(a.id, as: .found(title))
+        queue.resolvePending(b.id, as: .failed)
+        XCTAssertEqual(queue.nextLookup?.id, ids[2])
+        queue.markPlayed(ids[2])
+        XCTAssertEqual(queue.nextLookup?.id, ids[2])
+        queue.resolvePending(c.id, as: .failed)
         XCTAssertNil(queue.nextLookup)
     }
 
-    func testCopyKnownTitlesFillsOnlyWaitingItemsOfTheSameVideo() throws {
+    func testResolvePendingSetsOnlyPendingRowsOfThatVideo() {
         var queue = PlayQueue()
-        let first = try XCTUnwrap(queue.add(a, keeping: nil)).id
-        let other = try XCTUnwrap(queue.add(b, keeping: nil)).id
-        let again = try XCTUnwrap(queue.add(a, keeping: nil)).id
-        let failedTwin = try XCTUnwrap(queue.add(b, keeping: nil)).id
-        let title = VideoTitle(title: "T", author: nil)
-        queue.setTitle(.found(title), for: first)
-        queue.setTitle(.failed, for: failedTwin)
-        queue.copyKnownTitles()
-        XCTAssertEqual(queue.items.first { $0.id == again }?.title, .found(title))
-        XCTAssertEqual(queue.items.first { $0.id == other }?.title, .pending)
-        XCTAssertEqual(queue.items.first { $0.id == failedTwin }?.title, .failed)
-        XCTAssertEqual(queue.nextLookup?.id, other)
+        _ = fill(&queue, [a, b, a, a])
+        queue.resolvePending(a.id, as: .failed)
+        XCTAssertEqual(queue.items.map(\.title), [.failed, .pending, .failed, .failed])
+        _ = fill(&queue, [a])
+        queue.resolvePending(a.id, as: .found(title))
+        XCTAssertEqual(queue.items.map(\.title), [.failed, .pending, .failed, .failed, .found(title)])
+        queue.resolvePending(c.id, as: .failed)
+        XCTAssertEqual(queue.items[1].title, .pending)
     }
 
-    func testCopyKnownTitlesIsNoOpWithoutAFoundTitle() throws {
+    func testTitleForReturnsFoundOnly() {
         var queue = PlayQueue()
-        _ = queue.add(a, keeping: nil)
-        let second = try XCTUnwrap(queue.add(a, keeping: nil)).id
-        queue.setTitle(.failed, for: second)
-        let before = queue
-        queue.copyKnownTitles()
-        XCTAssertEqual(queue, before)
+        _ = fill(&queue, [a, b, a])
+        XCTAssertNil(queue.title(for: a.id))
+        queue.resolvePending(b.id, as: .failed)
+        XCTAssertNil(queue.title(for: b.id))
+        queue.resolvePending(a.id, as: .found(title))
+        XCTAssertEqual(queue.title(for: a.id), title)
+        XCTAssertNil(queue.title(for: c.id))
+    }
+
+    func testNeedsTitle() {
+        var queue = PlayQueue()
+        let ids = fill(&queue, [a, b])
+        XCTAssertTrue(queue.needsTitle(a.id))
+        XCTAssertFalse(queue.needsTitle(c.id))
+        queue.resolvePending(a.id, as: .found(title))
+        XCTAssertFalse(queue.needsTitle(a.id))
+        XCTAssertTrue(queue.needsTitle(b.id))
+        _ = queue.remove(ids[1])
+        XCTAssertFalse(queue.needsTitle(b.id))
     }
 
     func testPlaysOfSameRequestDiffer() {

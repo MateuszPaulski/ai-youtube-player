@@ -22,6 +22,7 @@ final class PlayerModel {
     }
     var clipboardOffer: VideoRequest?
     private(set) var queue = PlayQueue()
+    private(set) var history = PlayHistory()
     /// The queue row the video on screen came from; nil for a direct start or with nothing on screen.
     var currentItem: QueueItem.ID? { if case .playing(let play) = phase { play.item } else { nil } }
     /// Read only while `.playing`; every user play sets it to false, so no stale `true` survives a trip through `.input`.
@@ -33,7 +34,7 @@ final class PlayerModel {
     @ObservationIgnored private var offerTimeout: Task<Void, Never>?
     @ObservationIgnored private var plays = 0
     @ObservationIgnored private var lastPlayLink: ContinuousClock.Instant?
-    @ObservationIgnored private var lookup: (id: QueueItem.ID, task: Task<Void, Never>)?
+    @ObservationIgnored private var lookup: (id: String, task: Task<Void, Never>)?
     @ObservationIgnored private var nextLookupAt = ContinuousClock.now
     @ObservationIgnored private var lookupsStopped = false
     private static let lookupGap = Duration.milliseconds(750)
@@ -121,7 +122,8 @@ final class PlayerModel {
         }
         if let dropped = added.dropped { Log.event("queue drop id=\(dropped.request.id)") }
         Log.event("queue add id=\(request.id) count=\(queue.items.count)")
-        queue.copyKnownTitles()
+        if let title = knownTitle(request.id) { resolve(request.id, as: .found(title)) }
+        dropUnneededLookup()
         lookUpNextTitle()
         return true
     }
@@ -145,7 +147,7 @@ final class PlayerModel {
     func playNext() { playItem(queue.next(after: currentItem), reason: "next") }
 
     func removeQueued(_ id: QueueItem.ID) {
-        if let item = queue.remove(id) { left(item) }
+        if queue.remove(id) != nil { dropUnneededLookup() }
     }
 
     /// Never touches the video on screen.
@@ -153,9 +155,17 @@ final class PlayerModel {
         let count = queue.items.count
         guard count > 0 else { return }
         queue.removeAll()
-        lookup?.task.cancel()
-        lookup = nil
         Log.event("queue clear count=\(count)")
+        dropUnneededLookup()
+    }
+
+    /// Never touches the video on screen or the queue.
+    func clearHistory() {
+        let count = history.items.count
+        guard count > 0 else { return }
+        history.removeAll()
+        Log.event("history clear count=\(count)")
+        dropUnneededLookup()
     }
 
     /// Called by the session on ENDED; the panel is left alone, so a list being edited stays open while the next item starts behind it.
@@ -179,27 +189,39 @@ final class PlayerModel {
         plays += 1
         if let item { queue.markPlayed(item) }
         phase = .playing(Play(request: request, serial: plays, item: item))
+        history.record(request)
+        Log.event("history add id=\(request.id) count=\(history.items.count)")
+        if let title = knownTitle(request.id) { resolve(request.id, as: .found(title)) }
+        dropUnneededLookup()
+        lookUpNextTitle()
     }
 
-    /// One lookup at a time, `lookupGap` apart, and none for a video whose title is already known; smoke runs make none, and nothing is asked again once YouTube has refused.
+    private func knownTitle(_ id: String) -> VideoTitle? { history.title(for: id) ?? queue.title(for: id) }
+
+    private func resolve(_ id: String, as title: TitleState) {
+        queue.resolvePending(id, as: title)
+        history.resolvePending(id, as: title)
+    }
+
+    /// One lookup at a time, `lookupGap` apart, and none for a video whose title is already known in either list; History rows come first, top-down, so the video on screen is asked about first. Smoke runs make none, and nothing is asked again once YouTube has refused.
     private func lookUpNextTitle() {
-        guard !smokeTest, !lookupsStopped, lookup == nil, let item = queue.nextLookup else { return }
-        lookup = (item.id, Task { [weak self] in
+        guard !smokeTest, !lookupsStopped, lookup == nil,
+              let id = history.nextLookup?.id ?? queue.nextLookup?.request.id else { return }
+        lookup = (id, Task { [weak self] in
             guard let due = self?.nextLookupAt else { return }
             try? await Task.sleep(until: due, clock: .continuous)
             guard !Task.isCancelled else { return }
             self?.nextLookupAt = .now + Self.lookupGap
-            let result = await TitleLookup.fetch(id: item.request.id)
+            let result = await TitleLookup.fetch(id: id)
             self?.nextLookupAt = .now + Self.lookupGap
             guard !Task.isCancelled, let self else { return }
             switch result {
             case .found(let title):
-                queue.setTitle(.found(title), for: item.id)
-                queue.copyKnownTitles()
+                resolve(id, as: .found(title))
             case .failed:
-                queue.setTitle(.failed, for: item.id)
+                resolve(id, as: .failed)
             case .refused:
-                queue.setTitle(.failed, for: item.id)
+                resolve(id, as: .failed)
                 lookupsStopped = true
                 Log.event("title lookups stopped: status 429")
             }
@@ -208,8 +230,9 @@ final class PlayerModel {
         })
     }
 
-    private func left(_ item: QueueItem) {
-        guard lookup?.id == item.id else { return }
+    /// Cancels the lookup in flight once no row in either list still waits for that video, then moves on.
+    private func dropUnneededLookup() {
+        guard let id = lookup?.id, !queue.needsTitle(id), !history.needsTitle(id) else { return }
         lookup?.task.cancel()
         lookup = nil
         lookUpNextTitle()

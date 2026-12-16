@@ -57,4 +57,5 @@ targets:
       - Sources/YTPlayer/ByteRange.swift
       - Sources/YTPlayer/TitleLookup.swift
       - Sources/YTPlayer/PlayQueue.swift
+      - Sources/YTPlayer/PlayHistory.swift
       - Sources/YTPlayer/LinkCommand.swift
