@@ -24,7 +24,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// Does no window or activation work: whether the app comes forward is up to the caller (`open -g` keeps it back).
     func application(_ application: NSApplication, open urls: [URL]) {
         guard !PlayerModel.smokeTestRequested else { return Log.event("link ignored: smoke run") }
-        guard UserDefaults.standard.object(forKey: Self.allowLinksKey) as? Bool ?? true else { return Log.event("link ignored: links are off") }
+        let defaults = UserDefaults.standard
+        guard defaults.object(forKey: Self.allowLinksKey) == nil || defaults.bool(forKey: Self.allowLinksKey) else { return Log.event("link ignored: links are off") }
         for url in urls {
             if let command = LinkCommand.parse(url) { model.open(command) } else { Log.event("link ignored") }
         }
