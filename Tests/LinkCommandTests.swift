@@ -56,9 +56,17 @@ final class LinkCommandTests: XCTestCase {
         XCTAssertNil(try parse("aiytplayer://add:80" + url), "port")
         XCTAssertNil(try parse("aiytplayer://%61dd" + url), "percent-encoded host")
         XCTAssertNil(try parse("aiytplayer://add" + url + "#x"), "fragment")
+        XCTAssertNil(try parse("aiytplayer://add%FF@play" + url), "user info with an invalid byte")
+        XCTAssertNil(try parse("aiytplayer://%FF@add" + url))
+        XCTAssertNil(try parse("aiytplayer://add" + url + "#%FF"), "fragment with an invalid byte")
+        XCTAssertNil(try parse("aiytplayer://add:" + url), "empty port")
+        XCTAssertNil(try parse("aiytplayer://add:/" + url))
+        XCTAssertNil(try parse("aiytplayer://add//" + url), "second slash")
         XCTAssertEqual(try parse("aiytplayer://add" + url)?.action, .add)
         XCTAssertEqual(try parse("aiytplayer://add/" + url)?.action, .add)
         XCTAssertEqual(try parse("aiytplayer://PLAY" + url)?.action, .play)
+        XCTAssertEqual(try parse("AIYTPLAYER-DBG://Add" + url)?.action, .add)
+        XCTAssertEqual(try parse("aiytplayer-dbg://add/" + url)?.action, .add)
     }
 
     func testNonYouTubeValuesDropped() throws {

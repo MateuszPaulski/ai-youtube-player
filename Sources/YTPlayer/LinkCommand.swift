@@ -13,14 +13,15 @@ struct LinkCommand: Equatable {
     /// Values that were not YouTube links, repeated ids, or over the per-link limit; for the log.
     let dropped: Int
 
-    /// Nil when the scheme is not ours, the link is too long, or it is not a bare `add` or `play` address (user, password, port, path, fragment and percent-encoded host are all refused), or it holds no valid video.
+    /// Nil unless the address text is exactly `scheme://add?…`, `scheme://play?…` or the same with `/` before the `?` (user info, password, port, path, fragment and a percent-encoded host are all refused), the scheme is ours, the link is not too long, and it holds a valid video. The text itself is checked because URLComponents' decoded accessors report nil for invalid percent bytes.
     static func parse(_ url: URL) -> LinkCommand? {
-        guard url.absoluteString.utf8.count <= maxLength,
+        let text = url.absoluteString.lowercased()
+        guard text.utf8.count <= maxLength,
               let components = URLComponents(url: url, resolvingAgainstBaseURL: false),
               let scheme = components.scheme?.lowercased(), schemes.contains(scheme),
-              components.user == nil, components.password == nil, components.port == nil, components.fragment == nil,
-              components.percentEncodedPath.isEmpty || components.percentEncodedPath == "/",
-              let action = components.percentEncodedHost.flatMap(action) else { return nil }
+              let host = components.percentEncodedHost?.lowercased(), let action = action(host),
+              !text.contains("#"),
+              text.hasPrefix("\(scheme)://\(host)?") || text.hasPrefix("\(scheme)://\(host)/?") else { return nil }
         var requests: [VideoRequest] = []
         var seen: Set<String> = []
         var dropped = 0
@@ -37,7 +38,7 @@ struct LinkCommand: Equatable {
     }
 
     private static func action(_ host: String) -> Action? {
-        switch host.lowercased() {
+        switch host {
         case "add": .add
         case "play": .play
         default: nil
