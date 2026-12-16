@@ -17,8 +17,9 @@ final class MusicBackend: PlayerBackend {
     private var source = "unknown"
 
     init() {
-        driver = AVPlaybackDriver(state: state, smoke: PlayerModel.smokeTestRequested)
-        spectrumView = SpectrumView(sink: sink)
+        let driver = AVPlaybackDriver(state: state, smoke: PlayerModel.smokeTestRequested)
+        self.driver = driver
+        spectrumView = SpectrumView(sink: sink) { driver.player.currentItem?.timebase }
         driver.onEvent = { [weak self] in self?.relay($0) }
     }
 

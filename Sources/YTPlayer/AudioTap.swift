@@ -2,15 +2,14 @@
 import MediaToolbox
 import os
 
-/// Where the audio thread leaves the newest mono samples for the main thread to analyse.
+/// Where the audio thread leaves the mono samples, with their position in the track, for the main thread to analyse.
 /// `@unchecked` is sound because every field below is touched only while `lock` is held.
 final class TapSink: @unchecked Sendable {
-    private static let ringSize = 8192
+    private static let ringSize = SampleTimeline.ringSize
     private let lock = OSAllocatedUnfairLock()
     private let ring = UnsafeMutablePointer<Float>.allocate(capacity: ringSize)
-    private var writeIndex = 0
+    private var timeline = SampleTimeline()
     private var calls = 0
-    private var sampleRate = 0.0
     private var supported = false
 
     init() { ring.initialize(repeating: 0, count: Self.ringSize) }
@@ -19,41 +18,48 @@ final class TapSink: @unchecked Sendable {
 
     func prepare(sampleRate: Double, supported: Bool) {
         lock.withLockUnchecked {
-            self.sampleRate = sampleRate
+            timeline.prepare(sampleRate: sampleRate)
             self.supported = supported
         }
     }
 
-    /// Real-time: never blocks, so a slice that finds the lock held is dropped.
-    func append(_ list: UnsafeMutablePointer<AudioBufferList>, frames: Int) {
+    /// Real-time: never blocks, so a slice that finds the lock held is dropped; the next slice's start time then shows the gap, which is filled with silence.
+    func append(_ list: UnsafeMutablePointer<AudioBufferList>, frames: Int, start: CMTime, startOfStream: Bool) {
         _ = lock.withLockIfAvailableUnchecked {
             let buffers = UnsafeMutableAudioBufferListPointer(list)
             var frames = frames
             for buffer in buffers { frames = min(frames, Int(buffer.mDataByteSize) / MemoryLayout<Float>.size) }
             guard supported, frames > 0, buffers.count > 0 else { return }
+            let (first, hole) = timeline.append(frames: frames, start: start.isNumeric ? start.seconds : nil, timescale: start.timescale, startOfStream: startOfStream)
+            for index in first - hole..<first { ring[index & (Self.ringSize - 1)] = 0 }
             let gain = 1 / Float(buffers.count)
             for frame in max(frames - Self.ringSize, 0)..<frames {
                 var sum: Float = 0
                 for buffer in buffers { if let data = buffer.mData { sum += data.assumingMemoryBound(to: Float.self)[frame] } }
-                ring[writeIndex & (Self.ringSize - 1)] = sum * gain
-                writeIndex &+= 1
+                ring[(first + frame) & (Self.ringSize - 1)] = sum * gain
             }
             calls += 1
         }
     }
 
-    /// Copies the newest `samples.count` samples (at most the ring size, oldest first).
-    func latest(into samples: inout [Float]) -> (calls: Int, sampleRate: Double, peak: Float) {
+    /// Copies the `samples.count` samples centred on `mediaTime` (a position in the track, in seconds), oldest first, and returns their sample rate; nil, with `samples` untouched, when the tap hasn't delivered all of them in one unbroken run.
+    func samples(around mediaTime: Double, into samples: inout [Float]) -> Double? {
         lock.withLockUnchecked {
-            let first = writeIndex - samples.count
-            var peak: Float = 0
-            for i in samples.indices {
-                let value = ring[(first + i) & (Self.ringSize - 1)]
-                samples[i] = value
-                peak = max(peak, abs(value))
+            guard let first = timeline.firstIndex(around: mediaTime, window: samples.count) else { return nil }
+            let (slot, count) = (first & (Self.ringSize - 1), samples.count)
+            samples.withUnsafeMutableBufferPointer { out in
+                guard let out = out.baseAddress else { return }
+                let head = min(count, Self.ringSize - slot)
+                out.update(from: ring + slot, count: head)
+                (out + head).update(from: ring, count: count - head)
             }
-            return (calls, sampleRate, peak)
+            return timeline.sampleRate
         }
+    }
+
+    /// Every slice handed over so far and the format's sample rate, for the smoke run's facts.
+    var stats: (calls: Int, sampleRate: Double) {
+        lock.withLockUnchecked { (calls, timeline.sampleRate) }
     }
 }
 
@@ -99,6 +105,8 @@ private func tapPrepare(_ tap: MTAudioProcessingTap, _ maxFrames: CMItemCount, _
 
 /// Real-time: audio must flow whatever happens after the source call, and nothing here allocates, blocks or logs.
 private func tapProcess(_ tap: MTAudioProcessingTap, _ frames: CMItemCount, _ flags: MTAudioProcessingTapFlags, _ list: UnsafeMutablePointer<AudioBufferList>, _ framesOut: UnsafeMutablePointer<CMItemCount>, _ flagsOut: UnsafeMutablePointer<MTAudioProcessingTapFlags>) {
-    guard MTAudioProcessingTapGetSourceAudio(tap, frames, list, flagsOut, nil, framesOut) == noErr else { return }
-    Unmanaged<TapSink>.fromOpaque(MTAudioProcessingTapGetStorage(tap)).takeUnretainedValue().append(list, frames: framesOut.pointee)
+    var timeRange = CMTimeRange()
+    guard MTAudioProcessingTapGetSourceAudio(tap, frames, list, flagsOut, &timeRange, framesOut) == noErr else { return }
+    let startOfStream = (flags | flagsOut.pointee) & kMTAudioProcessingTapFlag_StartOfStream != 0
+    Unmanaged<TapSink>.fromOpaque(MTAudioProcessingTapGetStorage(tap)).takeUnretainedValue().append(list, frames: framesOut.pointee, start: timeRange.start, startOfStream: startOfStream)
 }
