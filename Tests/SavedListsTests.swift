@@ -147,7 +147,7 @@ final class SavedListsTests: XCTestCase {
 
     func testQueueKeepsFirst100ValidRowsAndDuplicates() throws {
         let invalid = (0..<3).map { _ in row("bad") }
-        let valid = (0..<150).map { row(request($0 % 120).id) }
+        let valid = (0..<150).map { row(request($0 % 50).id) }
         let restored = try restore(data(queue: invalid + valid))
         XCTAssertEqual(restored.queue.items.map(\.request.id), valid.prefix(PlayQueue.limit).map(\.id))
         XCTAssertEqual(restored.dropped, 53)
@@ -160,6 +160,43 @@ final class SavedListsTests: XCTestCase {
         XCTAssertEqual(restored.history.items.count, 100)
         XCTAssertEqual(restored.history.items.map(\.request.id), expected)
         XCTAssertEqual(restored.dropped, 51)
+
+        let order = [row(request(1).id, start: 5), row(request(2).id), row(request(1).id, start: 9)]
+        XCTAssertEqual(try restore(data(history: order)).history.items.map(\.request), [request(1, start: 5), request(2)])
+    }
+
+    func testTitleAndChannelBytesAreKeptAtTheLimitAndDroppedBeyondIt() throws {
+        let title = "x" + String(repeating: "\u{200C}", count: 5428)
+        let atLimit = String(repeating: "a", count: 99), over = String(repeating: "a", count: 100)
+        XCTAssertEqual(title.utf8.count + atLimit.utf8.count, TitleLookup.maxBytes)
+        let items = try restore(data(queue: [row(request(1).id, title: title, author: atLimit), row(request(2).id, title: title, author: over)])).queue.items
+        XCTAssertEqual(items.map(\.title), [found(title, atLimit), .pending])
+    }
+
+    func testWrongTypesAndUnreadableBytesRefuseTheWholeFile() {
+        let nested = String(repeating: "[", count: 600) + String(repeating: "]", count: 600)
+        let texts = [
+            #"{"version":1,"queue":[{"id":"aqz-KE-bpKQ","start":90.5}],"history":[]}"#,
+            #"{"version":1,"queue":[{"id":"aqz-KE-bpKQ","start":99999999999999999999}],"history":[]}"#,
+            #"{"version":1,"queue":[{"id":"aqz-KE-bpKQ","start":0,"played":1}],"history":[]}"#,
+            #"{"version":1,"queue":[{"id":"aqz-KE-bpKQ","start":0,"played":"true"}],"history":[]}"#,
+            #"{"version":1,"queue":[],"history":[],"x":"#+nested+"}",
+        ]
+        for text in texts {
+            XCTAssertEqual(SavedLists.decode(Data(text.utf8)), .failure(.json), String(text.prefix(80)))
+        }
+        var bytes = Data(#"{"version":1,"queue":[{"id":"aqz-KE-bpKQ","start":0,"title":"A"#.utf8)
+        bytes.append(contentsOf: [0xFF, 0xFE])
+        bytes.append(Data(#"B"}],"history":[]}"#.utf8))
+        XCTAssertEqual(SavedLists.decode(bytes), .failure(.json))
+    }
+
+    /// Pins what the decoder does with a repeated key (the first one wins), so a change shows up here.
+    func testRepeatedKeyIsReadWithoutCrashing() {
+        let first = SavedLists.decode(Data(#"{"version":1,"version":2,"queue":[],"history":[]}"#.utf8))
+        let second = SavedLists.decode(Data(#"{"version":2,"version":1,"queue":[],"history":[]}"#.utf8))
+        XCTAssertEqual(first, .success(SavedLists.Restored(queue: PlayQueue(), history: PlayHistory(), dropped: 0)))
+        XCTAssertEqual(second, .failure(.version))
     }
 
     func testMissingPlayedIsUnplayedAndUnknownKeysAreIgnored() throws {
@@ -183,12 +220,12 @@ final class SavedListsTests: XCTestCase {
         XCTAssertLessThan(try SavedLists.encode(queue: restored.queue, history: restored.history).count, 100_000)
     }
 
-    /// Worst case for `SavedLists.maxBytes`: 200 rows, each with the longest title the 16 KB oEmbed reply allows, as a few characters (a slash can carry any number of ZWNJs) so cleaning keeps it, and a slash to be escaped.
+    /// Worst case for `SavedLists.maxBytes`: 200 rows, each with title and channel of exactly `TitleLookup.maxBytes`, as few characters (the last slash carries the marks and ZWNJs) so cleaning keeps them, and 300 characters that JSON escapes.
     func testWorstCaseFileStaysUnderMaxBytes() throws {
         let zwnj = "\u{200C}"
-        let title = String(repeating: "/", count: TitleLookup.maxTitle) + String(repeating: zwnj, count: (TitleLookup.maxBytes - 600) / 3)
+        let title = String(repeating: "/", count: TitleLookup.maxTitle) + "\u{300}\u{300}" + String(repeating: zwnj, count: 5360)
         let author = String(repeating: "\"", count: TitleLookup.maxAuthor)
-        XCTAssertLessThan(title.utf8.count + author.utf8.count, TitleLookup.maxBytes)
+        XCTAssertEqual(title.utf8.count + author.utf8.count, TitleLookup.maxBytes)
         let rows = (0..<200).map { row(request($0).id, start: 999_999_999, played: true, title: title, author: author) }
         let restored = try restore(data(queue: Array(rows[..<100]), history: Array(rows[100...])))
         XCTAssertEqual(restored.queue.items.first?.title, found(title, author))
