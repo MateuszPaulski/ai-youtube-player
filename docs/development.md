@@ -1,5 +1,26 @@
 # Development
 
+## Requirements
+
+- A Mac. The built app has a deployment target of macOS 14.0 (`project.yml`). `scripts/build-app.sh` and CI build for Apple silicon only (`arch=arm64`).
+- Xcode 27 (CI uses Xcode 27.2). The project uses Swift 6.
+- [XcodeGen](https://github.com/yonaskolb/XcodeGen): `brew install xcodegen`.
+- Network access for the first build, so that Xcode can fetch the one package dependency, [YouTubeKit](https://github.com/alexeichhorn/YouTubeKit).
+- `git`, which `scripts/check-packages.sh` uses to verify the package.
+
+`scripts/build-app.sh` does four things: it generates `YTPlayer.xcodeproj` from `project.yml`, resolves the package, checks that YouTubeKit is at the pinned commit, and builds the Release configuration into `build/`. It then prints the URL scheme the built app claims (`aiytplayer` for a plain build).
+
+## Build
+
+```sh
+scripts/build-app.sh   # prints the path of the built YTPlayer.app
+open build/Build/Products/Release/YTPlayer.app
+```
+
+The app ends up at `build/Build/Products/Release/YTPlayer.app`. The Xcode project is generated and is not checked in.
+
+The app is signed ad hoc (`CODE_SIGN_IDENTITY: "-"`, no team) and is not notarised. It is meant to be built and run on your own Mac. Hardened runtime and the sandbox are on.
+
 A plain `scripts/build-app.sh` builds an app that claims the `aiytplayer` scheme. Build a throwaway or test copy only with `scripts/build-app.sh YTP_URL_SCHEME=aiytplayer-dbg PRODUCT_BUNDLE_IDENTIFIER=local.yt-player.YTPlayer.dbg`, and in a separate checkout or worktree: the script always writes to `build/Build/Products/Release/YTPlayer.app`, so a test build there replaces the app that answers real links. The script prints the scheme the built app claims, so a wrong build is visible.
 
 ## Tests
@@ -106,4 +127,4 @@ YouTubeKit is pinned by commit (the 0.4.12 tag) in `project.yml`. `scripts/check
 
 ## Contributing
 
-Issues and pull requests are welcome. Before opening a pull request, run the unit tests and build the app as described under [Development](#development), with the override line if the build is a test copy; CI runs the same two steps on the plain configuration. When the skill text changes, raise `version` in `plugin/.claude-plugin/plugin.json`, otherwise installed copies do not update. Record a hard-to-reverse decision as an ADR in `docs/adr/` and add it to the index in [ADR.md](../ADR.md).
+Issues and pull requests are welcome. Before opening a pull request, run the unit tests and build the app as described above, with the override line if the build is a test copy; CI runs the same two steps on the plain configuration. When the skill text changes, raise `version` in `plugin/.claude-plugin/plugin.json`, otherwise installed copies do not update. Record a hard-to-reverse decision as an ADR in `docs/adr/` and add it to the index in [ADR.md](../ADR.md).
