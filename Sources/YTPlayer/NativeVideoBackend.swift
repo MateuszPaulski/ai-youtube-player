@@ -50,7 +50,7 @@ final class NativeVideoBackend: PlayerBackend {
                 // A switch or a failed run can tear this backend down while the extraction was still running.
                 guard !Task.isCancelled, let self else { return }
                 source = stream.source
-                driver.load(stream.url)
+                driver.load(AVPlayerItem(url: stream.url))
             } catch {
                 guard !Task.isCancelled else { return }
                 self?.onEvent?(.failed(error.message))

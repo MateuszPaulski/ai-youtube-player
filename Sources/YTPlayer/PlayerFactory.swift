@@ -4,6 +4,7 @@ extension PlayerKind {
         switch self {
         case .embed: EmbedBackend()
         case .native: NativeVideoBackend()
+        case .music: MusicBackend()
         }
     }
 }

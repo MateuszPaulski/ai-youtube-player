@@ -51,3 +51,5 @@ targets:
       - Sources/YTPlayer/PlayerKind.swift
       - Sources/YTPlayer/PlaybackRules.swift
       - Sources/YTPlayer/StreamURL.swift
+      - Sources/YTPlayer/Spectrum.swift
+      - Sources/YTPlayer/ByteRange.swift
