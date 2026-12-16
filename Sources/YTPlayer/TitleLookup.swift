@@ -7,7 +7,7 @@ struct VideoTitle: Equatable, Sendable {
 
 enum TitleResult: Equatable, Sendable {
     case found(VideoTitle), failed
-    /// YouTube answered 429 or 403, so asking again would only make it worse.
+    /// YouTube answered 429 (too many requests), so asking again would only make it worse. A 403 can be an ordinary private video, so it is just `.failed`.
     case refused(status: Int)
 }
 
@@ -44,7 +44,7 @@ enum TitleLookup {
                 bytes.task.cancel()
                 let reason = (response as? HTTPURLResponse).map { $0.statusCode == 200 ? "type" : "status \($0.statusCode)" } ?? "type"
                 Log.event("title id=\(id) failed=\(reason)")
-                if let status = (response as? HTTPURLResponse)?.statusCode, status == 429 || status == 403 { return .refused(status: status) }
+                if let status = (response as? HTTPURLResponse)?.statusCode, status == 429 { return .refused(status: status) }
                 return .failed
             }
             var body = Data()

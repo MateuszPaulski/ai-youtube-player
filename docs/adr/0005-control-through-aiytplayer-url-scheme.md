@@ -22,7 +22,7 @@ The app declares the URL scheme `aiytplayer` (`CFBundleURLTypes`, in a partial `
 - A build that is not the owner's must declare `aiytplayer-dbg` (`scripts/build-app.sh YTP_URL_SCHEME=aiytplayer-dbg PRODUCT_BUNDLE_IDENTIFIER=local.yt-player.YTPlayer.dbg`), because LaunchServices picks one handler per scheme and every built bundle that declares it is a candidate.
 - Both actions are allowed, with no switch. "Add only" would not be a mitigation: an added video also plays, from a caller-chosen link, once the current one ends.
 
-Title lookups for pushed items are the queue's own: one at a time, at least 0.75 s apart, none for a video whose title is already in the queue, none after YouTube answers 429 or 403 until the app is restarted, never retried.
+Title lookups for pushed items are the queue's own: one at a time, at least 0.75 s apart, none for a video whose title is already in the queue, none after YouTube answers 429 until the app is restarted, never retried.
 
 Rejected:
 

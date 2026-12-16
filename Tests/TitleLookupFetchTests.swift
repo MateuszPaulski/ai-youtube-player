@@ -124,13 +124,14 @@ final class TitleLookupFetchTests: XCTestCase {
         XCTAssertEqual(notFound, .failed)
     }
 
-    func testFetchReportsRefusalForTooManyRequestsAndForbidden() async {
-        for status in [429, 403] {
-            StubProtocol.reset(.init(status: status, chunks: [Data(#"{"title":"T"}"#.utf8)]))
-            let result = await TitleLookup.fetch(id: id, session: session())
-            XCTAssertEqual(result, .refused(status: status))
-            XCTAssertEqual(StubProtocol.requests, 1)
-        }
+    func testFetchReportsRefusalOnlyForTooManyRequests() async {
+        StubProtocol.reset(.init(status: 429, chunks: [Data(#"{"title":"T"}"#.utf8)]))
+        let tooMany = await TitleLookup.fetch(id: id, session: session())
+        XCTAssertEqual(tooMany, .refused(status: 429))
+        XCTAssertEqual(StubProtocol.requests, 1)
+        StubProtocol.reset(.init(status: 403, chunks: [Data(#"{"title":"T"}"#.utf8)]))
+        let forbidden = await TitleLookup.fetch(id: id, session: session())
+        XCTAssertEqual(forbidden, .failed)
     }
 
     func testFetchReturnsPromptlyWhenCancelledMidBody() async throws {
