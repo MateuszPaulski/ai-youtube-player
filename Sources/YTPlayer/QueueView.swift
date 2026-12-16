@@ -39,7 +39,7 @@ struct QueueView: View {
                     .buttonStyle(.borderless)
                     .font(.caption)
                     .help("Clear the queue")
-                    .frame(maxWidth: .infinity, alignment: .trailing)
+                    .accessibilityLabel("Clear Queue")
                 ScrollView {
                     LazyVStack(spacing: 2) {
                         ForEach(model.queue.items) { QueueRow(item: $0) }
