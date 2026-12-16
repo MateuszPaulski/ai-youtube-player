@@ -65,7 +65,7 @@ struct QueueView: View {
         .background { if placement == .panel { Rectangle().fill(.regularMaterial).ignoresSafeArea() } }
         .contentShape(Rectangle())
         .onAppear { focused = true }
-        .onChange(of: model.queue.items.isEmpty) { showNonEmptyList() }
+        .onChange(of: model.queue.items.isEmpty, initial: true) { showNonEmptyList() }
         .onChange(of: model.history.items.isEmpty) { showNonEmptyList() }
     }
 

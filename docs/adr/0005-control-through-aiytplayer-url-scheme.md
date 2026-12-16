@@ -41,4 +41,4 @@ Rejected:
 - The skill is distributed through a marketplace manifest in this repository (`.claude-plugin/marketplace.json`, with the plugin in `plugin/`, so only that folder is installed; adding the marketplace still clones the whole repository).
 - Removing it means deleting `LinkCommand`, `PlayPacing`, `Info.plist` and its settings, `application(_:open:)`, the menu switch, the `Window` modifier above, the skill and its plugin and marketplace manifests, and the README section.
 
-**Correction (2026-12-16).** Title lookups are now shared by the queue and History (none for a video already titled in either list), every started video gets at most one lookup for its History row, and a `play` link's replaced video stays in History.
+**Correction (2026-12-16).** Title lookups are now shared by the queue and History (none for a video already titled in either list), every started video gets at most one lookup for its History row, and a `play` link's replaced video stays in History. A link sender can now also push rows out: a full queue drops its oldest played rows on an add, and History keeps the newest 100; and each honoured `play` link costs one title lookup.

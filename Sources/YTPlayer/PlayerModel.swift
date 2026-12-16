@@ -220,7 +220,11 @@ final class PlayerModel {
         lookup = (id, Task { [weak self] in
             guard let due = self?.nextLookupAt else { return }
             try? await Task.sleep(until: due, clock: .continuous)
-            guard !Task.isCancelled, self?.lookupsStopped == false else { return }
+            guard !Task.isCancelled else { return }
+            guard self?.lookupsStopped == false else {
+                self?.lookup = nil
+                return
+            }
             self?.nextLookupAt = .now + Self.lookupGap
             let result = await TitleLookup.fetch(id: id)
             self?.nextLookupAt = .now + Self.lookupGap
