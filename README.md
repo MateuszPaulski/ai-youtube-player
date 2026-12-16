@@ -50,7 +50,7 @@ open -g 'aiytplayer://add?url=aqz-KE-bpKQ&url=jNQXAC9IVRw'
 open -g 'aiytplayer://play?url=aqz-KE-bpKQ&url=jNQXAC9IVRw'
 ```
 
-- Each `url` is a bare 11-character video id, or any link the URL field accepts, percent-encoded. Encode a link with `python3 -c 'import sys,urllib.parse;print(urllib.parse.quote(sys.argv[1],safe=""))' 'https://youtu.be/aqz-KE-bpKQ?t=90'`. A start time (`t=`, `start=`) only survives in a full, encoded link.
+- Each `url` is a bare 11-character video id. For a start time, use `url=https%3A%2F%2Fyoutu.be%2FID%3Ft%3DSECONDS`, with SECONDS as digits. The app also takes any link the URL field accepts, percent-encoded, but scripts should send only ids.
 - Single-quote the whole address, or the shell treats `&` as a command separator.
 - `-g` keeps the app in the background. If the app is not running, `open` starts it.
 

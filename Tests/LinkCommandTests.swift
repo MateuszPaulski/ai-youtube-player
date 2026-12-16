@@ -86,6 +86,11 @@ final class LinkCommandTests: XCTestCase {
         XCTAssertEqual(command?.requests, [VideoRequest(id: "aqz-KE-bpKQ", start: 90)])
     }
 
+    func testStartTimeTemplateFromTheSkill() throws {
+        let command = try parse("aiytplayer://add?url=https%3A%2F%2Fyoutu.be%2Faqz-KE-bpKQ%3Ft%3D90")
+        XCTAssertEqual(command?.requests, [VideoRequest(id: "aqz-KE-bpKQ", start: 90)])
+    }
+
     func testUnencodedWatchLinkStillParses() throws {
         let command = try parse("aiytplayer://add?url=https://www.youtube.com/watch?v=aqz-KE-bpKQ&t=90")
         XCTAssertEqual(command?.requests, [a])
