@@ -30,7 +30,7 @@ xcodegen generate
 xcodebuild -project YTPlayer.xcodeproj -scheme YTPlayerTests -destination 'platform=macOS,arch=arm64' -derivedDataPath build test
 ```
 
-The unit tests cover the pure parts: the URL parser, agent links, the queue, its next-row and auto-advance rules, History, title parsing, drag decisions, clipboard decisions, key commands, control-bar visibility, player kinds, playback rules, time formatting, stream-address helpers, byte ranges and the spectrum.
+The unit tests cover the pure parts: the URL parser, agent links, the queue, its next-row and auto-advance rules, History, the saved-lists file and its checks, title parsing, drag decisions, clipboard decisions, key commands, control-bar visibility, player kinds, playback rules, time formatting, stream-address helpers, byte ranges and the spectrum.
 
 ## Launch arguments
 
@@ -40,11 +40,21 @@ The unit tests cover the pure parts: the URL parser, agent links, the queue, its
 - `-watchClipboard YES|NO` does the same for Watch Clipboard.
 - `-player embed|native|music` does the same for the Player menu. An unknown value plays in the embed; in a smoke run it fails.
 
+## Saved queue and History
+
+The queue and History are kept in one file in the app's container: `~/Library/Containers/local.yt-player.YTPlayer/Data/Library/Application Support/local.yt-player.YTPlayer/lists.json` (a build with another bundle id uses its own folder). It looks like `{"version":1,"queue":[{"id","start","played","title","author"}],"history":[…]}`; `played` is in queue rows only, and `title` and `author` only for a title that was found (pending and failed ones are looked up again, as before, at the next launch). Row ids are not stored.
+
+- The app reads it once at launch and writes it whole and atomically, at most once a second after a change and on quit, so a crash loses at most the last second. A smoke run also writes before it exits.
+- The file is input, and `SavedLists.decode` checks every row as a pasted link is checked: the video id, a start time outside the allowed range becomes 0, titles are cleaned as a looked-up title is (a title and channel over 16,384 bytes together, more than one lookup can return, count as no title), at most 100 rows are kept per list, and History duplicates collapse to the newest. A bad row is dropped and counted. A file that is not JSON, has a missing list, a wrong type or a `version` other than 1, or is over 4 MiB is ignored whole; it is overwritten at the next change, not moved aside, so that Clear leaves no second copy.
+- Nothing starts at launch and no row is current.
+- Log lines, counts and reasons only: `store none`, `store loaded queue=… played=… history=… dropped=…`, `store unreadable reason=json|version|size|read`, `store saved queue=… played=… history=…`, `store save failed`, and `store off` (a smoke run without `-store`).
+
 ## Smoke run
 
 `YTPlayer.app/Contents/MacOS/YTPlayer -url <url> -smokeTest YES` is the hidden test launch. It runs invisibly (transparent window, no Dock or menu-bar icon), muted, without ever taking focus and without touching the clipboard. On PLAYING it logs what it checked and `smoke ok` and exits 0. Any failure, including the app becoming active or terminating early, exits 2, and a run never outlives 30 seconds. The lines, in order:
 
 ```
+store off
 history add id=… count=1
 clipboard watch=off
 load id=… start=… player=embed
@@ -58,7 +68,7 @@ teardown ok
 smoke ok
 ```
 
-`teardown ok` comes after the player has been torn down as it is when you switch players, followed by a 300 ms wait for cancellations and callbacks to land; a crash there fails the run. `embed controls=0 iframe=true` is read back from the embedded player's own address, so a build that failed to hide YouTube's bar fails the run. `hitContent` says a click at the centre of the video would reach the player, `hitControls` that a click on the control bar (forced visible in a smoke run) would not; `hitBack` that a click on the back button's spot would not either; `hitTitle` that a click on the spot of the title label (native and music players) still reaches the player, because the label lets clicks through; `title=known` or `none` says whether the video on screen has a title, and the text is never logged; the run fails if any of the four checks is wrong.
+A smoke run neither reads nor writes the saved lists unless `-store` is given; `store off` says so. `teardown ok` comes after the player has been torn down as it is when you switch players, followed by a 300 ms wait for cancellations and callbacks to land; a crash there fails the run. `embed controls=0 iframe=true` is read back from the embedded player's own address, so a build that failed to hide YouTube's bar fails the run. `hitContent` says a click at the centre of the video would reach the player, `hitControls` that a click on the control bar (forced visible in a smoke run) would not; `hitBack` that a click on the back button's spot would not either; `hitTitle` that a click on the spot of the title label (native and music players) still reaches the player, because the label lets clicks through; `title=known` or `none` says whether the video on screen has a title, and the text is never logged; the run fails if any of the four checks is wrong.
 
 <details>
 <summary>Native run (<code>-player native</code>)</summary>
@@ -116,7 +126,16 @@ This file has an index, so AVPlayer is ready after two reads. The real streams h
 YTPlayer.app/Contents/MacOS/YTPlayer -url "https://youtu.be/aqz-KE-bpKQ" -player music -musicSource "http://127.0.0.1:8765/tone8.m4a?dur=8" -openURL "aiytplayer://add?url=https%3A%2F%2Fyoutu.be%2FjNQXAC9IVRw" -smokeTest YES
 ```
 
-The first start logs `smoke waits for the queue` instead of finishing, then `queue play id=… reason=ended` and a second `load`; the run ends at the first start that leaves no unplayed row in the queue (played rows stay, so the queue is not empty then). A link that holds no YouTube video, or names an action other than `add` or `play`, exits 2 with `failed: -openURL needs an add or play link with a YouTube video.` A run makes no title lookups. `-smokeTitle <text>` (smoke runs only) gives the first video a title, so a run checks the label's placement: the music and native players draw it, the embed never does.
+The first start logs `smoke waits for the queue` instead of finishing, then `queue play id=… reason=ended` and a second `load`; the run ends at the first start that leaves no unplayed row in the queue (played rows stay, so the queue is not empty then). A link that holds no YouTube video, or names an action other than `add` or `play`, exits 2 with `failed: -openURL needs an add or play link with a YouTube video.` A run makes no title lookups.
+
+`-store <name>` (smoke runs only; 1 to 32 letters, digits or dashes) reads and writes `smoke-<name>.json` next to the real file instead of no file, so two runs can check the round trip. The first run adds a row and plays it; the second finds both lists back, replays nothing, and starts a video of its own (use a new name for each check, so the first line is `store none`):
+
+```sh
+YTPlayer.app/Contents/MacOS/YTPlayer -url "https://youtu.be/aqz-KE-bpKQ" -player music -musicSource "http://127.0.0.1:8765/tone8.m4a?dur=8" -openURL "aiytplayer://add?url=jNQXAC9IVRw" -store rt-a -smokeTest YES
+YTPlayer.app/Contents/MacOS/YTPlayer -url "https://youtu.be/M7lc1UVf-VE" -player music -musicSource "http://127.0.0.1:8765/tone8.m4a?dur=8" -store rt-a -smokeTest YES
+```
+
+The first run ends with `store saved queue=1 played=1 history=2`; the second starts with `store loaded queue=1 played=1 history=2 dropped=0`, logs one `load` and ends with `store saved queue=1 played=1 history=3`. `-smokeTitle <text>` (smoke runs only) gives the first video a title, so a run checks the label's placement: the music and native players draw it, the embed never does.
 
 ## Package pin
 

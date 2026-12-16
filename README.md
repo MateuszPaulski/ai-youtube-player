@@ -9,8 +9,8 @@ A small macOS app that plays YouTube videos in a bare window, with a queue that 
 
 - Bare window with no title bar, optionally always on top, with its own control bar that hides when you are not using it.
 - Paste a YouTube link or a video id to play it.
-- Queue with Play, Add to Queue, Next and Clear; the next unplayed video starts when one ends, and played rows stay in the queue, dimmed.
-- History list next to the queue with every video you started, kept in memory only, and its own Clear.
+- Queue with Play, Add to Queue, Next and Clear; the next unplayed video starts when one ends, and played rows stay in the queue, dimmed, and the queue is still there after you quit and reopen the app.
+- History list next to the queue with every video you started, kept between launches like the queue, and its own Clear.
 - Three players you can switch between: YouTube's embed (the default), a native player, and a music player with a live spectrum. The native and music players show the title of what is playing.
 - Clipboard offer (Watch Clipboard, on by default): copy a YouTube link and the app offers to play it or queue it.
 - Menu-bar icon with the same options as the menus.
@@ -56,6 +56,6 @@ open -g 'aiytplayer://play?url=ID1&url=ID2'   # play the first, queue the rest
 
 The native and music players fetch streams directly, which goes against YouTube's Terms of Service and can break whenever YouTube changes; you are responsible for how you use them. The embed, the default, uses YouTube's official player, keeps YouTube's ads and cannot play videos whose owners disabled embedding.
 
-No telemetry. The title of each queued or started video is looked up at `youtube.com/oembed`; the clipboard text is looked at only after the clipboard changes; while links are allowed, any app on your Mac, or a web page your browser lets open the link, can add or play videos. Building, testing and the rules for test builds are in [docs/development.md](docs/development.md); decisions are in [ADR.md](ADR.md).
+No telemetry. The title of each queued or started video is looked up at `youtube.com/oembed`; the clipboard text is looked at only after the clipboard changes; while links are allowed, any app on your Mac, or a web page your browser lets open the link, can add or play videos. The queue and History are kept in a file in the app's container until you clear them. Building, testing and the rules for test builds are in [docs/development.md](docs/development.md); decisions are in [ADR.md](ADR.md).
 
 MIT. See [LICENSE](LICENSE); third-party licences are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). This project is not affiliated with, endorsed by or sponsored by YouTube or Google.
