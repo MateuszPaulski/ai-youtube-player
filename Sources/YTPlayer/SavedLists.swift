@@ -19,7 +19,7 @@ enum SavedLists {
 
     private struct Header: Decodable { let version: Int }
 
-    static func encode(queue: PlayQueue, history: PlayHistory) -> Data {
+    static func encode(queue: PlayQueue, history: PlayHistory) throws -> Data {
         func row(_ request: VideoRequest, _ title: TitleState, played: Bool? = nil) -> Row {
             Row(id: request.id, start: request.start, played: played, title: title.found?.title, author: title.found?.author)
         }
@@ -30,7 +30,7 @@ enum SavedLists {
         )
         let encoder = JSONEncoder()
         encoder.outputFormatting = .sortedKeys
-        return (try? encoder.encode(file)) ?? Data()
+        return try encoder.encode(file)
     }
 
     static func decode(_ data: Data) -> Result<Restored, Unreadable> {

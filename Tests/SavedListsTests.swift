@@ -146,7 +146,7 @@ final class SavedListsTests: XCTestCase {
         let restored = try restore(data(queue: rows, history: rows))
         XCTAssertTrue(restored.queue.items.allSatisfy { $0.title == .pending })
         XCTAssertTrue(restored.history.items.allSatisfy { $0.title == .pending })
-        XCTAssertLessThan(SavedLists.encode(queue: restored.queue, history: restored.history).count, 100_000)
+        XCTAssertLessThan(try SavedLists.encode(queue: restored.queue, history: restored.history).count, 100_000)
     }
 
     /// Worst case for `SavedLists.maxBytes`: 200 rows, each with the longest title the 16 KB oEmbed reply allows, as a few characters (a slash can carry any number of ZWNJs) so cleaning keeps it, and a slash to be escaped.
@@ -158,7 +158,7 @@ final class SavedListsTests: XCTestCase {
         let rows = (0..<200).map { row(request($0).id, start: 999_999_999, played: true, title: title, author: author) }
         let restored = try restore(data(queue: Array(rows[..<100]), history: Array(rows[100...])))
         XCTAssertEqual(restored.queue.items.first?.title, found(title, author))
-        let encoded = SavedLists.encode(queue: restored.queue, history: restored.history)
+        let encoded = try SavedLists.encode(queue: restored.queue, history: restored.history)
         XCTAssertGreaterThan(encoded.count, 3_000_000)
         XCTAssertLessThan(encoded.count, SavedLists.maxBytes)
     }

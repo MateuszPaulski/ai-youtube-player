@@ -44,6 +44,7 @@ final class PlayerModel {
     @ObservationIgnored private var lookupsStopped = false
     @ObservationIgnored private var store: ListStore?
     @ObservationIgnored private var saveTask: Task<Void, Never>?
+    @ObservationIgnored private var unsaved = false
     private static let lookupGap = Duration.milliseconds(750)
 
     /// Read from the argument domain only, so a stored default can't change a normal launch: `-url <string> -smokeTest YES`. `-openURL <aiytplayer://…>` (smoke runs only) runs a link through the same parser and model path as one from another app, so the run can check the advance. `-smokeTitle <text>` (smoke runs only) gives the first video a title, since smoke runs look none up and the label could not be checked otherwise. `-store <name>` (smoke runs only) reads and writes `smoke-<name>.json` in place of no file; a normal launch uses `lists.json`.
@@ -88,9 +89,11 @@ final class PlayerModel {
         lookUpNextTitle()
     }
 
-    /// At most one write a second: the first change schedules it, later ones ride along.
+    /// At most one write a second: the first change schedules it, later ones ride along. A failed write is not rescheduled; the next change or quitting tries again.
     private func listsChanged() {
-        guard store != nil, saveTask == nil else { return }
+        guard store != nil else { return }
+        unsaved = true
+        guard saveTask == nil else { return }
         saveTask = Task { [weak self] in
             try? await Task.sleep(for: .seconds(1))
             guard !Task.isCancelled else { return }
@@ -98,12 +101,12 @@ final class PlayerModel {
         }
     }
 
-    /// Writes a pending change at once; called on quit and before a smoke run exits.
+    /// Writes an unsaved change at once; called on quit, after a Clear and before a smoke run exits.
     func saveNow() {
-        guard let store, let task = saveTask else { return }
-        task.cancel()
+        guard let store, unsaved else { return }
+        saveTask?.cancel()
         saveTask = nil
-        store.save(queue: queue, history: history)
+        unsaved = !store.save(queue: queue, history: history)
     }
 
     /// A smoke run plays what `-player` says (the embed without it), never the choice stored by the menu.
@@ -199,6 +202,7 @@ final class PlayerModel {
         queue.removeAll()
         Log.event("queue clear count=\(count)")
         dropUnneededLookup()
+        saveNow()
     }
 
     /// Never touches the video on screen or the queue.
@@ -208,6 +212,7 @@ final class PlayerModel {
         history.removeAll()
         Log.event("history clear count=\(count)")
         dropUnneededLookup()
+        saveNow()
     }
 
     /// Called by the session on ENDED; the panel is left alone, so a list being edited stays open while the next item starts behind it.

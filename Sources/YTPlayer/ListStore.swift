@@ -9,42 +9,46 @@ struct ListStore {
         url = base.appending(path: Bundle.main.bundleIdentifier ?? "YTPlayer", directoryHint: .isDirectory).appending(path: fileName)
     }
 
-    /// Empty on any failure. A file that cannot be read stays where it is until the next save replaces it.
+    /// Empty on any failure. A file that cannot be read stays where it is until the next save replaces it. Only a regular file is opened, and at most one byte past the cap is read, so a link, a pipe or a growing file cannot outrun the size check.
     func load() -> SavedLists.Restored {
         let empty = SavedLists.Restored(queue: PlayQueue(), history: PlayHistory(), dropped: 0)
-        guard FileManager.default.fileExists(atPath: url.path) else {
+        func refuse(_ reason: String) -> SavedLists.Restored {
+            Log.event("store unreadable reason=\(reason)")
+            return empty
+        }
+        let values: URLResourceValues
+        do {
+            values = try url.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey])
+        } catch let error as CocoaError where error.code == .fileReadNoSuchFile {
             Log.event("store none")
             return empty
+        } catch {
+            return refuse("read")
         }
-        guard let size = (try? url.resourceValues(forKeys: [.fileSizeKey]))?.fileSize else {
-            Log.event("store unreadable reason=read")
-            return empty
-        }
-        guard size <= SavedLists.maxBytes else {
-            Log.event("store unreadable reason=size")
-            return empty
-        }
-        guard let data = try? Data(contentsOf: url) else {
-            Log.event("store unreadable reason=read")
-            return empty
-        }
+        guard values.isRegularFile == true, values.isSymbolicLink != true else { return refuse("read") }
+        guard let handle = try? FileHandle(forReadingFrom: url), let data = try? handle.read(upToCount: SavedLists.maxBytes + 1) else { return refuse("read") }
+        try? handle.close()
+        guard data.count <= SavedLists.maxBytes else { return refuse("size") }
         switch SavedLists.decode(data) {
         case .success(let restored):
             Log.event("store loaded \(counts(restored.queue, restored.history)) dropped=\(restored.dropped)")
             return restored
         case .failure(let reason):
-            Log.event("store unreadable reason=\(reason.rawValue)")
-            return empty
+            return refuse(reason.rawValue)
         }
     }
 
-    func save(queue: PlayQueue, history: PlayHistory) {
+    /// False when nothing was written; the caller keeps the change unsaved.
+    func save(queue: PlayQueue, history: PlayHistory) -> Bool {
         do {
+            let data = try SavedLists.encode(queue: queue, history: history)
             try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-            try SavedLists.encode(queue: queue, history: history).write(to: url, options: .atomic)
+            try data.write(to: url, options: .atomic)
             Log.event("store saved \(counts(queue, history))")
+            return true
         } catch {
             Log.event("store save failed")
+            return false
         }
     }
 
