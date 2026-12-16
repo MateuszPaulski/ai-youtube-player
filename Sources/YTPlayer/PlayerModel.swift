@@ -35,7 +35,7 @@ final class PlayerModel {
     @ObservationIgnored private var lookupsStopped = false
     private static let lookupGap = Duration.milliseconds(750)
 
-    /// Read from the argument domain only, so a stored default can't change a normal launch: `-url <string> -smokeTest YES`. `-queue <url>` (smoke runs only) queues one item, so the run checks the advance.
+    /// Read from the argument domain only, so a stored default can't change a normal launch: `-url <string> -smokeTest YES`. `-openURL <aiytplayer://…>` (smoke runs only) runs a link through the same parser and model path as one from another app, so the run can check the advance.
     init() {
         let arguments = UserDefaults.standard.volatileDomain(forName: UserDefaults.argumentDomain)
         smokeTest = Self.smokeTestRequested
@@ -53,8 +53,8 @@ final class PlayerModel {
         } else if smokeTest {
             fail("-smokeTest needs a valid -url.")
         }
-        if smokeTest, let value = arguments["queue"] as? String {
-            if let request = YouTubeURL.parse(value) { enqueue(request) } else { fail("-queue needs a valid YouTube URL.") }
+        if smokeTest, let value = arguments["openURL"] as? String {
+            if let url = URL(string: value), let command = LinkCommand.parse(url) { open(command) } else { fail("-openURL needs an add or play link with a YouTube video.") }
         }
     }
 
@@ -119,6 +119,15 @@ final class PlayerModel {
         Log.event("queue add id=\(request.id) count=\(queue.items.count)")
         lookUpNextTitle()
         return true
+    }
+
+    /// `play` starts the first video and queues the rest; `add` only queues. Logs counts, never the link.
+    func open(_ command: LinkCommand) {
+        var requests = command.requests[...]
+        if command.action == .play, let first = requests.popFirst() { play(first) }
+        var queued = 0
+        for request in requests where enqueue(request) { queued += 1 }
+        Log.event("link \(command.action == .play ? "play" : "add") queued=\(queued) dropped=\(command.dropped + requests.count - queued)")
     }
 
     func playQueued(_ id: QueueItem.ID) { playTaken(queue.remove(id), reason: "row") }

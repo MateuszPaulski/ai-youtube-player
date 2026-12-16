@@ -245,13 +245,13 @@ python3 -I scripts/range-server.py --file tone.m4a --port 8765
 
 This file has an index, so AVPlayer is ready after two reads. The real streams have none, and AVPlayer reads them whole first; `-movflags +frag_keyframe+empty_moov+default_base_moof -frag_duration 5000000` (in place of `+dash+global_sidx`) reproduces that. `*.m4a` files are ignored by git.
 
-`-queue <url>` (smoke runs only) queues one item, so a run checks the advance. With an 8-second tone (`duration=8` in the ffmpeg line above) served on port 8765, both videos play that one file:
+`-openURL <aiytplayer://…>` (smoke runs only) runs a link through the same parser and model path as a link from another app, so a run checks the advance: an `add` link queues one item. With an 8-second tone (`duration=8` in the ffmpeg line above) served on port 8765, both videos play that one file:
 
 ```sh
-YTPlayer.app/Contents/MacOS/YTPlayer -url "https://youtu.be/aqz-KE-bpKQ" -player music -musicSource "http://127.0.0.1:8765/tone8.m4a?dur=8" -queue "https://youtu.be/jNQXAC9IVRw" -smokeTest YES
+YTPlayer.app/Contents/MacOS/YTPlayer -url "https://youtu.be/aqz-KE-bpKQ" -player music -musicSource "http://127.0.0.1:8765/tone8.m4a?dur=8" -openURL "aiytplayer://add?url=https%3A%2F%2Fyoutu.be%2FjNQXAC9IVRw" -smokeTest YES
 ```
 
-The first start logs `smoke waits for the queue` instead of finishing, then `queue play id=… reason=ended` and a second `load`; the run ends at the first start that finds nothing queued. A run makes no title lookups.
+The first start logs `smoke waits for the queue` instead of finishing, then `queue play id=… reason=ended` and a second `load`; the run ends at the first start that finds nothing queued. A link that holds no YouTube video, or names an action other than `add` or `play`, exits 2 with `failed: -openURL needs an add or play link with a YouTube video.` A run makes no title lookups.
 
 ### Package pin
 

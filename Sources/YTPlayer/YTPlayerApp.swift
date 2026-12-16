@@ -1,8 +1,11 @@
 import SwiftUI
 
+@MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
+    let model = PlayerModel()
+
     /// A smoke run must never take focus; this records whether it did, so the run can fail instead of passing silently.
-    @MainActor static var everActive = false
+    static var everActive = false
 
     func applicationWillFinishLaunching(_ notification: Notification) {
         // YouTubeKit downloads YouTube's player script (about 2.7 MB, cacheable) through URLSession.shared normally once per app run per script address, for native and music alike; the default 20 MB disk cache refuses an entry that size, so a later launch could not reuse it.
@@ -13,6 +16,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         DispatchQueue.main.asyncAfter(deadline: .now() + 30) {
             Log.event("failed: smoke deadline")
             exit(2)
+        }
+    }
+
+    /// Does no window or activation work: whether the app comes forward is up to the caller (`open -g` keeps it back).
+    func application(_ application: NSApplication, open urls: [URL]) {
+        guard !PlayerModel.smokeTestRequested else { return Log.event("link ignored: smoke run") }
+        for url in urls {
+            if let command = LinkCommand.parse(url) { model.open(command) } else { Log.event("link ignored") }
         }
     }
 
@@ -38,20 +49,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 @main
 struct YTPlayerApp: App {
     @NSApplicationDelegateAdaptor private var delegate: AppDelegate
-    @State private var model = PlayerModel()
     @AppStorage("alwaysOnTop") private var alwaysOnTop = false
     @AppStorage("watchClipboard") private var watchClipboard = true
     @AppStorage("player") private var playerRaw = PlayerKind.embed.rawValue
 
     var body: some Scene {
         Window("YT Player", id: "main") {
-            ContentView().environment(model)
+            ContentView().environment(delegate.model)
         }
         .windowStyle(.hiddenTitleBar)
         .defaultSize(width: 854, height: 480)
         .commands {
             CommandGroup(replacing: .newItem) {
-                Button("Open URL…") { model.showURLField() }
+                Button("Open URL…") { delegate.model.showURLField() }
                     .keyboardShortcut("l")
             }
             CommandGroup(after: .pasteboard) {
@@ -64,7 +74,7 @@ struct YTPlayerApp: App {
             }
         }
         MenuBarExtra("YT Player", systemImage: "play.rectangle", isInserted: .constant(!PlayerModel.smokeTestRequested)) {
-            Button("Open URL…") { model.showURLField() }
+            Button("Open URL…") { delegate.model.showURLField() }
             Toggle("Always on Top", isOn: $alwaysOnTop)
             playerPicker
             Toggle("Watch Clipboard", isOn: $watchClipboard)
