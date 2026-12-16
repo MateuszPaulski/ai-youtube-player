@@ -27,6 +27,16 @@ final class PlayQueueTests: XCTestCase {
         XCTAssertNil(queue.remove(999))
     }
 
+    func testRemoveAllEmptiesAndIdsKeepGrowing() throws {
+        var queue = PlayQueue()
+        let first = try XCTUnwrap(queue.add(a))
+        _ = queue.add(b)
+        queue.removeAll()
+        XCTAssertTrue(queue.items.isEmpty)
+        XCTAssertNil(queue.popFirst())
+        XCTAssertGreaterThan(try XCTUnwrap(queue.add(a)), first)
+    }
+
     func testPopFirstTakesOldest() {
         var queue = PlayQueue()
         XCTAssertNil(queue.popFirst())

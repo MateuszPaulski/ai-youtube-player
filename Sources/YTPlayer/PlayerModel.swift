@@ -126,6 +126,16 @@ final class PlayerModel {
         if let item = queue.remove(id) { left(item) }
     }
 
+    /// Never touches the video on screen.
+    func clearQueue() {
+        let count = queue.items.count
+        guard count > 0 else { return }
+        queue.removeAll()
+        lookup?.task.cancel()
+        lookup = nil
+        Log.event("queue clear count=\(count)")
+    }
+
     /// Called by the session on ENDED; the panel is left alone, so a list being edited stays open while the next item starts behind it.
     func playerEnded(_ play: Play, time: Double, duration: Double) {
         guard case .playing(let current) = phase,

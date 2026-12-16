@@ -35,6 +35,11 @@ struct QueueView: View {
                 .font(.caption)
                 .foregroundStyle(.red)
             if !model.queue.items.isEmpty {
+                Button("Clear") { model.clearQueue() }
+                    .buttonStyle(.borderless)
+                    .font(.caption)
+                    .help("Clear the queue")
+                    .frame(maxWidth: .infinity, alignment: .trailing)
                 ScrollView {
                     LazyVStack(spacing: 2) {
                         ForEach(model.queue.items) { QueueRow(item: $0) }

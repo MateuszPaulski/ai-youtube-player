@@ -109,6 +109,7 @@ The playback keys work anywhere in the window except while you type in the URL f
 
 - **Play** starts a link now. **Add to Queue** (Cmd+Return) puts it at the end of the list below the URL field. The clipboard offer has the same two buttons.
 - A click on a queued row plays it now, and it leaves the queue. The x on a row removes it.
+- **Clear**, above the list, empties the queue without touching the video that is playing.
 - The order is the order added. There is no reordering, the same video can be queued twice, and the queue holds 100 items at most.
 - When a video ends, the first queued item starts. This never happens after a failure: the app returns to the URL view, the queue is kept and nothing in it starts (a queued item that fails to load has already left the queue). **Next** in the control bar, shown while the queue has items, starts the first item at once.
 - Adding never starts playback. With nothing playing, click a row. After a video has ended, click a row or press Next.
