@@ -6,7 +6,7 @@ enum SavedLists {
     /// A file over this is refused unread, so `encode` must stay under it. A row holds one oEmbed reply's title and channel (under 16,384 bytes, even as a single character; `decode` accepts no more) plus under 400 bytes of escapes and keys: 200 rows are under 3.4 MB, and a test builds that case.
     static let maxBytes = 4 << 20
 
-    struct Row: Codable, Equatable {
+    struct Row: Codable {
         var id: String
         var start: Int
         var played: Bool?
@@ -40,19 +40,17 @@ enum SavedLists {
         guard let file = try? decoder.decode(File.self, from: data) else { return .failure(.json) }
 
         var queue = PlayQueue()
-        let queueRows = file.queue.compactMap { row in
-            check(row).map { (played: row.played == true, request: $0.request, title: $0.title) }
-        }
-        for row in queueRows.prefix(PlayQueue.limit) {
-            guard let id = queue.add(row.request, keeping: nil)?.id else { break }
-            if row.played { queue.markPlayed(id) }
-            if row.title != .pending { queue.resolve(row.request.id, as: row.title) }
+        for row in file.queue {
+            guard queue.items.count < PlayQueue.limit else { break }
+            guard let checked = check(row), let id = queue.add(checked.request, keeping: nil)?.id else { continue }
+            if row.played == true { queue.markPlayed(id) }
+            queue.resolve(checked.request.id, as: checked.title)
         }
 
         var history = PlayHistory()
         let rows = file.history.compactMap(check)
         for checked in rows.reversed() { history.record(checked.request) }
-        for checked in rows where checked.title != .pending { history.resolve(checked.request.id, as: checked.title) }
+        for checked in rows { history.resolve(checked.request.id, as: checked.title) }
 
         let dropped = file.queue.count + file.history.count - queue.items.count - history.items.count
         return .success(Restored(queue: queue, history: history, dropped: dropped))

@@ -30,7 +30,7 @@ struct ListStore {
         }
         switch SavedLists.decode(data) {
         case .success(let restored):
-            Log.event("store loaded queue=\(restored.queue.items.count) played=\(restored.queue.items.filter(\.played).count) history=\(restored.history.items.count) dropped=\(restored.dropped)")
+            Log.event("store loaded \(counts(restored.queue, restored.history)) dropped=\(restored.dropped)")
             return restored
         case .failure(let reason):
             Log.event("store unreadable reason=\(reason.rawValue)")
@@ -42,9 +42,13 @@ struct ListStore {
         do {
             try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
             try SavedLists.encode(queue: queue, history: history).write(to: url, options: .atomic)
-            Log.event("store saved queue=\(queue.items.count) played=\(queue.items.filter(\.played).count) history=\(history.items.count)")
+            Log.event("store saved \(counts(queue, history))")
         } catch {
             Log.event("store save failed")
         }
+    }
+
+    private func counts(_ queue: PlayQueue, _ history: PlayHistory) -> String {
+        "queue=\(queue.items.count) played=\(queue.items.filter(\.played).count) history=\(history.items.count)"
     }
 }
