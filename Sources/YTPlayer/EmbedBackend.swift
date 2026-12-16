@@ -15,6 +15,8 @@ final class EmbedBackend: NSObject, PlayerBackend, WKScriptMessageHandler, WKNav
     private var iframeFact: (iframe: Bool, controls: String)?
     /// Poll replies from before a seek lands would move the slider back, so they are ignored until one is near the target or the deadline passes.
     private var pendingSeek: (target: Double, deadline: Date)?
+    /// A hidden or covered page is suspended by WebKit, and its own messages, the end of the video included, stop until native code touches it; this asks the page to post its time once a second, which wakes it.
+    private var wakeTask: Task<Void, Never>?
 
     override init() {
         let config = WKWebViewConfiguration()
@@ -33,6 +35,8 @@ final class EmbedBackend: NSObject, PlayerBackend, WKScriptMessageHandler, WKNav
         carriedVolume = start.volume
         if let volume = start.volume { state.volume = volume }
         state.isMuted = start.muted
+        wakeTask?.cancel()
+        wakeTask = nil
         webView.loadHTMLString(Self.html(for: start, origin: origin), baseURL: URL(string: origin + "/"))
     }
 
@@ -72,6 +76,8 @@ final class EmbedBackend: NSObject, PlayerBackend, WKScriptMessageHandler, WKNav
     }
 
     func tearDown() {
+        wakeTask?.cancel()
+        wakeTask = nil
         onEvent = nil
         webView.configuration.userContentController.removeScriptMessageHandler(forName: "player")
         webView.pauseAllMediaPlayback {}
@@ -103,6 +109,13 @@ final class EmbedBackend: NSObject, PlayerBackend, WKScriptMessageHandler, WKNav
             state.isLoading = false
             let reported = (body["v"] as? Double).flatMap { $0.isFinite ? min(max($0, 0), 100) : nil } ?? 100
             state.volume = carriedVolume ?? reported / 100
+            wakeTask = Task { [weak self] in
+                while !Task.isCancelled {
+                    try? await Task.sleep(for: .seconds(1))
+                    guard !Task.isCancelled, let self else { return }
+                    run("tick()")
+                }
+            }
             onEvent?(.ready)
         case "time":
             applyTime(body)
