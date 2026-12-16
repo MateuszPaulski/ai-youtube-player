@@ -11,18 +11,14 @@ It is written in SwiftUI and AppKit. It has three players that you can switch be
 
 - Paste a YouTube URL (or a bare video id) and play only the video.
 - Always on top, if you want it. The setting is remembered.
-- Drag the window from anywhere on the video. In the embed a plain click still reaches the page, so an ad's Skip button or a consent dialog stays clickable.
+- Drag the window from anywhere on the video. In the embed a plain click still reaches the page, so an ad's Skip button or a consent dialog stays clickable once the control bar has hidden.
 - Resizable window that keeps a 16:9 shape, with no title bar while a video plays.
 - Own control bar: play/pause, seek slider with elapsed and total time, mute and volume, full screen. It hides after about 2.5 seconds without pointer movement.
 - Keyboard control: Space, arrow keys. See [Usage](#usage).
-- Menu-bar icon with the same options as the menus.
+- Menu-bar icon (a play-rectangle symbol) with the same options as the menus.
 - Clipboard watch: when you copy a YouTube link, the app offers to play it. It can be switched off.
 - Start time from the link (`t=` or `start=`) is honoured.
 - Three players, switched from a menu; the position, volume and mute carry over. See [The three players](#the-three-players).
-
-## Screenshots
-
-<!-- screenshots: added in a follow-up -->
 
 ## The three players
 
@@ -30,14 +26,14 @@ It is written in SwiftUI and AppKit. It has three players that you can switch be
 | --- | --- | --- | --- |
 | How it works | YouTube's own player in a web view, with YouTube's controls turned off and ours on top. | Reads the video's HLS manifest address locally and plays it in an `AVPlayer`. No web view. Only when a video has no manifest does it read the full stream list and play the muxed 360p stream. | Reads the audio-only stream, downloads the whole track into memory and plays it in an `AVPlayer`. Draws 28 live spectrum bars instead of a picture. |
 | Ads and overlays | YouTube's ads, branding and overlays stay. | None. | No picture; no embed page. |
-| Start time | Not measured in the ADRs. | About 3 s as measured: about 1.5 s to read the stream address, then 1 to 1.5 s to the first frame. | About 7 to 9 s as measured: 5 to 8 s to read the stream list, then 1 to 3 s to download the track. |
-| Limits | A video whose owner disabled embedding cannot play. | Age-restricted, private and members-only videos do not play. Quality adapts; the largest picture seen in testing was 854x480, in a small window. | Holds the whole track in memory and refuses a track over 128 MiB (about 2 hours). Reads the stream list again on every start. |
+| Start time | Not measured. | About 3 s as measured: about 1.5 s to read the stream address, then 1 to 1.5 s to the first frame. | About 7 to 9 s as measured: 5 to 8 s to read the stream list, then 1 to 3 s to download the track. |
+| Limits | A video whose owner disabled embedding cannot play. If the player is not ready within 15 s, the start fails. | Videos that are unavailable, age-restricted, private, members-only or blocked in your region do not play, and some live streams do not either. Quality adapts; the largest picture seen in testing was 854x480, in a small window. If the player is not ready within 20 s, the start fails. | The same availability limits as Native. Holds the whole track in memory and refuses a track over 128 MiB (about 2 hours). Reads the stream list again on every start. If the player is not ready within 60 s, the start fails; a long track on a slow connection can hit this even under 128 MiB. |
 | Depends on | YouTube's embed. | Stream extraction, which can break when YouTube changes. | Stream extraction, which can break when YouTube changes. |
 | Records | [ADR-0001](docs/adr/0001-youtube-embed-in-wkwebview.md), [ADR-0002](docs/adr/0002-own-controls-behind-player-backend.md) | [ADR-0003](docs/adr/0003-native-playback-via-stream-extraction.md) | [ADR-0004](docs/adr/0004-music-player-audio-only-stream.md) |
 
 The native and music players are trials (ADR-0003 and ADR-0004 have the status "proposed"). Either may be removed later.
 
-Switch players with **Player** in the Window menu or in the menu-bar icon's menu. The choice is remembered. Switching while a video plays restarts it in the other player at about the same position, with the same volume and mute; a video that has ended starts over. The same control bar and keys work in all three players.
+Switch players with **Player** in the Window menu or in the menu-bar icon's menu. The choice is remembered. Switching while a video plays restarts it in the other player at about the same position, with the same volume and mute; a video within a second of its end restarts from the link's start time instead, and nothing carries over (position, volume, mute) if the old player had not finished loading. When a start fails, whether by the time limits in the table or for another reason, the app shows the error and returns to the URL field; the time-limit message is "Player failed to load (check network)." The same control bar and keys work in all three players.
 
 In the native and music players a click on the video toggles play/pause. In the embed the click goes to YouTube's page.
 
@@ -67,7 +63,7 @@ The app is signed ad hoc (`CODE_SIGN_IDENTITY: "-"`, no team) and is not notaris
 Start the app, paste a YouTube link into the field and press Return. Accepted input:
 
 - A bare 11-character video id.
-- `youtube.com`, `www.youtube.com`, `m.youtube.com`, `music.youtube.com`, `youtube-nocookie.com` and `www.youtube-nocookie.com` links in these forms: `/watch?v=ID`, `/shorts/ID`, `/live/ID`, `/embed/ID`, `/v/ID`.
+- `youtube.com`, `www.youtube.com`, `m.youtube.com`, `music.youtube.com`, `youtube-nocookie.com` and `www.youtube-nocookie.com` links in these forms: `/watch?v=ID`, `/shorts/ID`, `/live/ID`, `/embed/ID`, `/v/ID`. Live streams can fail in the native and music players; see [The three players](#the-three-players).
 - `youtu.be/ID`.
 - The scheme may be left out; `http` and `https` are accepted.
 - A start time in `t` or `start`: `90`, `90s`, `1m30s`, `1m30`, `1h2m3s`. Other query parameters, such as `list`, are ignored, and only the one video plays.
@@ -91,7 +87,7 @@ Anything else shows "Not a YouTube URL".
 | Left, Right | Seek back or forward 5 seconds. |
 | Up, Down | Volume up or down by 10 %. Raising the volume unmutes. |
 | Return | Play the URL typed in the field. |
-| Esc | Dismiss the clipboard offer. |
+| Esc | Dismiss the clipboard offer. Works only while the YT Player window is focused. |
 | Cmd+L | Back to the URL field. |
 | Opt+Cmd+T | Toggle Always on Top. |
 | Cmd+W, Cmd+Q | Close the window, quit. Closing the window quits the app. |
@@ -108,7 +104,7 @@ The playback keys work anywhere in the window except while you type in the URL f
 
 ### Clipboard offer
 
-With Watch Clipboard on, the app notices a YouTube video link that you copy while it is running and shows "Play copied video?" with Play and Dismiss at the top of the window. Only links copied after the watch started count, and nothing plays until you press Play. Esc, Dismiss or 8 seconds close the offer. A bare video id, text that contains more than a link, text over 2048 bytes and the video that is already playing are not offered. The window is raised without taking focus, so typing elsewhere is not interrupted. Switching the watch off stops all clipboard checks.
+With Watch Clipboard on, the app notices a YouTube video link that you copy while it is running and shows "Play copied video?" with Play and Dismiss at the top of the window. Only links copied after the watch started count, and nothing plays until you press Play. Dismiss, Esc (only while the YT Player window is focused) or 8 seconds close the offer. A bare video id, text that contains more than a link, text over 2048 bytes and the video that is already playing are not offered. The window is raised without taking focus, so typing elsewhere is not interrupted; for the same reason Esc does nothing until you click the window. Switching the watch off stops all clipboard checks.
 
 Reading the copied text can make macOS ask whether YT Player may paste from other apps. Allow it, or turn Watch Clipboard off.
 
@@ -119,14 +115,14 @@ The app has no telemetry and no analytics, and it talks to no server of its own.
 | Player | Network |
 | --- | --- |
 | Embed | A web view loads YouTube's IFrame player (`https://www.youtube.com/iframe_api`) and the player's own requests. What YouTube's player does is up to YouTube, as in any page that embeds it. |
-| Native | YouTubeKit reads the video's page and the HLS manifest address from your Mac, then the app plays the stream directly from YouTube. Only when a video has no manifest does it fall back to the full stream list, which needs YouTube's player script, run in JavaScriptCore inside the app. |
-| Music | YouTubeKit reads the full stream list for the audio-only stream. On every start this downloads YouTube's player script and runs it in JavaScriptCore inside the app. The app then makes ranged requests (1 MiB each, three at a time) to the audio stream's address at YouTube's media servers. |
+| Native | YouTubeKit reads the video's page and the HLS manifest address from your Mac, then the app plays the stream directly from YouTube. The library downloads YouTube's player script (once per app run at most, from the URL cache while it is fresh) and reads a number out of it. The script is executed, in JavaScriptCore inside the app, only on the fallback for a video with no manifest, which reads the full stream list. |
+| Music | YouTubeKit reads the full stream list for the audio-only stream. It downloads YouTube's player script as above and runs it in JavaScriptCore inside the app on every start. The app then makes ranged requests (1 MiB each, about three at a time) to the audio stream's address at YouTube's media servers. |
 
 Both extraction modes run locally. YouTubeKit's remote mode, which sends video ids to a third-party server, is never used.
 
 The stream address is read again on every start of the native or music player and is never cached.
 
-YouTube's player script, and whatever else YouTube marks cacheable, is kept in the app's sandboxed URL cache (up to 128 MB). The embed's web view uses WebKit's default website data store, so YouTube's cookies and web cache persist in the app's sandbox container between launches.
+YouTube's player script (about 2.7 MB), and whatever else YouTube marks cacheable, is kept in the app's sandboxed URL cache (up to 128 MiB), so a later launch can reuse it while it is fresh. The embed's web view uses WebKit's default website data store, so YouTube's cookies and web cache persist in the app's sandbox container between launches.
 
 **Clipboard.** The app polls the pasteboard's change count once a second, which reads no content. Only after the count has changed does it look at the text, and only if the text turns out to be a YouTube link is anything offered. On macOS 15.4 and later it first asks the system whether the first item looks like a web address, without reading it, and reads the text only if so. On earlier macOS versions it reads the copied text to check it. Content that password managers and similar apps mark as concealed, transient or auto-generated is never read. Only the parsed video id and start time are kept; the copied text is not stored or sent anywhere.
 
@@ -154,7 +150,7 @@ xcodegen generate
 xcodebuild -project YTPlayer.xcodeproj -scheme YTPlayerTests -destination 'platform=macOS,arch=arm64' -derivedDataPath build test
 ```
 
-The unit tests cover the pure parts: the URL parser, drag decisions, clipboard decisions, key commands, control-bar visibility, player kinds, playback rules, stream-address helpers, byte ranges and the spectrum.
+The unit tests cover the pure parts: the URL parser, drag decisions, clipboard decisions, key commands, control-bar visibility, player kinds, playback rules, time formatting, stream-address helpers, byte ranges and the spectrum.
 
 ### Launch arguments
 
@@ -175,7 +171,7 @@ ready
 state=…
 state=PLAYING
 embed controls=0 iframe=true
-window titled=… alpha=0.0 policy=prohibited muted=true everActive=false …
+window titled=… resizable=… fullSize=… buttonsHidden=… level=… frame=… alpha=0.0 policy=prohibited muted=true everActive=false
 drag monitor=installed hitContent=true hitControls=false
 teardown ok
 smoke ok
@@ -245,7 +241,7 @@ YouTubeKit is pinned by commit (the 0.4.12 tag) in `project.yml`. `scripts/check
 
 This project is not affiliated with, endorsed by or sponsored by YouTube or Google.
 
-- The embed player is the only one that uses YouTube's official embedded player. It keeps YouTube's ads. The app's own control bar overlaps the bottom of the player while it is visible. YouTube's Required Minimum Functionality says nothing may be drawn in front of an embedded player, including its controls; the author accepted this for a personal tool ([ADR-0002](docs/adr/0002-own-controls-behind-player-backend.md)).
+- The embed player is the only one that uses YouTube's official embedded player. It keeps YouTube's ads. The app's own control bar overlaps the bottom of the player while it is visible. YouTube's Required Minimum Functionality says nothing may be drawn in front of an embedded player, including its controls. This is a known deviation from that requirement, recorded in [ADR-0002](docs/adr/0002-own-controls-behind-player-backend.md).
 - The native and music players fetch streams directly instead of using the embed. This works against YouTube's Terms of Service. It can break whenever YouTube changes its internals, and the library may need an update, or may stop working, before it is fixed ([ADR-0003](docs/adr/0003-native-playback-via-stream-extraction.md), [ADR-0004](docs/adr/0004-music-player-audio-only-stream.md)). You are responsible for how you use them.
 - YouTube bot-checks requests that look non-standard. Stream addresses are tied to the requesting IP address and expire after about six hours.
 - The music player makes its own requests for the audio file, with the system's default User-Agent, not the library's.
