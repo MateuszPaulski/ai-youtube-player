@@ -51,20 +51,6 @@ final class TapSink: @unchecked Sendable {
         }
     }
 
-    /// Copies the newest `samples.count` samples (at most the ring size, oldest first).
-    func latest(into samples: inout [Float]) -> (calls: Int, sampleRate: Double, peak: Float) {
-        lock.withLockUnchecked {
-            let first = timeline.writeIndex - samples.count
-            var peak: Float = 0
-            for i in samples.indices {
-                let value = ring[(first + i) & (Self.ringSize - 1)]
-                samples[i] = value
-                peak = max(peak, abs(value))
-            }
-            return (calls, timeline.sampleRate, peak)
-        }
-    }
-
     /// Every slice handed over so far and the format's sample rate, for the smoke run's facts.
     var stats: (calls: Int, sampleRate: Double) {
         lock.withLockUnchecked { (calls, timeline.sampleRate) }

@@ -50,6 +50,7 @@ final class MusicBackend: PlayerBackend {
                 item.audioMix = AudioTap.audioMix(track: track, sink: sink)
                 driver.knownDuration = StreamURL.duration(url)
                 driver.load(item)
+                spectrumView.timebase = item.timebase
             } catch {
                 guard !Task.isCancelled else { return }
                 let message = (error as? ExtractError)?.message ?? {
@@ -117,6 +118,7 @@ final class MusicBackend: PlayerBackend {
         loadTask = nil
         onEvent = nil
         spectrumView.stop()
+        spectrumView.timebase = nil
         // The mix owns the tap, whose finalize releases the sink.
         driver.player.currentItem?.audioMix = nil
         driver.tearDown()
