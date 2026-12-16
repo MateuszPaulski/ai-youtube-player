@@ -7,9 +7,9 @@ struct VideoTitle: Equatable, Sendable {
 
 enum TitleResult: Equatable, Sendable {
     case found(VideoTitle), failed
-    /// YouTube answered but gave no usable title (a 4xx such as a missing or private video, a wrong type, a reply that is too big or unreadable), so the video is not asked about again at the next launch. `.failed` is no answer at all, or a 3xx or 5xx that may pass.
+    /// A definite answer that there is no title: status 400, 401, 404 or 410, or the right JSON from youtube.com that is too big, unreadable or has nothing to show. The video is not asked about again at later launches. Anything that may pass (a 403, 407 or 408, other 4xx, a 3xx or 5xx, a 200 of the wrong type, no answer at all) is `.failed`.
     case unavailable
-    /// YouTube answered 429 (too many requests), so asking again would only make it worse. A 403 can be an ordinary private video, so it is just `.unavailable`.
+    /// YouTube answered 429 (too many requests), so asking again would only make it worse.
     case refused
 }
 
@@ -36,9 +36,9 @@ enum TitleLookup {
 
     static let session = makeSession()
 
-    /// An answer that says this video has no title for us: a 200 that fails the checks, or a 4xx other than 429.
-    static func answeredWithoutTitle(status: Int) -> Bool {
-        status == 200 || ((400..<500).contains(status) && status != 429)
+    /// A 403 can be an IP block and a 404 a missing video; only the statuses that name the video itself count.
+    static func definitelyNoTitle(status: Int) -> Bool {
+        [400, 401, 404, 410].contains(status)
     }
 
     /// One GET, no retries; anything but `.found` comes with one log line saying why. The title text is never logged.
@@ -52,7 +52,7 @@ enum TitleLookup {
                 let status = (response as? HTTPURLResponse)?.statusCode
                 Log.event("title id=\(id) failed=\(status.map { $0 == 200 ? "type" : "status \($0)" } ?? "type")")
                 if status == 429 { return .refused }
-                return status.map(answeredWithoutTitle) == true ? .unavailable : .failed
+                return status.map(definitelyNoTitle) == true ? .unavailable : .failed
             }
             var body = Data()
             for try await byte in bytes {

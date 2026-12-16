@@ -26,8 +26,14 @@ struct ListStore {
             return refuse("read")
         }
         guard values.isRegularFile == true, values.isSymbolicLink != true else { return refuse("read") }
-        guard let handle = try? FileHandle(forReadingFrom: url), let data = try? handle.read(upToCount: SavedLists.maxBytes + 1) else { return refuse("read") }
-        try? handle.close()
+        let data: Data
+        do {
+            let handle = try FileHandle(forReadingFrom: url)
+            defer { try? handle.close() }
+            data = try handle.read(upToCount: SavedLists.maxBytes + 1) ?? Data()
+        } catch {
+            return refuse("read")
+        }
         guard data.count <= SavedLists.maxBytes else { return refuse("size") }
         switch SavedLists.decode(data) {
         case .success(let restored):
