@@ -31,6 +31,9 @@ final class PlayerModel {
     @ObservationIgnored private var offerTimeout: Task<Void, Never>?
     @ObservationIgnored private var plays = 0
     @ObservationIgnored private var lookup: (id: QueueItem.ID, task: Task<Void, Never>)?
+    @ObservationIgnored private var nextLookupAt = ContinuousClock.now
+    @ObservationIgnored private var lookupsStopped = false
+    private static let lookupGap = Duration.milliseconds(750)
 
     /// Read from the argument domain only, so a stored default can't change a normal launch: `-url <string> -smokeTest YES`. `-queue <url>` (smoke runs only) queues one item, so the run checks the advance.
     init() {
@@ -148,13 +151,28 @@ final class PlayerModel {
         phase = .playing(Play(request: request, serial: plays))
     }
 
-    /// One lookup at a time, so bulk adds cannot burst; smoke runs make none.
+    /// One lookup at a time, `lookupGap` apart, and none for a video whose title is already known; smoke runs make none, and nothing is asked again once YouTube has refused.
     private func lookUpNextTitle() {
-        guard !smokeTest, lookup == nil, let item = queue.nextLookup else { return }
+        queue.copyKnownTitles()
+        guard !smokeTest, !lookupsStopped, lookup == nil, let item = queue.nextLookup else { return }
         lookup = (item.id, Task { [weak self] in
-            let title = await TitleLookup.fetch(id: item.request.id)
+            guard let due = self?.nextLookupAt else { return }
+            try? await Task.sleep(until: due, clock: .continuous)
+            guard !Task.isCancelled else { return }
+            self?.nextLookupAt = .now + Self.lookupGap
+            let result = await TitleLookup.fetch(id: item.request.id)
+            self?.nextLookupAt = .now + Self.lookupGap
             guard !Task.isCancelled, let self else { return }
-            queue.setTitle(title.map(TitleState.found) ?? .failed, for: item.id)
+            switch result {
+            case .found(let title):
+                queue.setTitle(.found(title), for: item.id)
+            case .failed:
+                queue.setTitle(.failed, for: item.id)
+            case .refused(let status):
+                queue.setTitle(.failed, for: item.id)
+                lookupsStopped = true
+                Log.event("title lookups stopped: status \(status)")
+            }
             lookup = nil
             lookUpNextTitle()
         })

@@ -5,6 +5,12 @@ struct VideoTitle: Equatable, Sendable {
     let author: String?
 }
 
+enum TitleResult: Equatable, Sendable {
+    case found(VideoTitle), failed
+    /// YouTube answered 429 or 403, so asking again would only make it worse.
+    case refused(status: Int)
+}
+
 /// A video's title and channel from YouTube's oEmbed endpoint. The reply is untrusted: size, type, host and text are checked before any of it is shown.
 enum TitleLookup {
     static let maxBytes = 16_384
@@ -28,8 +34,8 @@ enum TitleLookup {
 
     static let session = makeSession()
 
-    /// One GET, no retries; nil on any failure, with one log line saying why. The title text is never logged.
-    @concurrent static func fetch(id: String, session: URLSession = TitleLookup.session) async -> VideoTitle? {
+    /// One GET, no retries; `.failed` or `.refused` on any failure, with one log line saying why. The title text is never logged.
+    @concurrent static func fetch(id: String, session: URLSession = TitleLookup.session) async -> TitleResult {
         var request = URLRequest(url: url(for: id))
         request.setValue("application/json", forHTTPHeaderField: "Accept")
         do {
@@ -38,7 +44,8 @@ enum TitleLookup {
                 bytes.task.cancel()
                 let reason = (response as? HTTPURLResponse).map { $0.statusCode == 200 ? "type" : "status \($0.statusCode)" } ?? "type"
                 Log.event("title id=\(id) failed=\(reason)")
-                return nil
+                if let status = (response as? HTTPURLResponse)?.statusCode, status == 429 || status == 403 { return .refused(status: status) }
+                return .failed
             }
             var body = Data()
             for try await byte in bytes {
@@ -46,18 +53,18 @@ enum TitleLookup {
                 if body.count > maxBytes {
                     bytes.task.cancel()
                     Log.event("title id=\(id) failed=size")
-                    return nil
+                    return .failed
                 }
             }
             guard let title = parse(body) else {
                 Log.event("title id=\(id) failed=json")
-                return nil
+                return .failed
             }
             Log.event("title id=\(id) ok")
-            return title
+            return .found(title)
         } catch {
             if !Task.isCancelled { Log.event("title id=\(id) failed=network") }
-            return nil
+            return .failed
         }
     }
 

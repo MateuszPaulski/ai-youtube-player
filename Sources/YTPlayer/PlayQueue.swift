@@ -44,6 +44,15 @@ struct PlayQueue: Equatable {
         items[index].title = title
     }
 
+    /// Gives every waiting item the title already found for the same video, so one video is asked about once.
+    mutating func copyKnownTitles() {
+        var found: [String: TitleState] = [:]
+        for item in items { if case .found = item.title { found[item.request.id] = item.title } }
+        for index in items.indices where items[index].title == .pending {
+            if let title = found[items[index].request.id] { items[index].title = title }
+        }
+    }
+
     /// The oldest item still waiting for its title.
     var nextLookup: QueueItem? { items.first { $0.title == .pending } }
 }

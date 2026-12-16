@@ -59,6 +59,32 @@ final class PlayQueueTests: XCTestCase {
         XCTAssertNil(queue.nextLookup)
     }
 
+    func testCopyKnownTitlesFillsOnlyWaitingItemsOfTheSameVideo() throws {
+        var queue = PlayQueue()
+        let first = try XCTUnwrap(queue.add(a))
+        let other = try XCTUnwrap(queue.add(b))
+        let again = try XCTUnwrap(queue.add(a))
+        let failedTwin = try XCTUnwrap(queue.add(b))
+        let title = VideoTitle(title: "T", author: nil)
+        queue.setTitle(.found(title), for: first)
+        queue.setTitle(.failed, for: failedTwin)
+        queue.copyKnownTitles()
+        XCTAssertEqual(queue.items.first { $0.id == again }?.title, .found(title))
+        XCTAssertEqual(queue.items.first { $0.id == other }?.title, .pending)
+        XCTAssertEqual(queue.items.first { $0.id == failedTwin }?.title, .failed)
+        XCTAssertEqual(queue.nextLookup?.id, other)
+    }
+
+    func testCopyKnownTitlesIsNoOpWithoutAFoundTitle() throws {
+        var queue = PlayQueue()
+        _ = queue.add(a)
+        let second = try XCTUnwrap(queue.add(a))
+        queue.setTitle(.failed, for: second)
+        let before = queue
+        queue.copyKnownTitles()
+        XCTAssertEqual(queue, before)
+    }
+
     func testPlaysOfSameRequestDiffer() {
         XCTAssertNotEqual(Play(request: a, serial: 1), Play(request: a, serial: 2))
         XCTAssertEqual(Play(request: a, serial: 1), Play(request: a, serial: 1))
