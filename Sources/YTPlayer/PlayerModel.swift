@@ -121,7 +121,7 @@ final class PlayerModel {
         start(request)
     }
 
-    /// False when the queue is full. Never starts playback.
+    /// False only when the queue is full and no played row can be dropped. Never starts playback.
     @discardableResult
     func enqueue(_ request: VideoRequest) -> Bool {
         guard let added = queue.add(request, keeping: currentItem) else {

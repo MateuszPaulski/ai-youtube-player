@@ -144,7 +144,7 @@ final class PlayerSession {
         let layout = window.contentLayoutRect
         let back = NSPoint(x: layout.minX + PlayerScreen.backButtonInset + PlayerScreen.backButtonSize / 2, y: layout.maxY - PlayerScreen.backButtonInset - PlayerScreen.backButtonSize / 2)
         let hitBack = backend.view.receivesClick(at: back)
-        let hitTitle = backend.view.receivesClick(at: NSPoint(x: layout.minX + PlayerScreen.titleLeading + 4, y: back.y))
+        let hitTitle = backend.view.receivesClick(at: NSPoint(x: layout.minX + PlayerScreen.titleLeading + 24, y: back.y))
         dump(window, muted: backend.state.isMuted, hitContent: hitContent, hitControls: hitControls, hitBack: hitBack, hitTitle: hitTitle)
         guard inputMonitorInstalled, hitContent, !hitControls, !hitBack, hitTitle else { return fail("smoke check: input") }
         // No other run ever reaches a backend's `tearDown`; the pause lets cancellations and AVFoundation's callbacks land, so a crash there fails the run.
