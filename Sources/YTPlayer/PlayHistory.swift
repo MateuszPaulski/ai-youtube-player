@@ -22,7 +22,7 @@ struct PlayHistory: Equatable {
     mutating func removeAll() { items.removeAll() }
 
     func title(for videoID: String) -> VideoTitle? {
-        if case .found(let title) = items.first(where: { $0.id == videoID })?.title { title } else { nil }
+        items.first { $0.id == videoID }?.title.found
     }
 
     func needsTitle(_ videoID: String) -> Bool {

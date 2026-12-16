@@ -10,6 +10,8 @@ struct Play: Equatable, Sendable {
 
 enum TitleState: Equatable, Sendable {
     case pending, found(VideoTitle), failed
+
+    var found: VideoTitle? { if case .found(let title) = self { title } else { nil } }
 }
 
 struct QueueItem: Identifiable, Equatable, Sendable {
@@ -57,8 +59,7 @@ struct PlayQueue: Equatable {
 
     /// The first found title of that video.
     func title(for videoID: String) -> VideoTitle? {
-        for item in items where item.request.id == videoID { if case .found(let title) = item.title { return title } }
-        return nil
+        items.lazy.compactMap { $0.request.id == videoID ? $0.title.found : nil }.first
     }
 
     func needsTitle(_ videoID: String) -> Bool {

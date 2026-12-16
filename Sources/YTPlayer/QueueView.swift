@@ -89,7 +89,7 @@ struct QueueView: View {
                         }
                     case .history:
                         ForEach(model.history.items) { item in
-                            ListRow(request: item.request, title: item.title, played: false, current: false, play: { model.play(item.request) })
+                            ListRow(request: item.request, title: item.title, play: { model.play(item.request) })
                         }
                     }
                 }
@@ -131,14 +131,12 @@ struct QueueView: View {
 struct ListRow: View {
     let request: VideoRequest
     let title: TitleState
-    let played: Bool
-    let current: Bool
+    var played = false
+    var current = false
     let play: () -> Void
     var remove: (() -> Void)? = nil
 
-    private var found: VideoTitle? {
-        if case .found(let title) = title { title } else { nil }
-    }
+    private var found: VideoTitle? { title.found }
 
     var body: some View {
         let name = found?.title ?? request.id

@@ -60,7 +60,7 @@ final class PlayerModel {
         if let url = arguments["url"] as? String, let request = YouTubeURL.parse(url) {
             start(request)
             if smokeTest, let text = arguments["smokeTitle"] as? String, let title = TitleLookup.clean(text, limit: TitleLookup.maxTitle) {
-                history.resolvePending(request.id, as: .found(VideoTitle(title: title, author: nil)))
+                resolve(request.id, as: .found(VideoTitle(title: title, author: nil)))
             }
         } else if smokeTest {
             fail("-smokeTest needs a valid -url.")
@@ -116,9 +116,9 @@ final class PlayerModel {
         clearOffer()
     }
 
-    func play(_ request: VideoRequest) {
+    func play(_ request: VideoRequest, item: QueueItem.ID? = nil) {
         panelOpen = false
-        start(request)
+        start(request, item: item)
     }
 
     /// False only when the queue is full and no played row can be dropped. Never starts playback.
@@ -130,9 +130,7 @@ final class PlayerModel {
         }
         if let dropped = added.dropped { Log.event("queue drop id=\(dropped.request.id)") }
         Log.event("queue add id=\(request.id) count=\(queue.items.count)")
-        if let title = knownTitle(request.id) { resolve(request.id, as: .found(title)) }
-        dropUnneededLookup()
-        lookUpNextTitle()
+        rowsChanged(adding: request.id)
         return true
     }
 
@@ -189,8 +187,7 @@ final class PlayerModel {
     private func playItem(_ item: QueueItem?, reason: String) {
         guard let item else { return }
         Log.event("queue play id=\(item.request.id) reason=\(reason)")
-        panelOpen = false
-        start(item.request, item: item.id)
+        play(item.request, item: item.id)
     }
 
     private func start(_ request: VideoRequest, item: QueueItem.ID? = nil) {
@@ -199,7 +196,12 @@ final class PlayerModel {
         phase = .playing(Play(request: request, serial: plays, item: item))
         history.record(request)
         Log.event("history add id=\(request.id) count=\(history.items.count)")
-        if let title = knownTitle(request.id) { resolve(request.id, as: .found(title)) }
+        rowsChanged(adding: request.id)
+    }
+
+    /// After a row of `id` was added and another may have gone: copies a known title, then lets the worker drop or start a lookup.
+    private func rowsChanged(adding id: String) {
+        if let title = knownTitle(id) { resolve(id, as: .found(title)) }
         dropUnneededLookup()
         lookUpNextTitle()
     }
