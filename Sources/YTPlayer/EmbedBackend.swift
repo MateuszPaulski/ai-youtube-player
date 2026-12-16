@@ -1,0 +1,169 @@
+import AppKit
+import WebKit
+
+@MainActor
+final class EmbedBackend: NSObject, PlayerBackend, WKScriptMessageHandler, WKNavigationDelegate, WKUIDelegate {
+    private static let stateNames = [-1: "UNSTARTED", 0: "ENDED", 1: "PLAYING", 2: "PAUSED", 3: "BUFFERING", 5: "CUED"]
+
+    let state = PlaybackState()
+    var onEvent: (@MainActor (PlayerEvent) -> Void)?
+    var view: NSView { webView }
+    private let webView: WKWebView
+    private let origin = "https://" + (Bundle.main.bundleIdentifier ?? "local.yt-player.YTPlayer").lowercased()
+    private var iframeFact: (iframe: Bool, controls: String)?
+    /// Poll replies from before a seek lands would move the slider back, so they are ignored until one is near the target or the deadline passes.
+    private var pendingSeek: (target: Double, deadline: Date)?
+
+    override init() {
+        let config = WKWebViewConfiguration()
+        config.mediaTypesRequiringUserActionForPlayback = []
+        config.preferences.isElementFullscreenEnabled = false
+        config.preferences.javaScriptCanOpenWindowsAutomatically = false
+        webView = WKWebView(frame: .zero, configuration: config)
+        webView.underPageBackgroundColor = .black
+        super.init()
+        config.userContentController.add(self, name: "player")
+        webView.navigationDelegate = self
+        webView.uiDelegate = self
+    }
+
+    func load(_ start: PlayerStart) {
+        webView.loadHTMLString(Self.html(for: start.request, origin: origin, muted: start.muted), baseURL: URL(string: origin + "/"))
+    }
+
+    func play() {
+        state.isPlaying = true
+        run("ytp.playVideo()")
+    }
+
+    func pause() {
+        state.isPlaying = false
+        run("ytp.pauseVideo()")
+    }
+
+    func seek(to seconds: Double) {
+        guard seconds.isFinite else { return }
+        state.currentTime = seconds
+        pendingSeek = (seconds, Date().addingTimeInterval(3))
+        run("ytp.seekTo(\(String(format: "%.3f", max(0, seconds))),true)")
+    }
+
+    func setVolume(_ volume: Double) {
+        guard volume.isFinite else { return }
+        state.volume = (min(max(volume, 0), 1) * 100).rounded() / 100
+        run("ytp.setVolume(\(Int((state.volume * 100).rounded())))")
+    }
+
+    func setMuted(_ muted: Bool) {
+        state.isMuted = muted
+        run(muted ? "ytp.mute()" : "ytp.unMute()")
+    }
+
+    func smokeFacts() async -> (lines: [String], ok: Bool) {
+        // The fact is posted from onReady, so it is normally here already.
+        for _ in 0..<60 where iframeFact == nil { try? await Task.sleep(for: .milliseconds(50)) }
+        guard let fact = iframeFact else { return (["embed facts missing"], false) }
+        return (["embed controls=\(fact.controls) iframe=\(fact.iframe)"], fact.iframe && fact.controls == "0")
+    }
+
+    func tearDown() {
+        onEvent = nil
+        webView.configuration.userContentController.removeScriptMessageHandler(forName: "player")
+        webView.pauseAllMediaPlayback {}
+        webView.stopLoading()
+    }
+
+    private func run(_ script: String) {
+        webView.evaluateJavaScript(script, completionHandler: nil)
+    }
+
+    func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
+        guard message.frameInfo.isMainFrame,
+              let body = message.body as? [String: Any], let event = body["event"] as? String else { return }
+        let data = body["data"] as? Int
+        switch event {
+        case "state":
+            let code = data ?? -2
+            state.isPlaying = code == 1 || code == 3
+            state.isPaused = code == 0 || code == 2
+            state.isMuted = body["muted"] as? Bool ?? false
+            onEvent?(.state(Self.stateNames[code] ?? String(code)))
+        case "error":
+            let code = data ?? -1
+            Log.event("error=\(code)")
+            onEvent?(.failed(Self.message(forErrorCode: code)))
+        case "ready":
+            state.isLoading = false
+            state.volume = (body["v"] as? Double ?? 100) / 100
+            onEvent?(.ready)
+        case "time":
+            let time = body["t"] as? Double ?? 0
+            if let pending = pendingSeek {
+                guard abs(time - pending.target) <= 1.5 || Date() >= pending.deadline else { return }
+                pendingSeek = nil
+            }
+            state.currentTime = time
+            state.duration = body["d"] as? Double ?? 0
+        case "fact":
+            iframeFact = (body["iframe"] as? Bool ?? false, body["controls"] as? String ?? "")
+        case "apiLoadError", "jsError":
+            let text = (body["data"] as? String ?? "").replacingOccurrences(of: "\n", with: " ").replacingOccurrences(of: "\r", with: " ")
+            Log.event("event=\(event) data=\(text.prefix(200))")
+        default:
+            break
+        }
+    }
+
+    private static func message(forErrorCode code: Int) -> String {
+        switch code {
+        case 2, 100, 101, 150, 152: "This video can't be played here (not found, or embedding is disabled)."
+        default: "Player error \(code)."
+        }
+    }
+
+    func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction) async -> WKNavigationActionPolicy {
+        guard action.targetFrame?.isMainFrame ?? true, let url = action.request.url else { return .allow }
+        if url.absoluteString == origin + "/" { return .allow }
+        if action.navigationType == .linkActivated { Self.openExternally(url) }
+        return .cancel
+    }
+
+    func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration, for action: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
+        if let url = action.request.url { Self.openExternally(url) }
+        return nil
+    }
+
+    private static func openExternally(_ url: URL) {
+        guard let scheme = url.scheme?.lowercased(), scheme == "http" || scheme == "https" else { return }
+        NSWorkspace.shared.open(url)
+    }
+
+    private static func html(for request: VideoRequest, origin: String, muted: Bool) -> String {
+        """
+        <!doctype html><html><head><meta charset="utf-8">
+        <meta name="referrer" content="strict-origin-when-cross-origin">
+        <style>html,body{margin:0;height:100%;background:#000;overflow:hidden}#p{position:absolute;inset:0;background:#000}</style>
+        </head><body><div id="p"></div>
+        <script>
+        var ytp;
+        function post(o){window.webkit.messageHandlers.player.postMessage(o)}
+        window.onerror=function(m){post({event:"jsError",data:String(m)})};
+        function tick(){post({event:"time",t:Number(ytp.getCurrentTime())||0,d:Number(ytp.getDuration())||0})}
+        function onYouTubeIframeAPIReady(){
+          ytp=new YT.Player('p',{width:'100%',height:'100%',videoId:'\(request.id)',
+            playerVars:{autoplay:1,playsinline:1,controls:0,rel:0,iv_load_policy:3,fs:0,disablekb:1,\(muted ? "mute:1," : "")start:\(request.start),origin:'\(origin)',widget_referrer:'\(origin)'},
+            events:{
+              onReady:function(e){
+                post({event:"ready",v:Number(e.target.getVolume())||0});
+                var f=document.querySelector('iframe'),m=f&&/[?&]controls=([^&]*)/.exec(f.src);
+                post({event:"fact",iframe:!!f,controls:m?m[1]:""});
+                \(muted ? "e.target.mute();" : "")e.target.playVideo();
+                setInterval(tick,250)},
+              onStateChange:function(e){post({event:"state",data:e.data,muted:e.target.isMuted()})},
+              onError:function(e){post({event:"error",data:e.data})}}})}
+        </script>
+        <script src="https://www.youtube.com/iframe_api" onerror="post({event:'apiLoadError'})"></script>
+        </body></html>
+        """
+    }
+}

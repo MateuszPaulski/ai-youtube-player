@@ -2,7 +2,9 @@
 
 Minimal macOS app: paste a YouTube URL, watch the video in a bare player window that can stay on top of other windows.
 
-While a video plays the window has no title bar, only the video. Drag the window from anywhere on the video: press, move a few points and the window follows, while a plain click still reaches YouTube. The bottom 56 pt (YouTube's control bar) is left alone so its seek bar and volume slider keep working. Double-click is YouTube's (full screen), and so are clicks with Ctrl, Opt, Cmd or Shift held. Dragging inside the video itself (for example panning a 360° video) moves the window instead. Resize from the edges (the window keeps 16:9).
+While a video plays the window has no title bar, only the video and our own control bar. YouTube's own control bar is hidden; ours has play/pause, a seek slider with elapsed and total time, and mute with a volume slider. It shows while the video is paused or has ended and whenever the pointer moves over the window, and hides after about 2.5 seconds without movement; while a video is loading or buffering it follows the pointer too, so an ad or consent prompt is not covered. Keys: Space plays or pauses, Left and Right seek 5 seconds, Up and Down change the volume by 10 %. They work anywhere in the window except while typing in the URL field, and not with Cmd, Ctrl or Opt held. Holding Space does not toggle repeatedly. YouTube's own keyboard shortcuts (f, m, k, j, l, digits) are off; these keys replace them.
+
+Drag the window from anywhere on the video: press, move a few points and the window follows, while a plain click still reaches YouTube (so an ad's Skip button and a consent dialog stay clickable once the control bar has hidden). Double-click and clicks with Ctrl, Opt, Cmd or Shift held are YouTube's too. Dragging inside the video itself (for example panning a 360° video) moves the window instead. Resize from the edges (the window keeps 16:9). The last button on our bar switches the window to full screen and back.
 
 ## Clipboard
 
@@ -33,6 +35,20 @@ The menu-bar icon (a play-rectangle symbol) offers Open URL… (brings the windo
 
 `YTPlayer.app/Contents/MacOS/YTPlayer -url "https://youtu.be/dQw4w9WgXcQ"` starts playing straight away. `-alwaysOnTop YES|NO` overrides the stored preference for that run (the menu toggle has no effect during such a run). `-watchClipboard YES|NO` does the same for Watch Clipboard.
 
-`YTPlayer.app/Contents/MacOS/YTPlayer -url <url> -smokeTest YES` is the test launch: it runs invisibly (transparent window, no Dock or menu-bar icon), muted, without ever taking focus and without touching the clipboard, logs a window dump and `smoke ok` on PLAYING and exits 0; any failure, including the app becoming active or terminating early, exits 2, and a run never outlives 30 s.
+`YTPlayer.app/Contents/MacOS/YTPlayer -url <url> -smokeTest YES` is the test launch: it runs invisibly (transparent window, no Dock or menu-bar icon), muted, without ever taking focus and without touching the clipboard. On PLAYING it logs what it checked and `smoke ok` and exits 0; any failure, including the app becoming active or terminating early, exits 2, and a run never outlives 30 s. The lines, in order:
+
+```
+clipboard watch=off
+load id=… start=… player=embed
+ready
+state=…
+state=PLAYING
+embed controls=0 iframe=true
+window titled=… alpha=0.0 policy=prohibited muted=true everActive=false …
+drag monitor=installed hitContent=true hitControls=false
+smoke ok
+```
+
+`embed controls=0 iframe=true` is read back from the embedded player's own address, so a build that failed to hide YouTube's bar fails the run. `hitContent` says a click at the centre of the video would reach the player, `hitControls` that a click on the control bar (forced visible in a smoke run) would not; the run fails if either is wrong.
 
 Videos with embedding disabled by their owner cannot play; see [ADR-0001](docs/adr/0001-youtube-embed-in-wkwebview.md).

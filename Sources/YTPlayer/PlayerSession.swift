@@ -1,0 +1,134 @@
+import AppKit
+import Observation
+
+@MainActor @Observable
+final class PlayerSession {
+    private(set) var backend: (any PlayerBackend)?
+    private(set) var controlsVisible = false
+    /// Set by the host's input monitor; read for the smoke run's dump.
+    @ObservationIgnored var inputMonitorInstalled = false
+    @ObservationIgnored private var model: PlayerModel?
+    @ObservationIgnored private var watchdog: Task<Void, Never>?
+    @ObservationIgnored private var hideTask: Task<Void, Never>?
+    @ObservationIgnored private var smokeStarted = false
+    var smoke: Bool { model?.smokeTest ?? false }
+
+    func start(_ request: VideoRequest, kind: PlayerKind, model: PlayerModel) {
+        tearDown()
+        self.model = model
+        smokeStarted = false
+        let backend = kind.makeBackend()
+        backend.onEvent = { [weak self] in self?.handle($0) }
+        self.backend = backend
+        Log.event("load id=\(request.id) start=\(request.start) player=\(kind.rawValue)")
+        backend.load(PlayerStart(request: request, muted: smoke))
+        watchdog = Task { [weak self] in
+            try? await Task.sleep(for: kind.loadTimeout)
+            guard !Task.isCancelled else { return }
+            Log.event("watchdog")
+            self?.model?.fail("Player failed to load (check network).")
+        }
+    }
+
+    func tearDown() {
+        watchdog?.cancel()
+        watchdog = nil
+        hideTask?.cancel()
+        hideTask = nil
+        controlsVisible = false
+        backend?.tearDown()
+        backend = nil
+    }
+
+    func togglePlay() {
+        guard let backend else { return }
+        if backend.state.isPlaying { backend.pause() } else { backend.play() }
+        pointerMoved()
+    }
+
+    func seek(to seconds: Double) { backend?.seek(to: seconds) }
+
+    func seek(by delta: Double) {
+        guard let state = backend?.state else { return }
+        let end = state.duration > 0 ? state.duration : .infinity
+        seek(to: min(max(state.currentTime + delta, 0), end))
+        pointerMoved()
+    }
+
+    var isFullScreen: Bool { backend?.view.window?.styleMask.contains(.fullScreen) ?? false }
+    func toggleFullScreen() { backend?.view.window?.toggleFullScreen(nil) }
+
+    /// Raising the volume unmutes, whether it comes from a key or the slider.
+    func setVolume(_ volume: Double) {
+        guard let backend else { return }
+        if volume > backend.state.volume, backend.state.isMuted { backend.setMuted(false) }
+        backend.setVolume(volume)
+    }
+    func toggleMute() { backend.map { $0.setMuted(!$0.state.isMuted) } }
+
+    func nudgeVolume(by delta: Double) {
+        guard let backend else { return }
+        setVolume(backend.state.volume + delta)
+        pointerMoved()
+    }
+
+    /// Shows the controls and hides them again after 2.5 s without another call.
+    func pointerMoved() {
+        if !controlsVisible { controlsVisible = true }
+        hideTask?.cancel()
+        hideTask = Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(2500))
+            guard !Task.isCancelled else { return }
+            self?.controlsVisible = false
+        }
+    }
+
+    private func handle(_ event: PlayerEvent) {
+        switch event {
+        case .ready:
+            Log.event("ready")
+            // Once the player is up, a live premiere, consent prompt or pre-roll ad may legitimately delay PLAYING.
+            if !smoke { watchdog?.cancel() }
+        case .state(let name):
+            Log.event("state=\(name)")
+            if name == "PLAYING" { didStartPlaying() }
+        case .failed(let message):
+            watchdog?.cancel()
+            model?.fail(message)
+        }
+    }
+
+    private func didStartPlaying() {
+        watchdog?.cancel()
+        guard smoke, !smokeStarted, let backend else { return }
+        smokeStarted = true
+        Task { await finishSmokeRun(backend) }
+    }
+
+    private func finishSmokeRun(_ backend: any PlayerBackend) async {
+        let facts = await backend.smokeFacts()
+        facts.lines.forEach(Log.event)
+        guard facts.ok else { return fail("smoke check: backend facts") }
+        guard !AppDelegate.everActive else { return fail("smoke run became active") }
+        guard let window = backend.view.window else { return fail("smoke check: no window") }
+        let frame = backend.view.convert(backend.view.bounds, to: nil)
+        let hitContent = backend.view.receivesClick(at: NSPoint(x: frame.midX, y: frame.midY))
+        let hitControls = backend.view.receivesClick(at: NSPoint(x: frame.midX, y: frame.minY + PlayerControls.height / 2))
+        dump(window, muted: backend.state.isMuted, hitContent: hitContent, hitControls: hitControls)
+        guard inputMonitorInstalled, hitContent, !hitControls else { return fail("smoke check: input") }
+        Log.event("smoke ok")
+        exit(0)
+    }
+
+    private func fail(_ message: String) {
+        model?.fail(message)
+    }
+
+    private func dump(_ window: NSWindow, muted: Bool, hitContent: Bool, hitControls: Bool) {
+        let style = window.styleMask
+        let buttonsHidden = [NSWindow.ButtonType.closeButton, .miniaturizeButton, .zoomButton]
+            .allSatisfy { window.standardWindowButton($0)?.isHidden ?? true }
+        Log.event("window titled=\(style.contains(.titled)) resizable=\(style.contains(.resizable)) fullSize=\(style.contains(.fullSizeContentView)) buttonsHidden=\(buttonsHidden) level=\(window.level.rawValue) frame=\(NSStringFromRect(window.frame)) alpha=\(window.alphaValue) policy=\(NSApp.activationPolicy() == .prohibited ? "prohibited" : "other") muted=\(muted) everActive=\(AppDelegate.everActive)")
+        Log.event("drag monitor=\(inputMonitorInstalled ? "installed" : "missing") hitContent=\(hitContent) hitControls=\(hitControls)")
+    }
+}
