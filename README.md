@@ -54,7 +54,7 @@ open -g 'aiytplayer://play?url=aqz-KE-bpKQ&url=jNQXAC9IVRw'
 - Single-quote the whole address, or the shell treats `&` as a command separator.
 - `-g` keeps the app in the background. If the app is not running, `open` starts it. Checked by hand on macOS 27 on 2026-12-16 (macOS 14 to 26 were not run): `open -g` into a running app and into a cold start, for both `add` and `play`, reached the app and the front app never changed.
 
-**Example.** You tell your agent: "queue five videos about sourdough baking in YT Player". The agent searches the web with its own tools, keeps five single-video links, and runs one `open -g 'aiytplayer://add?url=…&url=…'` with them in the order to watch. It then lists the titles it queued. YT Player shows the videos in its queue, with their titles filling in as they are looked up. The command and the queue's behaviour were checked by hand on macOS 27 on 2026-12-16; the agent's web search and the skill were not tried end to end.
+**Example.** You tell your agent: "queue five videos about sourdough baking in YT Player". The agent searches the web with its own tools, keeps five single-video links, takes the video id from each, and runs one `open -g 'aiytplayer://add?url=…&url=…'` with the ids in the order to watch. It then lists the titles it queued. YT Player shows the videos in its queue, with their titles filling in as they are looked up. The command and the queue's behaviour were checked by hand on macOS 27 on 2026-12-16; the agent's web search and the skill were not tried end to end.
 
 **Install the skill.** [`skills/ai-youtube-player/SKILL.md`](skills/ai-youtube-player/SKILL.md) tells an agent how to do this.
 
@@ -66,9 +66,9 @@ open -g 'aiytplayer://play?url=aqz-KE-bpKQ&url=jNQXAC9IVRw'
 - A link takes at most 20 videos (the rest are dropped, and a repeated video counts once per link; the queue itself allows repeats). The queue holds 100, and an address over 8 KiB is ignored whole. A full queue refuses every add, from a link or from the app itself, until rows are removed or the app is quit; the queue is not kept across launches.
 - Values that are not YouTube video links are skipped; a link with no valid video, an unknown action, or anything but a bare `add` or `play` address (a path, user info, a port, a fragment) is ignored. Nothing is read back and nothing confirms success, so `open` cannot tell you what the app skipped.
 - `add` never starts playback, also when the app was idle. While a video plays, the queue continues when it ends; with nothing on screen, click a row (see [Queue](#queue)).
-- `play` replaces the video being watched (it is not added to the queue) and closes the URL and queue view; volume and mute carry over from a video that was on screen. With nothing on screen it starts unmuted at full volume, and with `-g` or a minimised window the sound can play with no window in sight. A second `play` less than 5 seconds after the previous one is treated as `add`.
+- `play` replaces the video being watched (it is not added to the queue) and closes the URL and queue view; volume and mute carry over from a video that was on screen. With nothing on screen it starts unmuted (the native and music players at full volume, the embed at its own level), and with `-g` or a minimised window the sound can play with no window in sight. A `play` less than 5 seconds after the previous `play` link that was honoured is treated as `add`; a paced one does not restart the 5 seconds.
 - The app's own code does nothing to come forward when a link arrives. Whether it comes forward is up to the caller: `-g` keeps it in the background, while `open` without `-g`, or a link clicked in another app, lets macOS bring it forward. A foreign `https://` address handed to the app with `open -a` is logged as ignored and changes nothing (checked on macOS 27).
-- **Switching links off.** The "Allow Links from Other Apps" item in the Edit menu and in the menu-bar icon's menu (on by default) makes the app ignore every link. Quitting the app does not stop links: the next one starts it again. The switch does.
+- **Switching links off.** The "Allow Links from Other Apps" item in the Edit menu and in the menu-bar icon's menu (on by default) makes the app ignore every link. Quitting the app does not stop links: the next one starts it again. The switch does, but with it off a link can still start the app or bring it forward.
 - Links clicked in other apps (mail, chat, a terminal) may open without any prompt, and browsers may remember the choice per site. This was not tested.
 - Smoke runs ignore links from other apps.
 
@@ -112,9 +112,9 @@ Anything else shows "Not a YouTube URL".
 | Where | Item |
 | --- | --- |
 | File | Open URL… (Cmd+L) shows the URL field and the queue: over the video while one plays (the video keeps playing), otherwise in the window. Brings the window to the front. |
-| Edit | Watch Clipboard (on by default, remembered). |
+| Edit | Watch Clipboard and Allow Links from Other Apps (both on by default, remembered). |
 | Window | Always on Top (Opt+Cmd+T, off by default, remembered); Player. |
-| Menu-bar icon | Open URL…, Always on Top, Player, Watch Clipboard, Quit YT Player. |
+| Menu-bar icon | Open URL…, Always on Top, Player, Watch Clipboard, Allow Links from Other Apps, Quit YT Player. |
 
 ### Keyboard
 
@@ -180,7 +180,7 @@ YouTube's player script (about 2.7 MB), and whatever else YouTube marks cacheabl
 
 **Clipboard.** The app polls the pasteboard's change count once a second, which reads no content. Only after the count has changed does it look at the text, and only if the text turns out to be a YouTube link is anything offered. On macOS 15.4 and later it first asks the system whether the first item looks like a web address, without reading it, and reads the text only if so. On earlier macOS versions it reads the copied text to check it. Content that password managers and similar apps mark as concealed, transient or auto-generated is never read. Only the parsed video id and start time are kept; the copied text is not stored or sent anywhere.
 
-**Sandbox.** The app runs in the macOS App Sandbox with two entitlements: `com.apple.security.app-sandbox` and `com.apple.security.network.client`. It does not use `allow-jit`. The settings it remembers are Always on Top, Watch Clipboard and the player choice, in the app's user defaults.
+**Sandbox.** The app runs in the macOS App Sandbox with two entitlements: `com.apple.security.app-sandbox` and `com.apple.security.network.client`. It does not use `allow-jit`. The settings it remembers are Always on Top, Watch Clipboard, Allow Links from Other Apps and the player choice, in the app's user defaults.
 
 The log lines described under [Development](#development) go to the unified log and standard output on your Mac. They contain video ids, including those of queued links, not clipboard text or titles.
 

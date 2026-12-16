@@ -5,7 +5,7 @@ description: Queue or play YouTube videos in the YT Player app on this Mac. Use 
 
 # AI YouTube Player
 
-The app does no searching. You find the videos with your own tools and push the links with one shell command.
+The app does no searching. You find the videos with your own tools and push their ids with one shell command.
 
 ## Find
 - Use your own web search. Default to 5 videos unless the user gives a number.
@@ -25,7 +25,7 @@ The app does no searching. You find the videos with your own tools and push the 
 ## Limits
 - 20 videos per call (extras are dropped; a repeated video counts once per call), 100 in the queue, 8 KiB per address (a longer one is ignored whole). Values that are not YouTube video links are skipped silently.
 - The user can switch links off in the app's menu ("Allow Links from Other Apps"); then nothing happens and nothing reports it.
-- A second `play` within 5 seconds of the previous one is treated as `add`.
+- A `play` within 5 seconds of the previous `play` that was honoured is treated as `add`; a paced one does not restart the 5 seconds.
 - One-way: the app sends no reply, so `open` cannot tell you whether a value was skipped, and nothing reads the queue back.
 - `add` never starts playback by itself. While a video plays, the queue continues on its own when it ends. With nothing on screen the user clicks a row; after a video has already ended they press Next. Use `play` if the user wants to watch now.
 - If `open` reports that no application can open the URL, YT Player is not installed on this Mac, or the installed copy has no link support.
