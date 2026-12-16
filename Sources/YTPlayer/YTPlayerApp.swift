@@ -5,7 +5,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     @MainActor static var everActive = false
 
     func applicationWillFinishLaunching(_ notification: Notification) {
-        // YouTubeKit downloads YouTube's player script (about 2.7 MB, cacheable) through URLSession.shared at most once per app run per script address, for native and music alike; the default 20 MB disk cache refuses an entry that size, so a later launch could not reuse it.
+        // YouTubeKit downloads YouTube's player script (about 2.7 MB, cacheable) through URLSession.shared normally once per app run per script address, for native and music alike; the default 20 MB disk cache refuses an entry that size, so a later launch could not reuse it.
         URLCache.shared = URLCache(memoryCapacity: 16 << 20, diskCapacity: 128 << 20)
         guard PlayerModel.smokeTestRequested else { return }
         NSApp.setActivationPolicy(.prohibited)

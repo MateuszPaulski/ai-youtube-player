@@ -34,7 +34,7 @@ It is written in SwiftUI and AppKit. It has three players that you can switch be
 
 The native and music players are trials (ADR-0003 and ADR-0004 have the status "proposed"). Either may be removed later.
 
-Switch players with **Player** in the Window menu or in the menu-bar icon's menu. The choice is remembered. Switching while a video plays restarts it in the other player at about the same position, with the same volume and mute; a video within a second of its end restarts from the link's start time instead, and nothing carries over (position, volume, mute) if the old player had not finished loading. When a start fails, whether by the time limits in the table or for another reason, the app shows the error and returns to the URL view; the queue is kept and nothing in it starts; the time-limit message is "Player failed to load (check network)." The same control bar and keys work in all three players.
+Switch players with **Player** in the Window menu or in the menu-bar icon's menu. The choice is remembered. Switching while a video plays restarts it in the other player at about the same position, with the same volume and mute; a video within a second of its end restarts from the link's start time instead, and the position does not carry over if the old player had not finished loading (volume and mute still do). When a start fails, whether by the time limits in the table or for another reason, the app shows the error and returns to the URL view; the queue is kept and nothing in it starts; the time-limit message is "Player failed to load (check network)." The same control bar and keys work in all three players.
 
 In the native and music players a click on the video toggles play/pause. In the embed the click goes to YouTube's page.
 
@@ -94,7 +94,7 @@ Anything else shows "Not a YouTube URL".
 | Opt+Cmd+T | Toggle Always on Top. |
 | Cmd+W, Cmd+Q | Close the window, quit. Closing the window quits the app. |
 
-The playback keys work anywhere in the window except while you type in the URL field, and not with Cmd, Ctrl or Opt held. YouTube's own shortcuts (f, m, k, j, l, digits) are off in the embed; these keys replace them.
+The playback keys work anywhere in the window except while you type in the URL field, while the URL and queue view is open over the video, and not with Cmd, Ctrl or Opt held. YouTube's own shortcuts (f, m, k, j, l, digits) are off in the embed; these keys replace them.
 
 ### The window
 
@@ -110,14 +110,14 @@ The playback keys work anywhere in the window except while you type in the URL f
 - **Play** starts a link now. **Add to Queue** (Cmd+Return) puts it at the end of the list below the URL field. The clipboard offer has the same two buttons.
 - A click on a queued row plays it now, and it leaves the queue. The x on a row removes it.
 - The order is the order added. There is no reordering, the same video can be queued twice, and the queue holds 100 items at most.
-- When a video ends, the first queued item starts. This never happens after a failure: the app returns to the URL view, the queue is kept and nothing in it starts. **Next** in the control bar, shown while the queue has items, starts the first item at once.
-- Adding never starts playback. With nothing playing, or after the last video has ended, click a row (or press Next).
+- When a video ends, the first queued item starts. This never happens after a failure: the app returns to the URL view, the queue is kept and nothing in it starts (a queued item that fails to load has already left the queue). **Next** in the control bar, shown while the queue has items, starts the first item at once.
+- Adding never starts playback. With nothing playing, click a row. After a video has ended, click a row or press Next.
 - Volume and mute carry over from one video to the next while a video stays on screen.
 - The queue is in memory only and is gone when you quit.
 
 ### Clipboard offer
 
-With Watch Clipboard on, the app notices a YouTube video link that you copy while it is running and shows "Copied video" with Play, Add to Queue and Dismiss at the top of the window. Only links copied after the watch started count, and nothing plays or is queued until you press a button. Dismiss, Esc (only while the YT Player window is focused) or 8 seconds close the offer. A bare video id, text that contains more than a link, text over 2048 bytes and the video that is already playing are not offered. The window is raised without taking focus, so typing elsewhere is not interrupted; for the same reason Esc does nothing until you click the window. Switching the watch off stops all clipboard checks.
+With Watch Clipboard on, the app notices a YouTube video link that you copy while it is running and shows "Copied video" with Play, Add to Queue and Dismiss at the top of the window, or at the bottom while the URL and queue view is showing. If the queue is full, Add to Queue leaves the offer up. Only links copied after the watch started count, and nothing plays or is queued until you press a button. Dismiss, Esc (only while the YT Player window is focused) or 8 seconds close the offer. A bare video id, text that contains more than a link, text over 2048 bytes and the video that is already playing are not offered. The window is raised without taking focus, so typing elsewhere is not interrupted; for the same reason Esc does nothing until you click the window. Switching the watch off stops all clipboard checks.
 
 Reading the copied text can make macOS ask whether YT Player may paste from other apps. Allow it, or turn Watch Clipboard off.
 
@@ -128,10 +128,10 @@ The app has no telemetry and no analytics, and it talks to no server of its own.
 | Player | Network |
 | --- | --- |
 | Embed | A web view loads YouTube's IFrame player (`https://www.youtube.com/iframe_api`) and the player's own requests. What YouTube's player does is up to YouTube, as in any page that embeds it. |
-| Native | YouTubeKit reads the video's page and the HLS manifest address from your Mac, then the app plays the stream directly from YouTube. The library downloads YouTube's player script (once per app run at most, from the URL cache while it is fresh) and reads a number out of it. The script is executed, in JavaScriptCore inside the app, only on the fallback for a video with no manifest, which reads the full stream list. |
+| Native | YouTubeKit reads the video's page and the HLS manifest address from your Mac, then the app plays the stream directly from YouTube. The library downloads YouTube's player script (normally once per app run, from the URL cache while it is fresh) and reads a number out of it. The script is executed, in JavaScriptCore inside the app, only on the fallback for a video with no manifest, which reads the full stream list. |
 | Music | YouTubeKit reads the full stream list for the audio-only stream. It downloads YouTube's player script as above and runs it in JavaScriptCore inside the app on every start. The app then makes ranged requests (1 MiB each, about three at a time) to the audio stream's address at YouTube's media servers. |
 
-**Titles.** Each link added to the queue sends one request to `https://www.youtube.com/oembed` with the video's address, for its title and channel name: no cookies, no cache, redirects refused, at most 16 KiB read, one at a time, never retried. Play sends none. A video that is private or cannot be embedded keeps showing its id.
+**Titles.** Each link added to the queue sends at most one request to `https://www.youtube.com/oembed` with the video's address, for its title and channel name (none if the item leaves the queue before its turn). The request carries the system's default headers (User-Agent with the app name and version, Accept-Language) and no cookies. There is no cache, redirects are refused, the reply is used only up to 16 KiB (a little more may arrive before the read stops), requests go one at a time and are never retried. Play sends none. A video that is private or cannot be embedded keeps showing its id.
 
 Both extraction modes run locally. YouTubeKit's remote mode, which sends video ids to a third-party server, is never used.
 
@@ -143,7 +143,7 @@ YouTube's player script (about 2.7 MB), and whatever else YouTube marks cacheabl
 
 **Sandbox.** The app runs in the macOS App Sandbox with two entitlements: `com.apple.security.app-sandbox` and `com.apple.security.network.client`. It does not use `allow-jit`. The settings it remembers are Always on Top, Watch Clipboard and the player choice, in the app's user defaults.
 
-The log lines described under [Development](#development) go to the unified log and standard output on your Mac. They contain video ids, not clipboard text.
+The log lines described under [Development](#development) go to the unified log and standard output on your Mac. They contain video ids, including those of queued links, not clipboard text or titles.
 
 ## How it works
 

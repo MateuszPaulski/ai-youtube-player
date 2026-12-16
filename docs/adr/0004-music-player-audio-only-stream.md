@@ -31,4 +31,4 @@ A third player, `MusicBackend`, next to `embed` and `native`, behind the same `P
 
 ## Correction (2026-12-16)
 
-The first point of the Decision says the library downloads YouTube's player script on every music start and that the native player does this only on its fallback. In the pinned YouTubeKit the script is downloaded through `URLSession.shared` at most once per app run per script address, for the native and the music player alike, and the URL cache can serve it to a later launch. The native player reads a number from it on the HLS path and executes it only on the 360p fallback; the music player executes it on every start.
+The first point of the Decision says the library downloads YouTube's player script on every music start and that the native player does this only on its fallback. In the pinned YouTubeKit the script is downloaded through `URLSession.shared` normally once per app run per script address, for the native and the music player alike, and the URL cache can serve it to a later launch. The native player reads a number from it on the HLS path and executes it only on the 360p fallback; the music player executes it on every start.

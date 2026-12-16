@@ -14,7 +14,7 @@ final class PlayerModel {
         return (arguments["smokeTest"] as? String).map { NSString(string: $0).boolValue } ?? false
     }
 
-    /// Only a typed URL reaches `.playing` while an offer may be showing; `didSet` clears the offer for that video.
+    /// Every start reaches `.playing` here (a typed or copied link, a queued item, Next, an auto-advance); `didSet` clears the offer for that video.
     var phase: Phase = .input(error: nil) {
         didSet {
             if case .playing(let play) = phase, play.request.id == clipboardOffer?.id { dismissOffer(reason: "playing") }
