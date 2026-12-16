@@ -29,7 +29,7 @@ There is no notarised download. The app is signed ad hoc and is meant to be buil
 
 ## Install the agent skill
 
-The app does no searching. Your agent finds the videos with its own tools and hands their ids to the app; the skill ([`SKILL.md`](plugin/skills/ai-youtube-player/SKILL.md)) tells it how. The app must be built and running separately. In Claude Code:
+The app does no searching. Your agent finds the videos with its own tools and hands their ids to the app; the skill ([`SKILL.md`](plugin/skills/ai-youtube-player/SKILL.md)) tells it how. The app itself is built and installed separately (see above). In Claude Code:
 
 ```
 /plugin marketplace add MateuszPaulski/ai-youtube-player
@@ -49,6 +49,6 @@ open -g 'aiytplayer://play?url=ID1&url=ID2'   # play the first, queue the rest
 
 ## More
 
-The native and music players depend on stream extraction, which YouTube can break or refuse at any time; the embed is the default and the dependable one. Decisions and details are in [ADR.md](ADR.md) and `docs/adr/`; a test build must not claim the real `aiytplayer` scheme, see [ADR-0005](docs/adr/0005-control-through-aiytplayer-url-scheme.md).
+The native and music players depend on stream extraction, which YouTube can break or refuse at any time; the embed is the default and the dependable one. Building, testing and the rules for test builds are in [docs/development.md](docs/development.md); decisions are in [ADR.md](ADR.md).
 
 MIT. See [LICENSE](LICENSE); third-party licences are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). This project is not affiliated with, endorsed by or sponsored by YouTube or Google.

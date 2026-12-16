@@ -1,0 +1,109 @@
+# Development
+
+A plain `scripts/build-app.sh` builds an app that claims the `aiytplayer` scheme. Build a throwaway or test copy only with `scripts/build-app.sh YTP_URL_SCHEME=aiytplayer-dbg PRODUCT_BUNDLE_IDENTIFIER=local.yt-player.YTPlayer.dbg`, and in a separate checkout or worktree: the script always writes to `build/Build/Products/Release/YTPlayer.app`, so a test build there replaces the app that answers real links. The script prints the scheme the built app claims, so a wrong build is visible.
+
+## Tests
+
+```sh
+xcodegen generate
+xcodebuild -project YTPlayer.xcodeproj -scheme YTPlayerTests -destination 'platform=macOS,arch=arm64' -derivedDataPath build test
+```
+
+The unit tests cover the pure parts: the URL parser, agent links, the queue and its auto-advance rule, title parsing, drag decisions, clipboard decisions, key commands, control-bar visibility, player kinds, playback rules, time formatting, stream-address helpers, byte ranges and the spectrum.
+
+## Launch arguments
+
+`YTPlayer.app/Contents/MacOS/YTPlayer -url "https://youtu.be/dQw4w9WgXcQ"` starts playing straight away.
+
+- `-alwaysOnTop YES|NO` overrides the stored preference for that run (the menu toggle has no effect during such a run).
+- `-watchClipboard YES|NO` does the same for Watch Clipboard.
+- `-player embed|native|music` does the same for the Player menu. An unknown value plays in the embed; in a smoke run it fails.
+
+## Smoke run
+
+`YTPlayer.app/Contents/MacOS/YTPlayer -url <url> -smokeTest YES` is the hidden test launch. It runs invisibly (transparent window, no Dock or menu-bar icon), muted, without ever taking focus and without touching the clipboard. On PLAYING it logs what it checked and `smoke ok` and exits 0. Any failure, including the app becoming active or terminating early, exits 2, and a run never outlives 30 seconds. The lines, in order:
+
+```
+clipboard watch=off
+load id=… start=… player=embed
+ready
+state=…
+state=PLAYING
+embed controls=0 iframe=true
+window titled=… resizable=… fullSize=… buttonsHidden=… level=… frame=… alpha=0.0 policy=prohibited muted=true everActive=false
+drag monitor=installed hitContent=true hitControls=false hitBack=false
+teardown ok
+smoke ok
+```
+
+`teardown ok` comes after the player has been torn down as it is when you switch players, followed by a 300 ms wait for cancellations and callbacks to land; a crash there fails the run. `embed controls=0 iframe=true` is read back from the embedded player's own address, so a build that failed to hide YouTube's bar fails the run. `hitContent` says a click at the centre of the video would reach the player, `hitControls` that a click on the control bar (forced visible in a smoke run) would not; `hitBack` that a click on the back button's spot would not either; the run fails if any of the three is wrong.
+
+<details>
+<summary>Native run (<code>-player native</code>)</summary>
+
+The run loads the video's stream instead of the embed and, besides the lines above, logs the following in place of the `embed controls=0 iframe=true` line:
+
+```
+load id=… start=… player=native
+extract took=…s source=hls
+state=BUFFERING
+ready
+state=PLAYING
+native source=hls size=…x… duration=…
+```
+
+It waits up to 3 s for the picture to have a size and fails unless the video is playing. The player is silent (volume 0) and a run never activates the app, as in the embed. In a smoke run the player comes from `-player` alone (the embed without it), never from the menu's stored choice. A native run reads one video's page and stream address from YouTube, so keep such runs few; YouTube may bot-check an address that asks too often. `-player bogus` exits 2 at once.
+
+</details>
+
+<details>
+<summary>Music run (<code>-player music</code>)</summary>
+
+The run reads the audio-only stream instead and logs, in place of the `embed controls` line:
+
+```
+load id=… start=… player=music
+extract took=…s source=itag140
+state=BUFFERING
+music ready after=…s fetched=…/…MB chunks=… slowest=…s first=206 redirected=… open=…
+ready
+state=PLAYING
+music source=itag140 duration=… avDuration=… clock=1.00x rate=44100 taps=… peak=… bar=… bars=28 tallest=… time=…
+```
+
+It fails unless audio samples reached the tap (`taps`, `peak`), the bars were drawn above their 2 pt baseline (`tallest`, in points, from one frame of the same render step the display link runs), the player is playing and its clock runs at about real time. `chunks` in the `music ready` line counts the HTTP requests, each a 1 MiB range of the file (the whole track is downloaded: three chunks at a time in the background, plus any chunk the player is waiting for), and `open` the reads AVPlayer made to the end of the file. `avDuration` is what AVPlayer reports, `duration` what the app uses. Like a native run, it reads from YouTube, so keep such runs few.
+
+</details>
+
+## Testing the music player offline
+
+`-musicSource http://127.0.0.1:<port>/<file>?dur=<seconds>` (smoke runs only; the host must be `127.0.0.1` or `localhost`) plays a local file instead and never reads YouTube. It prints `extract skipped: -musicSource` and `source=local`, and anything else fails the run at once. `-url` is still needed but is not fetched.
+
+`scripts/range-server.py` serves the file on `127.0.0.1` and answers Range requests, which `python3 -m http.server` does not. Its other options are `--redirect-first`, `--redirect-to URL`, `--status-after N CODE`, `--bounded-rate` and `--open-rate`. It logs every request to stderr.
+
+```sh
+ffmpeg -f lavfi -i "sine=frequency=1100:sample_rate=44100:duration=600" -c:a aac -b:a 128k -movflags +dash+global_sidx tone.m4a
+python3 -I scripts/range-server.py --file tone.m4a --port 8765
+```
+
+This file has an index, so AVPlayer is ready after two reads. The real streams have none, and AVPlayer reads them whole first; `-movflags +frag_keyframe+empty_moov+default_base_moof -frag_duration 5000000` (in place of `+dash+global_sidx`) reproduces that. `*.m4a` files are ignored by git.
+
+`-openURL <aiytplayer://…>` (smoke runs only) runs a link through the same parser and model path as a link from another app, so a run checks the advance: an `add` link queues one item. With an 8-second tone (`duration=8` in the ffmpeg line above) served on port 8765, both videos play that one file:
+
+```sh
+YTPlayer.app/Contents/MacOS/YTPlayer -url "https://youtu.be/aqz-KE-bpKQ" -player music -musicSource "http://127.0.0.1:8765/tone8.m4a?dur=8" -openURL "aiytplayer://add?url=https%3A%2F%2Fyoutu.be%2FjNQXAC9IVRw" -smokeTest YES
+```
+
+The first start logs `smoke waits for the queue` instead of finishing, then `queue play id=… reason=ended` and a second `load`; the run ends at the first start that finds nothing queued. A link that holds no YouTube video, or names an action other than `add` or `play`, exits 2 with `failed: -openURL needs an add or play link with a YouTube video.` A run makes no title lookups.
+
+## Package pin
+
+YouTubeKit is pinned by commit (the 0.4.12 tag) in `project.yml`. `scripts/check-packages.sh` fails if the resolved checkout is any other commit. `scripts/build-app.sh` and CI run it.
+
+## CI
+
+[`.github/workflows/ci.yml`](../.github/workflows/ci.yml) runs on pushes to `main` and on pull requests. On a hosted macOS runner with Xcode 27.2 it installs XcodeGen, generates the project, runs the unit tests and builds the app with `scripts/build-app.sh`.
+
+## Contributing
+
+Issues and pull requests are welcome. Before opening a pull request, run the unit tests and build the app as described under [Development](#development), with the override line if the build is a test copy; CI runs the same two steps on the plain configuration. When the skill text changes, raise `version` in `plugin/.claude-plugin/plugin.json`, otherwise installed copies do not update. Record a hard-to-reverse decision as an ADR in `docs/adr/` and add it to the index in [ADR.md](../ADR.md).
