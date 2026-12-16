@@ -23,6 +23,11 @@ final class PlayerModel {
     var clipboardOffer: VideoRequest?
     private(set) var queue = PlayQueue()
     private(set) var history = PlayHistory()
+    /// The on-screen video's title from its History row: nil until looked up, nil again after History is cleared. Never logged.
+    var nowPlayingTitle: VideoTitle? {
+        guard case .playing(let play) = phase else { return nil }
+        return history.title(for: play.request.id)
+    }
     /// The queue row the video on screen came from; nil for a direct start or with nothing on screen.
     var currentItem: QueueItem.ID? { if case .playing(let play) = phase { play.item } else { nil } }
     /// Read only while `.playing`; every user play sets it to false, so no stale `true` survives a trip through `.input`.
@@ -39,7 +44,7 @@ final class PlayerModel {
     @ObservationIgnored private var lookupsStopped = false
     private static let lookupGap = Duration.milliseconds(750)
 
-    /// Read from the argument domain only, so a stored default can't change a normal launch: `-url <string> -smokeTest YES`. `-openURL <aiytplayer://…>` (smoke runs only) runs a link through the same parser and model path as one from another app, so the run can check the advance.
+    /// Read from the argument domain only, so a stored default can't change a normal launch: `-url <string> -smokeTest YES`. `-openURL <aiytplayer://…>` (smoke runs only) runs a link through the same parser and model path as one from another app, so the run can check the advance. `-smokeTitle <text>` (smoke runs only) gives the first video a title, since smoke runs look none up and the label could not be checked otherwise.
     init() {
         let arguments = UserDefaults.standard.volatileDomain(forName: UserDefaults.argumentDomain)
         smokeTest = Self.smokeTestRequested
@@ -54,6 +59,9 @@ final class PlayerModel {
         }
         if let url = arguments["url"] as? String, let request = YouTubeURL.parse(url) {
             start(request)
+            if smokeTest, let text = arguments["smokeTitle"] as? String, let title = TitleLookup.clean(text, limit: TitleLookup.maxTitle) {
+                history.resolvePending(request.id, as: .found(VideoTitle(title: title, author: nil)))
+            }
         } else if smokeTest {
             fail("-smokeTest needs a valid -url.")
         }

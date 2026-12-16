@@ -22,6 +22,10 @@ final class PlayerKindTests: XCTestCase {
         XCTAssertTrue(PlayerKind.allCases.allSatisfy { $0.layout == .video })
     }
 
+    func testOnlyNativeAndMusicShowTitle() {
+        XCTAssertEqual(PlayerKind.allCases.filter(\.showsTitle), [.native, .music])
+    }
+
     func testLoadTimeouts() {
         XCTAssertEqual(PlayerKind.embed.loadTimeout, .seconds(15))
         XCTAssertEqual(PlayerKind.native.loadTimeout, .seconds(20))
