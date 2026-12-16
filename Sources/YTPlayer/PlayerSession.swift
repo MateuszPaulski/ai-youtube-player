@@ -126,7 +126,7 @@ final class PlayerSession {
     private func didStartPlaying() {
         watchdog?.cancel()
         guard smoke, !smokeStarted, let backend else { return }
-        // A smoke run with `-queue` ends on the first start with nothing queued, after the advance.
+        // A smoke run with `-openURL` ends on the first start with nothing queued, after the advance.
         guard model?.queue.items.isEmpty ?? true else { return Log.event("smoke waits for the queue") }
         smokeStarted = true
         Task { await finishSmokeRun(backend) }

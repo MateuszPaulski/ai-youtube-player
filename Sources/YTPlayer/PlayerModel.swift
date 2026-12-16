@@ -14,7 +14,7 @@ final class PlayerModel {
         return (arguments["smokeTest"] as? String).map { NSString(string: $0).boolValue } ?? false
     }
 
-    /// Every start reaches `.playing` here (a typed or copied link, a queued item, Next, an auto-advance); `didSet` clears the offer for that video.
+    /// Every start reaches `.playing` here (a typed or copied link, a pushed link, a queued item, Next, an auto-advance); `didSet` clears the offer for that video.
     var phase: Phase = .input(error: nil) {
         didSet {
             if case .playing(let play) = phase, play.request.id == clipboardOffer?.id { dismissOffer(reason: "playing") }
@@ -30,9 +30,13 @@ final class PlayerModel {
     let clipboard = ClipboardWatcher()
     @ObservationIgnored private var offerTimeout: Task<Void, Never>?
     @ObservationIgnored private var plays = 0
+    @ObservationIgnored private var lastPlayLink: ContinuousClock.Instant?
     @ObservationIgnored private var lookup: (id: QueueItem.ID, task: Task<Void, Never>)?
+    @ObservationIgnored private var nextLookupAt = ContinuousClock.now
+    @ObservationIgnored private var lookupsStopped = false
+    private static let lookupGap = Duration.milliseconds(750)
 
-    /// Read from the argument domain only, so a stored default can't change a normal launch: `-url <string> -smokeTest YES`. `-queue <url>` (smoke runs only) queues one item, so the run checks the advance.
+    /// Read from the argument domain only, so a stored default can't change a normal launch: `-url <string> -smokeTest YES`. `-openURL <aiytplayer://…>` (smoke runs only) runs a link through the same parser and model path as one from another app, so the run can check the advance.
     init() {
         let arguments = UserDefaults.standard.volatileDomain(forName: UserDefaults.argumentDomain)
         smokeTest = Self.smokeTestRequested
@@ -50,8 +54,8 @@ final class PlayerModel {
         } else if smokeTest {
             fail("-smokeTest needs a valid -url.")
         }
-        if smokeTest, let value = arguments["queue"] as? String {
-            if let request = YouTubeURL.parse(value) { enqueue(request) } else { fail("-queue needs a valid YouTube URL.") }
+        if smokeTest, let value = arguments["openURL"] as? String {
+            if let url = URL(string: value), let command = LinkCommand.parse(url) { open(command) } else { fail("-openURL needs an add or play link with a YouTube video.") }
         }
     }
 
@@ -114,8 +118,23 @@ final class PlayerModel {
             return false
         }
         Log.event("queue add id=\(request.id) count=\(queue.items.count)")
+        queue.copyKnownTitles()
         lookUpNextTitle()
         return true
+    }
+
+    /// `play` starts the first video and queues the rest; `add` only queues. A `play` too soon after the last one counts as `add`. Logs counts, never the link.
+    func open(_ command: LinkCommand) {
+        let now = ContinuousClock.now
+        let action = PlayPacing.action(for: command.action, now: now, lastPlay: lastPlayLink)
+        var requests = command.requests[...]
+        if action == .play, let first = requests.popFirst() {
+            lastPlayLink = now
+            play(first)
+        }
+        var queued = 0
+        for request in requests where enqueue(request) { queued += 1 }
+        Log.event("link \(action == .play ? "play" : "add") queued=\(queued) dropped=\(command.dropped + requests.count - queued)\(action != command.action ? " paced" : "")")
     }
 
     func playQueued(_ id: QueueItem.ID) { playTaken(queue.remove(id), reason: "row") }
@@ -158,13 +177,28 @@ final class PlayerModel {
         phase = .playing(Play(request: request, serial: plays))
     }
 
-    /// One lookup at a time, so bulk adds cannot burst; smoke runs make none.
+    /// One lookup at a time, `lookupGap` apart, and none for a video whose title is already known; smoke runs make none, and nothing is asked again once YouTube has refused.
     private func lookUpNextTitle() {
-        guard !smokeTest, lookup == nil, let item = queue.nextLookup else { return }
+        guard !smokeTest, !lookupsStopped, lookup == nil, let item = queue.nextLookup else { return }
         lookup = (item.id, Task { [weak self] in
-            let title = await TitleLookup.fetch(id: item.request.id)
+            guard let due = self?.nextLookupAt else { return }
+            try? await Task.sleep(until: due, clock: .continuous)
+            guard !Task.isCancelled else { return }
+            self?.nextLookupAt = .now + Self.lookupGap
+            let result = await TitleLookup.fetch(id: item.request.id)
+            self?.nextLookupAt = .now + Self.lookupGap
             guard !Task.isCancelled, let self else { return }
-            queue.setTitle(title.map(TitleState.found) ?? .failed, for: item.id)
+            switch result {
+            case .found(let title):
+                queue.setTitle(.found(title), for: item.id)
+                queue.copyKnownTitles()
+            case .failed:
+                queue.setTitle(.failed, for: item.id)
+            case .refused:
+                queue.setTitle(.failed, for: item.id)
+                lookupsStopped = true
+                Log.event("title lookups stopped: status 429")
+            }
             lookup = nil
             lookUpNextTitle()
         })

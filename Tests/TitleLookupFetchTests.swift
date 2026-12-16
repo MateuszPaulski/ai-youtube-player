@@ -93,7 +93,7 @@ final class TitleLookupFetchTests: XCTestCase {
         let json = #"{"title":"Big Buck Bunny 60fps 4K - Official Blender Foundation Short Film","author_name":"Blender","type":"video","html":"<iframe></iframe>"}"#
         StubProtocol.reset(.init(chunks: [Data(json.utf8)]))
         let title = await TitleLookup.fetch(id: id, session: session())
-        XCTAssertEqual(title, VideoTitle(title: "Big Buck Bunny 60fps 4K - Official Blender Foundation Short Film", author: "Blender"))
+        XCTAssertEqual(title, .found(VideoTitle(title: "Big Buck Bunny 60fps 4K - Official Blender Foundation Short Film", author: "Blender")))
         XCTAssertEqual(StubProtocol.requests, 1)
     }
 
@@ -102,7 +102,7 @@ final class TitleLookupFetchTests: XCTestCase {
         let total = 20 * chunk.count
         StubProtocol.reset(.init(chunks: Array(repeating: chunk, count: 20), chunkDelay: 0.02))
         let title = await TitleLookup.fetch(id: id, session: session())
-        XCTAssertNil(title)
+        XCTAssertEqual(title, .failed)
         let stopped = await StubProtocol.waitUntilStopped()
         XCTAssertTrue(stopped)
         XCTAssertLessThan(StubProtocol.delivered, total)
@@ -111,17 +111,27 @@ final class TitleLookupFetchTests: XCTestCase {
     func testFetchRefusesRedirect() async {
         StubProtocol.reset(.init(status: 302, location: "https://example.com/elsewhere"))
         let title = await TitleLookup.fetch(id: id, session: session())
-        XCTAssertNil(title)
+        XCTAssertEqual(title, .failed)
         XCTAssertEqual(StubProtocol.requests, 1)
     }
 
     func testFetchRejectsWrongTypeAndStatus() async {
         StubProtocol.reset(.init(type: "text/html", chunks: [Data(#"{"title":"T"}"#.utf8)]))
         let wrongType = await TitleLookup.fetch(id: id, session: session())
-        XCTAssertNil(wrongType)
+        XCTAssertEqual(wrongType, .failed)
         StubProtocol.reset(.init(status: 404, chunks: [Data(#"{"title":"T"}"#.utf8)]))
         let notFound = await TitleLookup.fetch(id: id, session: session())
-        XCTAssertNil(notFound)
+        XCTAssertEqual(notFound, .failed)
+    }
+
+    func testFetchReportsRefusalOnlyForTooManyRequests() async {
+        StubProtocol.reset(.init(status: 429, chunks: [Data(#"{"title":"T"}"#.utf8)]))
+        let tooMany = await TitleLookup.fetch(id: id, session: session())
+        XCTAssertEqual(tooMany, .refused)
+        XCTAssertEqual(StubProtocol.requests, 1)
+        StubProtocol.reset(.init(status: 403, chunks: [Data(#"{"title":"T"}"#.utf8)]))
+        let forbidden = await TitleLookup.fetch(id: id, session: session())
+        XCTAssertEqual(forbidden, .failed)
     }
 
     func testFetchReturnsPromptlyWhenCancelledMidBody() async throws {
@@ -133,7 +143,7 @@ final class TitleLookupFetchTests: XCTestCase {
         let started = ContinuousClock.now
         task.cancel()
         let title = await task.value
-        XCTAssertNil(title)
+        XCTAssertEqual(title, .failed)
         XCTAssertLessThan(started.duration(to: .now), .seconds(1))
         let stopped = await StubProtocol.waitUntilStopped()
         XCTAssertTrue(stopped)
