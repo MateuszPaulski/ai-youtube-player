@@ -22,7 +22,7 @@ targets:
     platform: macOS
     sources:
       - path: Sources/YTPlayer
-        excludes: ["*.entitlements"]
+        excludes: ["*.entitlements", "Info.plist"]
       - path: THIRD_PARTY_NOTICES.md
         buildPhase: resources
     dependencies:
@@ -31,6 +31,8 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: local.yt-player.YTPlayer
         PRODUCT_NAME: YTPlayer
+        INFOPLIST_FILE: Sources/YTPlayer/Info.plist
+        YTP_URL_SCHEME: aiytplayer
         INFOPLIST_KEY_CFBundleDisplayName: YT Player
         INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.video
         ENABLE_HARDENED_RUNTIME: YES
