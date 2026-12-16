@@ -22,6 +22,7 @@ final class PlayerModel {
     }
     var clipboardOffer: VideoRequest?
     let smokeTest: Bool
+    private let argumentPlayer: String?
     @ObservationIgnored weak var window: NSWindow?
     let clipboard = ClipboardWatcher()
     @ObservationIgnored private var offerTimeout: Task<Void, Never>?
@@ -30,17 +31,24 @@ final class PlayerModel {
     init() {
         let arguments = UserDefaults.standard.volatileDomain(forName: UserDefaults.argumentDomain)
         smokeTest = Self.smokeTestRequested
+        argumentPlayer = arguments["player"] as? String
         clipboard.playingID = { [weak self] in
             guard let self, case .playing(let request) = phase else { return nil }
             return request.id
         }
         clipboard.onOffer = { [weak self] in self?.offer($0) }
+        if smokeTest, let argumentPlayer, PlayerKind.parse(argumentPlayer) == nil {
+            fail("-player must be one of: \(PlayerKind.allCases.map(\.rawValue).joined(separator: ", ")).")
+        }
         if let url = arguments["url"] as? String, let request = YouTubeURL.parse(url) {
             phase = .playing(request)
         } else if smokeTest {
             fail("-smokeTest needs a valid -url.")
         }
     }
+
+    /// A smoke run plays what `-player` says (the embed without it), never the choice stored by the menu.
+    func playerKind(stored: String) -> PlayerKind { PlayerKind.resolve(smokeTest ? argumentPlayer : stored) }
 
     /// Back to the URL field, with the window in front and ready for typing even if another app was active.
     func showURLField() {

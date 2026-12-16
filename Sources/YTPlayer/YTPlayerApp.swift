@@ -5,6 +5,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     @MainActor static var everActive = false
 
     func applicationWillFinishLaunching(_ notification: Notification) {
+        // YouTubeKit reads YouTube's player script (about 2.7 MB, cacheable) through URLSession.shared on every native start; the default 20 MB disk cache refuses an entry that size.
+        URLCache.shared = URLCache(memoryCapacity: 16 << 20, diskCapacity: 128 << 20)
         guard PlayerModel.smokeTestRequested else { return }
         NSApp.setActivationPolicy(.prohibited)
         // Independent of the player view, so a smoke run whose window is gone still ends.
@@ -39,6 +41,7 @@ struct YTPlayerApp: App {
     @State private var model = PlayerModel()
     @AppStorage("alwaysOnTop") private var alwaysOnTop = false
     @AppStorage("watchClipboard") private var watchClipboard = true
+    @AppStorage("player") private var playerRaw = PlayerKind.embed.rawValue
 
     var body: some Scene {
         Window("YT Player", id: "main") {
@@ -57,15 +60,23 @@ struct YTPlayerApp: App {
             CommandGroup(after: .windowArrangement) {
                 Toggle("Always on Top", isOn: $alwaysOnTop)
                     .keyboardShortcut("t", modifiers: [.command, .option])
+                playerPicker
             }
         }
         MenuBarExtra("YT Player", systemImage: "play.rectangle", isInserted: .constant(!PlayerModel.smokeTestRequested)) {
             Button("Open URL…") { model.showURLField() }
             Toggle("Always on Top", isOn: $alwaysOnTop)
+            playerPicker
             Toggle("Watch Clipboard", isOn: $watchClipboard)
             Divider()
             Button("Quit YT Player") { NSApp.terminate(nil) }
         }
         .menuBarExtraStyle(.menu)
+    }
+
+    private var playerPicker: some View {
+        Picker("Player", selection: Binding(get: { PlayerKind.resolve(playerRaw) }, set: { playerRaw = $0.rawValue })) {
+            ForEach(PlayerKind.allCases, id: \.self) { Text($0.title).tag($0) }
+        }
     }
 }

@@ -6,3 +6,4 @@ Hard-to-reverse decisions, one record per file in `docs/adr/`.
 | --- | --- | --- | --- |
 | [ADR-0001](docs/adr/0001-youtube-embed-in-wkwebview.md) | 2026-12-15 | accepted | Play video through the official YouTube embed in WKWebView |
 | [ADR-0002](docs/adr/0002-own-controls-behind-player-backend.md) | 2026-12-15 | accepted | Own control bar over the embed, behind a PlayerBackend protocol |
+| [ADR-0003](docs/adr/0003-native-playback-via-stream-extraction.md) | 2026-12-15 | proposed | Native playback through stream extraction, as a trial next to the embed |

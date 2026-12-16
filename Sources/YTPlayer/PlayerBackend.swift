@@ -24,6 +24,10 @@ enum PlayerEvent: Sendable {
 
 struct PlayerStart: Sendable {
     var request: VideoRequest
+    /// Seconds; differs from `request.start` when a player switch carries the position over.
+    var position: Double
+    /// 0...1, or nil to leave the player's own level.
+    var volume: Double?
     var muted: Bool
 }
 
@@ -32,6 +36,8 @@ protocol PlayerBackend: AnyObject {
     var state: PlaybackState { get }
     /// The host pins this view edge to edge; hit-tests on it decide what counts as "the video".
     var view: NSView { get }
+    /// True when a plain click on the video toggles play/pause here; false when the click is replayed to the page.
+    var ownsContentClick: Bool { get }
     var onEvent: (@MainActor (PlayerEvent) -> Void)? { get set }
     func load(_ start: PlayerStart)
     func play()
@@ -43,4 +49,8 @@ protocol PlayerBackend: AnyObject {
     func smokeFacts() async -> (lines: [String], ok: Bool)
     /// Idempotent.
     func tearDown()
+}
+
+extension PlayerBackend {
+    var ownsContentClick: Bool { false }
 }

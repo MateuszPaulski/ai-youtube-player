@@ -8,7 +8,7 @@ extension NSView {
     }
 }
 
-/// Window-level mouse and key handling for the player. Presses on the video wait for the first move: a drag moves the window, a plain click is replayed to the page on release.
+/// Window-level mouse and key handling for the player. Presses on the video wait for the first move: a drag moves the window, a plain click is replayed to the page on release, or toggles play/pause when the backend owns the click.
 @MainActor
 final class PlayerInputMonitor {
     private let session: PlayerSession
@@ -53,7 +53,11 @@ final class PlayerInputMonitor {
     }
 
     private func handleMouse(_ event: NSEvent, in window: NSWindow) -> Bool {
-        guard let content = session.backend?.view, !window.styleMask.contains(.fullScreen) else { return false }
+        guard let backend = session.backend else { return false }
+        let content = backend.view
+        let fullScreen = window.styleMask.contains(.fullScreen)
+        // In full screen only a click the backend owns is ours; everything else goes to the page as before.
+        guard !fullScreen || backend.ownsContentClick else { return false }
         // Keeps the window's own resize zones out of reach of the monitor.
         let bounds = content.convert(content.bounds, to: nil).insetBy(dx: 6, dy: 6)
         switch event.type {
@@ -70,14 +74,18 @@ final class PlayerInputMonitor {
             guard let down = pendingDown else { return false }
             if DragGesture.decide(down: down.locationInWindow, current: event.locationInWindow, bounds: bounds, overContent: true) == .startDrag {
                 pendingDown = nil
-                window.performDrag(with: down)
+                if !fullScreen { window.performDrag(with: down) }
             }
             return true
         case .leftMouseUp:
             guard let down = pendingDown else { return false }
             pendingDown = nil
-            window.sendEvent(down)
-            window.sendEvent(event)
+            if backend.ownsContentClick {
+                session.togglePlay()
+            } else {
+                window.sendEvent(down)
+                window.sendEvent(event)
+            }
             return true
         default:
             return false

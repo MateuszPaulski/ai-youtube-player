@@ -3,6 +3,7 @@ extension PlayerKind {
     @MainActor func makeBackend() -> any PlayerBackend {
         switch self {
         case .embed: EmbedBackend()
+        case .native: NativeVideoBackend()
         }
     }
 }

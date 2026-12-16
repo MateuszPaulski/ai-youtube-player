@@ -11,17 +11,27 @@ final class PlayerSession {
     @ObservationIgnored private var watchdog: Task<Void, Never>?
     @ObservationIgnored private var hideTask: Task<Void, Never>?
     @ObservationIgnored private var smokeStarted = false
+    @ObservationIgnored private var loaded: VideoRequest?
     var smoke: Bool { model?.smokeTest ?? false }
 
+    /// Volume and mute carry over while a video is on screen (a player switch, or a copied link accepted mid-video); a video opened from the URL field starts at full volume. The position carries only when the same request restarts in another player.
     func start(_ request: VideoRequest, kind: PlayerKind, model: PlayerModel) {
+        let settled = backend?.state.isLoading == false ? backend?.state : nil
+        var position = Double(request.start)
+        if loaded == request, let settled {
+            position = PlaybackRules.resumeTime(currentTime: settled.currentTime, duration: settled.duration, fallback: position)
+        }
+        let volume = settled?.volume
+        let muted = settled?.isMuted ?? false
         tearDown()
+        loaded = request
         self.model = model
         smokeStarted = false
         let backend = kind.makeBackend()
         backend.onEvent = { [weak self] in self?.handle($0) }
         self.backend = backend
         Log.event("load id=\(request.id) start=\(request.start) player=\(kind.rawValue)")
-        backend.load(PlayerStart(request: request, muted: smoke))
+        backend.load(PlayerStart(request: request, position: position, volume: volume, muted: smoke || muted))
         watchdog = Task { [weak self] in
             try? await Task.sleep(for: kind.loadTimeout)
             guard !Task.isCancelled else { return }
