@@ -7,7 +7,9 @@ struct VideoTitle: Equatable, Sendable {
 
 enum TitleResult: Equatable, Sendable {
     case found(VideoTitle), failed
-    /// YouTube answered 429 (too many requests), so asking again would only make it worse. A 403 can be an ordinary private video, so it is just `.failed`.
+    /// A definite answer that there is no title: status 400, 401, 404 or 410, or the right JSON from youtube.com that is too big, unreadable or has nothing to show. The video is not asked about again at later launches. Anything that may pass (a 403, 407 or 408, other 4xx, a 3xx or 5xx, a 200 of the wrong type, no answer at all) is `.failed`.
+    case unavailable
+    /// YouTube answered 429 (too many requests), so asking again would only make it worse.
     case refused
 }
 
@@ -34,7 +36,12 @@ enum TitleLookup {
 
     static let session = makeSession()
 
-    /// One GET, no retries; `.failed` or `.refused` on any failure, with one log line saying why. The title text is never logged.
+    /// A 403 can be an IP block and a 404 a missing video; only the statuses that name the video itself count.
+    static func definitelyNoTitle(status: Int) -> Bool {
+        [400, 401, 404, 410].contains(status)
+    }
+
+    /// One GET, no retries; anything but `.found` comes with one log line saying why. The title text is never logged.
     @concurrent static func fetch(id: String, session: URLSession = TitleLookup.session) async -> TitleResult {
         var request = URLRequest(url: url(for: id))
         request.setValue("application/json", forHTTPHeaderField: "Accept")
@@ -42,9 +49,10 @@ enum TitleLookup {
             let (bytes, response) = try await session.bytes(for: request)
             guard accepts(response) else {
                 bytes.task.cancel()
-                let reason = (response as? HTTPURLResponse).map { $0.statusCode == 200 ? "type" : "status \($0.statusCode)" } ?? "type"
-                Log.event("title id=\(id) failed=\(reason)")
-                return (response as? HTTPURLResponse)?.statusCode == 429 ? .refused : .failed
+                let status = (response as? HTTPURLResponse)?.statusCode
+                Log.event("title id=\(id) failed=\(status.map { $0 == 200 ? "type" : "status \($0)" } ?? "type")")
+                if status == 429 { return .refused }
+                return status.map(definitelyNoTitle) == true ? .unavailable : .failed
             }
             var body = Data()
             for try await byte in bytes {
@@ -52,12 +60,12 @@ enum TitleLookup {
                 if body.count > maxBytes {
                     bytes.task.cancel()
                     Log.event("title id=\(id) failed=size")
-                    return .failed
+                    return .unavailable
                 }
             }
             guard let title = parse(body) else {
                 Log.event("title id=\(id) failed=json")
-                return .failed
+                return .unavailable
             }
             Log.event("title id=\(id) ok")
             return .found(title)

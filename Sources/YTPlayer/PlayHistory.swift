@@ -6,7 +6,7 @@ struct HistoryItem: Identifiable, Equatable, Sendable {
     var id: String { request.id }
 }
 
-/// Every video started, most recent first, one row per video; in memory only.
+/// Every video started, most recent first, one row per video; kept between launches by `PlayerModel`'s store.
 struct PlayHistory: Equatable {
     static let limit = 100
     private(set) var items: [HistoryItem] = []

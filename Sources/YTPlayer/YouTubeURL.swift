@@ -10,7 +10,7 @@ enum YouTubeURL {
         "youtube.com", "www.youtube.com", "m.youtube.com", "music.youtube.com",
         "youtube-nocookie.com", "www.youtube-nocookie.com", "youtu.be",
     ]
-    private static let cap = 1_000_000_000
+    static let cap = 1_000_000_000
     private static let idPathPrefixes: Set<String> = ["shorts", "live", "embed", "v"]
 
     static func parse(_ input: String) -> VideoRequest? {
@@ -46,7 +46,7 @@ enum YouTubeURL {
         isVideoID(input.trimmingCharacters(in: .whitespacesAndNewlines)) ? nil : parse(input)
     }
 
-    private static func isVideoID(_ s: String) -> Bool {
+    static func isVideoID(_ s: String) -> Bool {
         s.utf8.count == 11 && s.allSatisfy { ($0.isASCII && ($0.isLetter || $0.isNumber)) || $0 == "_" || $0 == "-" }
     }
 

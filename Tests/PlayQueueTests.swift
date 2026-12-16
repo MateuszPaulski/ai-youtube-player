@@ -183,6 +183,22 @@ final class PlayQueueTests: XCTestCase {
         XCTAssertEqual(queue.items.map(\.title), [.found(title), .pending, .found(title), .found(title), .found(title)])
     }
 
+    func testUnavailableReplacesPendingAndFailedButYieldsToFound() {
+        var queue = PlayQueue()
+        _ = fill(&queue, [a, b, a])
+        queue.resolve(a.id, as: .failed)
+        _ = fill(&queue, [a])
+        queue.resolve(a.id, as: .unavailable)
+        XCTAssertEqual(queue.items.map(\.title), [.unavailable, .pending, .unavailable, .unavailable])
+        queue.resolve(a.id, as: .failed)
+        queue.resolve(a.id, as: .pending)
+        XCTAssertEqual(queue.items.map(\.title), [.unavailable, .pending, .unavailable, .unavailable])
+        XCTAssertEqual(queue.nextLookup?.request.id, b.id)
+        XCTAssertFalse(queue.needsTitle(a.id))
+        queue.resolve(a.id, as: .found(title))
+        XCTAssertEqual(queue.items.map(\.title), [.found(title), .pending, .found(title), .found(title)])
+    }
+
     func testFoundTitleIsNeverReplaced() {
         var queue = PlayQueue()
         _ = fill(&queue, [a])

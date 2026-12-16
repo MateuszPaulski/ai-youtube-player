@@ -59,4 +59,5 @@ targets:
       - Sources/YTPlayer/TitleLookup.swift
       - Sources/YTPlayer/PlayQueue.swift
       - Sources/YTPlayer/PlayHistory.swift
+      - Sources/YTPlayer/SavedLists.swift
       - Sources/YTPlayer/LinkCommand.swift

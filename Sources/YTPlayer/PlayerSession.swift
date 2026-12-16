@@ -126,7 +126,7 @@ final class PlayerSession {
     private func didStartPlaying() {
         watchdog?.cancel()
         guard smoke, !smokeStarted, let backend else { return }
-        // A smoke run with `-openURL` ends on the first start that leaves no unplayed row, after the advance.
+        // A smoke run ends on the first start that leaves no unplayed row, so every unplayed row, from `-openURL` or a restored `-store` file, plays first.
         guard model?.queue.next(after: nil) == nil else { return Log.event("smoke waits for the queue") }
         smokeStarted = true
         Task { await finishSmokeRun(backend) }
@@ -150,6 +150,7 @@ final class PlayerSession {
         // No other run ever reaches a backend's `tearDown`; the pause lets cancellations and AVFoundation's callbacks land, so a crash there fails the run.
         tearDown()
         try? await Task.sleep(for: .milliseconds(300))
+        model?.saveNow()
         Log.event("teardown ok")
         Log.event("smoke ok")
         exit(0)

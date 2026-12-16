@@ -9,3 +9,4 @@ Hard-to-reverse decisions, one record per file in `docs/adr/`.
 | [ADR-0003](docs/adr/0003-native-playback-via-stream-extraction.md) | 2026-12-15 | proposed | Native playback through stream extraction, as a trial next to the embed |
 | [ADR-0004](docs/adr/0004-music-player-audio-only-stream.md) | 2026-12-15 | proposed | Music player: audio-only stream through the slow extraction path, as a trial |
 | [ADR-0005](docs/adr/0005-control-through-aiytplayer-url-scheme.md) | 2026-12-16 | proposed | Control from scripts and AI agents through an aiytplayer:// URL scheme |
+| [ADR-0006](docs/adr/0006-queue-and-history-kept-in-a-json-file.md) | 2026-12-16 | proposed | Queue and History are kept in a JSON file in the app's container |

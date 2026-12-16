@@ -10,14 +10,17 @@ struct Play: Equatable, Sendable {
 
 enum TitleState: Equatable, Sendable {
     case pending, found(VideoTitle), failed
+    /// YouTube answered without a usable title; kept in the saved file, unlike `.failed`.
+    case unavailable
 
     var found: VideoTitle? { if case .found(let title) = self { title } else { nil } }
 
-    /// A found title replaces pending and failed; a failure replaces only pending; a found title stays.
+    /// A found title replaces pending, failed and unavailable; unavailable replaces pending and failed; a failure replaces only pending; a found title stays.
     func receiving(_ answer: TitleState) -> TitleState {
         switch self {
         case .found: self
-        case .failed: answer.found == nil ? self : answer
+        case .failed: answer == .pending || answer == .failed ? self : answer
+        case .unavailable: answer.found == nil ? self : answer
         case .pending: answer
         }
     }
