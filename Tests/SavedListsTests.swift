@@ -58,6 +58,40 @@ final class SavedListsTests: XCTestCase {
         XCTAssertTrue(try XCTUnwrap(file["history"] as? [[String: Any]]).allSatisfy { $0["played"] == nil })
     }
 
+    func testUnavailableTitleIsWrittenAsUntitledAndRestored() throws {
+        var queue = PlayQueue()
+        _ = queue.add(request(1), keeping: nil)
+        _ = queue.add(request(2), keeping: nil)
+        queue.resolve(request(1).id, as: .unavailable)
+        queue.resolve(request(2).id, as: .failed)
+        var history = PlayHistory()
+        history.record(request(1))
+        history.resolve(request(1).id, as: .unavailable)
+
+        let encoded = try SavedLists.encode(queue: queue, history: history)
+        let file = try json(encoded)
+        let queueRows = try XCTUnwrap(file["queue"] as? [[String: Any]])
+        XCTAssertEqual(queueRows.map { $0["untitled"] as? Bool }, [true, nil])
+        XCTAssertNil(queueRows[0]["title"])
+        let restored = try restore(encoded)
+        XCTAssertEqual(restored.queue.items.map(\.title), [.unavailable, .pending])
+        XCTAssertEqual(restored.history.items.map(\.title), [.unavailable])
+        XCTAssertEqual(restored.queue.nextLookup?.request, request(2))
+    }
+
+    func testTitleBeatsUntitledAndFalseMeansPending() throws {
+        let text = #"{"version":1,"queue":[{"id":"aqz-KE-bpKQ","start":0,"title":"T","untitled":true},{"id":"jNQXAC9IVRw","start":0,"untitled":false},{"id":"M7lc1UVf-VE","start":0,"untitled":true}],"history":[]}"#
+        let restored = try restore(Data(text.utf8))
+        XCTAssertEqual(restored.queue.items.map(\.title), [found("T"), .pending, .unavailable])
+    }
+
+    func testUntitledThatIsNotABoolRefusesTheFile() {
+        for value in ["1", #""true""#, "[]"] {
+            let text = #"{"version":1,"queue":[{"id":"aqz-KE-bpKQ","start":0,"untitled":\#(value)}],"history":[]}"#
+            XCTAssertEqual(SavedLists.decode(Data(text.utf8)), .failure(.json), value)
+        }
+    }
+
     func testShapeIsVersion1() throws {
         let file = try json(SavedLists.encode(queue: PlayQueue(), history: PlayHistory()))
         XCTAssertEqual(Set(file.keys), ["history", "queue", "version"])

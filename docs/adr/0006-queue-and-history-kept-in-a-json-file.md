@@ -20,7 +20,7 @@ The owner asked to keep the queue and History between restarts. Both were in mem
 
 - What you watched is now on disk until you clear it: the file sits in the container (readable by your user account and by backups). Clear removes it from the file, not from backups or freed disk blocks.
 - Rows pushed by `aiytplayer://` links (ADR-0005) now survive a restart; Clear is the remedy.
-- Restored rows without titles cost one paced request each per launch, stopped by a 429 for that launch.
+- Restored rows without titles cost one paced request each per launch, stopped by a 429 for that launch; a video YouTube answered for without a usable title (a 4xx, a bad reply) is stored as `untitled` and not asked again, so ids of videos that do not exist cost one request in all.
 - A crash or force-quit loses at most the last second of changes.
 - An older build that finds a newer file version starts empty and overwrites it at its first change.
 - Removing it means deleting `SavedLists`, `ListStore`, the store code in `PlayerModel`, the `saveNow` calls, `-store`, their tests and doc text; existing files stay in containers unless deleted.

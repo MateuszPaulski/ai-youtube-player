@@ -280,6 +280,8 @@ final class PlayerModel {
                 resolve(id, as: .found(title))
             case .failed:
                 resolve(id, as: .failed)
+            case .unavailable:
+                resolve(id, as: .unavailable)
             case .refused:
                 resolve(id, as: .failed)
             }

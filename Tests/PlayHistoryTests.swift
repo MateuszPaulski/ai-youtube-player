@@ -86,6 +86,21 @@ final class PlayHistoryTests: XCTestCase {
         XCTAssertFalse(history.needsTitle(a.id))
     }
 
+    func testUnavailableRowIsNeverAskedAboutAndTakesAFoundTitleLater() {
+        var history = PlayHistory()
+        history.record(a)
+        history.record(b)
+        history.resolve(b.id, as: .unavailable)
+        history.resolve(a.id, as: .failed)
+        history.resolve(a.id, as: .unavailable)
+        XCTAssertEqual(history.items.map(\.title), [.unavailable, .unavailable])
+        XCTAssertNil(history.nextLookup)
+        XCTAssertFalse(history.needsTitle(a.id))
+        history.resolve(b.id, as: .failed)
+        history.resolve(b.id, as: .found(title))
+        XCTAssertEqual(history.title(for: b.id), title)
+    }
+
     func testResolveIgnoresMissingVideo() {
         var history = PlayHistory()
         history.record(a)

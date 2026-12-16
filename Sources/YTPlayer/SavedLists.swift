@@ -12,6 +12,8 @@ enum SavedLists {
         var played: Bool?
         var title: String?
         var author: String?
+        /// YouTube had no title for the video; ignored when a title is present.
+        var untitled: Bool?
     }
     struct File: Codable { var version: Int; var queue: [Row]; var history: [Row] }
     struct Restored: Equatable { var queue: PlayQueue; var history: PlayHistory; var dropped: Int }
@@ -21,7 +23,7 @@ enum SavedLists {
 
     static func encode(queue: PlayQueue, history: PlayHistory) throws -> Data {
         func row(_ request: VideoRequest, _ title: TitleState, played: Bool? = nil) -> Row {
-            Row(id: request.id, start: request.start, played: played, title: title.found?.title, author: title.found?.author)
+            Row(id: request.id, start: request.start, played: played, title: title.found?.title, author: title.found?.author, untitled: title == .unavailable ? true : nil)
         }
         let file = File(
             version: version,
@@ -59,10 +61,11 @@ enum SavedLists {
     private static func check(_ row: Row) -> (request: VideoRequest, title: TitleState)? {
         guard YouTubeURL.isVideoID(row.id) else { return nil }
         let request = VideoRequest(id: row.id, start: (0..<YouTubeURL.cap).contains(row.start) ? row.start : 0)
-        guard let title = row.title.flatMap({ TitleLookup.clean($0, limit: TitleLookup.maxTitle) }) else { return (request, .pending) }
+        let without: TitleState = row.untitled == true ? .unavailable : .pending
+        guard let title = row.title.flatMap({ TitleLookup.clean($0, limit: TitleLookup.maxTitle) }) else { return (request, without) }
         let author = row.author.flatMap { TitleLookup.clean($0, limit: TitleLookup.maxAuthor) }
         // A lookup never yields more bytes than one reply; characters alone would let a hand-edited file outgrow `maxBytes` once copied onto every row of that video.
-        guard title.utf8.count + (author?.utf8.count ?? 0) <= TitleLookup.maxBytes else { return (request, .pending) }
+        guard title.utf8.count + (author?.utf8.count ?? 0) <= TitleLookup.maxBytes else { return (request, without) }
         return (request, .found(VideoTitle(title: title, author: author)))
     }
 }

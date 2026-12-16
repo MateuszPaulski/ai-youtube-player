@@ -8,6 +8,7 @@ final class StubProtocol: URLProtocol, @unchecked Sendable {
         var location: String?
         var chunks: [Data] = []
         var chunkDelay = 0.0
+        var failsToConnect = false
     }
 
     private static let lock = NSLock()
@@ -49,6 +50,7 @@ final class StubProtocol: URLProtocol, @unchecked Sendable {
         Self.lock.withLock { Self._requests += 1 }
         let script = Self.script
         guard let url = request.url else { return }
+        if script.failsToConnect { return client?.urlProtocol(self, didFailWithError: URLError(.notConnectedToInternet)) ?? () }
         var headers: [String: String] = [:]
         if let type = script.type { headers["Content-Type"] = type }
         if let location = script.location { headers["Location"] = location }
@@ -102,7 +104,7 @@ final class TitleLookupFetchTests: XCTestCase {
         let total = 20 * chunk.count
         StubProtocol.reset(.init(chunks: Array(repeating: chunk, count: 20), chunkDelay: 0.02))
         let title = await TitleLookup.fetch(id: id, session: session())
-        XCTAssertEqual(title, .failed)
+        XCTAssertEqual(title, .unavailable)
         let stopped = await StubProtocol.waitUntilStopped()
         XCTAssertTrue(stopped)
         XCTAssertLessThan(StubProtocol.delivered, total)
@@ -115,23 +117,29 @@ final class TitleLookupFetchTests: XCTestCase {
         XCTAssertEqual(StubProtocol.requests, 1)
     }
 
-    func testFetchRejectsWrongTypeAndStatus() async {
-        StubProtocol.reset(.init(type: "text/html", chunks: [Data(#"{"title":"T"}"#.utf8)]))
-        let wrongType = await TitleLookup.fetch(id: id, session: session())
-        XCTAssertEqual(wrongType, .failed)
-        StubProtocol.reset(.init(status: 404, chunks: [Data(#"{"title":"T"}"#.utf8)]))
-        let notFound = await TitleLookup.fetch(id: id, session: session())
-        XCTAssertEqual(notFound, .failed)
-    }
-
-    func testFetchReportsRefusalOnlyForTooManyRequests() async {
-        StubProtocol.reset(.init(status: 429, chunks: [Data(#"{"title":"T"}"#.utf8)]))
-        let tooMany = await TitleLookup.fetch(id: id, session: session())
-        XCTAssertEqual(tooMany, .refused)
-        XCTAssertEqual(StubProtocol.requests, 1)
-        StubProtocol.reset(.init(status: 403, chunks: [Data(#"{"title":"T"}"#.utf8)]))
-        let forbidden = await TitleLookup.fetch(id: id, session: session())
-        XCTAssertEqual(forbidden, .failed)
+    func testFetchClassifiesEveryKindOfAnswer() async {
+        let good = Data(#"{"title":"T"}"#.utf8)
+        let cases: [(String, StubProtocol.Script, TitleResult)] = [
+            ("found", .init(chunks: [good]), .found(VideoTitle(title: "T", author: nil))),
+            ("wrong type", .init(type: "text/html", chunks: [good]), .unavailable),
+            ("no type", .init(type: nil, chunks: [good]), .unavailable),
+            ("bad json", .init(chunks: [Data("not json".utf8)]), .unavailable),
+            ("empty title", .init(chunks: [Data(#"{"title":" "}"#.utf8)]), .unavailable),
+            ("400", .init(status: 400, chunks: [good]), .unavailable),
+            ("401", .init(status: 401, chunks: [good]), .unavailable),
+            ("403", .init(status: 403, chunks: [good]), .unavailable),
+            ("404", .init(status: 404, chunks: [good]), .unavailable),
+            ("429", .init(status: 429, chunks: [good]), .refused),
+            ("500", .init(status: 500, chunks: [good]), .failed),
+            ("503", .init(status: 503, chunks: [good]), .failed),
+            ("no connection", .init(failsToConnect: true), .failed),
+        ]
+        for (name, script, expected) in cases {
+            StubProtocol.reset(script)
+            let result = await TitleLookup.fetch(id: id, session: session())
+            XCTAssertEqual(result, expected, name)
+            XCTAssertEqual(StubProtocol.requests, 1, name)
+        }
     }
 
     func testFetchReturnsPromptlyWhenCancelledMidBody() async throws {
