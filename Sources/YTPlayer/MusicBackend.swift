@@ -17,8 +17,9 @@ final class MusicBackend: PlayerBackend {
     private var source = "unknown"
 
     init() {
-        driver = AVPlaybackDriver(state: state, smoke: PlayerModel.smokeTestRequested)
-        spectrumView = SpectrumView(sink: sink)
+        let driver = AVPlaybackDriver(state: state, smoke: PlayerModel.smokeTestRequested)
+        self.driver = driver
+        spectrumView = SpectrumView(sink: sink) { driver.player.currentItem?.timebase }
         driver.onEvent = { [weak self] in self?.relay($0) }
     }
 
@@ -50,7 +51,6 @@ final class MusicBackend: PlayerBackend {
                 item.audioMix = AudioTap.audioMix(track: track, sink: sink)
                 driver.knownDuration = StreamURL.duration(url)
                 driver.load(item)
-                spectrumView.timebase = item.timebase
             } catch {
                 guard !Task.isCancelled else { return }
                 let message = (error as? ExtractError)?.message ?? {
@@ -118,7 +118,6 @@ final class MusicBackend: PlayerBackend {
         loadTask = nil
         onEvent = nil
         spectrumView.stop()
-        spectrumView.timebase = nil
         // The mix owns the tap, whose finalize releases the sink.
         driver.player.currentItem?.audioMix = nil
         driver.tearDown()

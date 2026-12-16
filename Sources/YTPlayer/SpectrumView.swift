@@ -17,11 +17,12 @@ final class SpectrumView: NSView {
     private var levels = [Float](repeating: 0, count: Spectrum.bars)
     private var link: CADisplayLink?
     private var lastTick: CFTimeInterval = 0
-    /// The playing item's clock, whose time is the position in the track that the tap's sample times refer to. Nil draws no sound.
-    var timebase: CMTimebase?
+    /// The playing item's clock, read every frame: its time is the position in the track that the tap's sample times refer to. Nil, with no item, draws no sound.
+    private let clock: @MainActor () -> CMTimebase?
 
-    init(sink: TapSink) {
+    init(sink: TapSink, clock: @escaping @MainActor () -> CMTimebase?) {
         self.sink = sink
+        self.clock = clock
         let color = NSColor.controlAccentColor.withAlphaComponent(0.9).cgColor
         bars = (0..<Spectrum.bars).map { _ in
             let bar = CALayer()
@@ -72,7 +73,7 @@ final class SpectrumView: NSView {
     @discardableResult
     private func render(shownAt: CFTimeInterval, dt: Double) -> Bool {
         var drawn = false
-        if let timebase, case let rate = CMTimebaseGetRate(timebase), rate != 0 {
+        if let timebase = clock(), case let rate = CMTimebaseGetRate(timebase), rate != 0 {
             // Aimed at the moment the frame reaches the screen, not the moment it is made.
             let time = CMTimebaseGetTime(timebase).seconds + (shownAt - CACurrentMediaTime()) * rate
             if let sampleRate = sink.samples(around: time, into: &samples) {
