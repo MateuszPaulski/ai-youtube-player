@@ -40,3 +40,5 @@ Rejected:
 - The `Window` scene declines external events (`.handlesExternalEvents(matching: [])`), because otherwise SwiftUI rebuilt the window's content for every URL event and the video that was playing reloaded. A link therefore never rebuilds the window.
 - The skill is distributed through a marketplace manifest in this repository (`.claude-plugin/marketplace.json`, with the plugin in `plugin/`, so only that folder is installed; adding the marketplace still clones the whole repository).
 - Removing it means deleting `LinkCommand`, `PlayPacing`, `Info.plist` and its settings, `application(_:open:)`, the menu switch, the `Window` modifier above, the skill and its plugin and marketplace manifests, and the README section.
+
+**Correction (2026-12-16).** Title lookups are now shared by the queue and History (none for a video already titled in either list), every started video gets at most one lookup for its History row, and a `play` link's replaced video stays in History.
