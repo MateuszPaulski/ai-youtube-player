@@ -56,9 +56,11 @@ open -g 'aiytplayer://play?url=aqz-KE-bpKQ&url=jNQXAC9IVRw'
 
 **Example.** You tell your agent: "queue five videos about sourdough baking in YT Player". The agent searches the web with its own tools, keeps five single-video links, takes the video id from each, and runs one `open -g 'aiytplayer://add?url=…&url=…'` with the ids in the order to watch. It then lists the titles it queued. YT Player shows the videos in its queue, with their titles filling in as they are looked up. The command and the queue's behaviour were checked by hand on macOS 27 on 2026-12-16; the agent's web search and the skill were not tried end to end.
 
-**Install the skill.** [`skills/ai-youtube-player/SKILL.md`](skills/ai-youtube-player/SKILL.md) tells an agent how to do this.
+**Install the skill.** [`plugin/skills/ai-youtube-player/SKILL.md`](plugin/skills/ai-youtube-player/SKILL.md) tells an agent how to do this. The plugin contains only that skill (instructions), no code. The app itself must be built and installed or running separately.
 
-- Claude Code: `mkdir -p ~/.claude/skills/ai-youtube-player && cp skills/ai-youtube-player/SKILL.md ~/.claude/skills/ai-youtube-player/`.
+- Claude Code, from this repository's plugin marketplace: `/plugin marketplace add MateuszPaulski/ai-youtube-player`, then `/plugin install ai-youtube-player@ai-youtube-player`. In a shell: `claude plugin marketplace add MateuszPaulski/ai-youtube-player` and `claude plugin install ai-youtube-player@ai-youtube-player`. Claude then uses it for requests like "queue five videos about sourdough in YT Player", and you can call it as `/ai-youtube-player:ai-youtube-player`.
+- Update: `claude plugin marketplace update ai-youtube-player`, then `claude plugin update ai-youtube-player@ai-youtube-player`. Remove: `claude plugin uninstall ai-youtube-player@ai-youtube-player`.
+- By hand instead: `mkdir -p ~/.claude/skills && cp -R plugin/skills/ai-youtube-player ~/.claude/skills/`.
 - Other agents: any agent that can run a shell command can use the two commands above. Give it the skill text as instructions.
 
 **Behaviour and limits.**
@@ -187,6 +189,7 @@ The log lines described under [Development](#development) go to the unified log 
 ## How it works
 
 - `PlayerBackend` is a small protocol (state, view, load, play, pause, seek, volume, mute, teardown). `EmbedBackend`, `NativeVideoBackend` and `MusicBackend` implement it. `PlayerKind` and its factory are the only places that name a concrete backend, so a backend can be removed by deleting its files and its case. ([ADR-0002](docs/adr/0002-own-controls-behind-player-backend.md))
+- `plugin/` is the Claude Code plugin (only the agent skill) and `.claude-plugin/marketplace.json` makes this repository a marketplace for it.
 - `LinkCommand` parses `aiytplayer://` links; `AppDelegate.application(_:open:)` hands them to the model.
 - `PlayQueue` holds the queue; `TitleLookup` fetches titles; `QueueView` is the URL field and the list, in the window or as a panel over the video.
 - `PlayerSession` owns the current backend and shares the control bar, key handling, load timeout and full-screen toggle between all of them. `PlayerInputMonitor` handles keys and window dragging.
@@ -316,7 +319,7 @@ This project is not affiliated with, endorsed by or sponsored by YouTube or Goog
 
 ## Contributing
 
-Issues and pull requests are welcome. Before opening a pull request, run the unit tests and build the app as described under [Development](#development), with the override line if the build is a test copy; CI runs the same two steps on the plain configuration. Record a hard-to-reverse decision as an ADR in `docs/adr/` and add it to the index in [ADR.md](ADR.md).
+Issues and pull requests are welcome. Before opening a pull request, run the unit tests and build the app as described under [Development](#development), with the override line if the build is a test copy; CI runs the same two steps on the plain configuration. When the skill text changes, raise `version` in `plugin/.claude-plugin/plugin.json`, otherwise installed copies do not update. Record a hard-to-reverse decision as an ADR in `docs/adr/` and add it to the index in [ADR.md](ADR.md).
 
 ## Licence
 

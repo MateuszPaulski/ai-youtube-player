@@ -1,0 +1,14 @@
+{
+  "name": "ai-youtube-player",
+  "description": "A Claude Code skill that queues or plays YouTube videos in the YT Player Mac app.",
+  "owner": {
+    "name": "Mateusz Paulski"
+  },
+  "plugins": [
+    {
+      "name": "ai-youtube-player",
+      "source": "./plugin",
+      "description": "Queue or play YouTube videos in the YT Player Mac app from Claude Code."
+    }
+  ]
+}
