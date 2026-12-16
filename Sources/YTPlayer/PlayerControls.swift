@@ -6,6 +6,7 @@ struct PlayerControls: View {
 
     let state: PlaybackState
     let session: PlayerSession
+    var next: (() -> Void)? = nil
     @State private var scrub: Double?
     @State private var dragging = false
     @State private var fullScreen = false
@@ -17,6 +18,7 @@ struct PlayerControls: View {
     var body: some View {
         HStack(spacing: 10) {
             iconButton(state.isPlaying ? "pause.fill" : "play.fill", state.isPlaying ? "Pause" : "Play") { session.togglePlay() }
+            if let next { iconButton("forward.end.fill", "Play Next", action: next) }
             Text(TimeFormat.string(scrub ?? state.currentTime)).monospacedDigit()
             Slider(value: Binding(get: { scrub ?? state.currentTime }, set: { if dragging { scrub = $0 } else { session.seek(to: $0) } }), in: 0...max(state.duration, 1)) { editing in
                 dragging = editing

@@ -1,6 +1,9 @@
 import SwiftUI
 
 struct PlayerScreen: View {
+    static let backButtonSize: CGFloat = 28
+    static let backButtonInset: CGFloat = 8
+
     let play: Play
     let kind: PlayerKind
     let model: PlayerModel
@@ -14,12 +17,30 @@ struct PlayerScreen: View {
                 if state.isLoading {
                     ProgressView().frame(maxHeight: .infinity).allowsHitTesting(false)
                 }
-                PlayerControls(state: state, session: session)
+                PlayerControls(state: state, session: session, next: model.queue.items.isEmpty ? nil : { model.playNext() })
             }
+        }
+        .overlay(alignment: .topLeading) {
+            if let state = session.backend?.state { backButton(state) }
         }
         .task(id: [String(play.serial), kind.rawValue]) {
             session.start(play, kind: kind, model: model)
         }
         .onDisappear { session.tearDown() }
+    }
+
+    private func backButton(_ state: PlaybackState) -> some View {
+        let visible = ControlsVisibility.isVisible(isPaused: state.isPaused, pointerRecent: session.controlsVisible, dragging: false, smoke: session.smoke)
+        return Button { model.panelOpen = true } label: { Image(systemName: "chevron.backward").frame(width: 20, height: 20) }
+            .buttonStyle(.borderless)
+            .frame(width: Self.backButtonSize, height: Self.backButtonSize)
+            .background(.ultraThinMaterial, in: Circle())
+            .environment(\.colorScheme, .dark)
+            .padding(Self.backButtonInset)
+            .opacity(visible ? 1 : 0)
+            .allowsHitTesting(visible)
+            .accessibilityHidden(!visible)
+            .animation(.easeInOut(duration: 0.2), value: visible)
+            .accessibilityLabel("Show URL and Queue")
     }
 }

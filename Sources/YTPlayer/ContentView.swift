@@ -4,10 +4,6 @@ struct ContentView: View {
     @Environment(PlayerModel.self) private var model
     @AppStorage("alwaysOnTop") private var alwaysOnTop = false
     @AppStorage("watchClipboard") private var watchClipboard = true
-    @State private var text = ""
-    @State private var parseError: String?
-    @FocusState private var focused: Bool
-
     @AppStorage("player") private var playerRaw = PlayerKind.embed.rawValue
 
     private var kind: PlayerKind { model.playerKind(stored: playerRaw) }
@@ -21,20 +17,9 @@ struct ContentView: View {
             switch model.phase {
             case .playing(let play):
                 PlayerScreen(play: play, kind: kind, model: model)
-            case .input(let phaseError):
-                VStack(spacing: 6) {
-                    TextField("Paste YouTube URL", text: $text)
-                        .textFieldStyle(.roundedBorder)
-                        .frame(width: 360)
-                        .focused($focused)
-                        .onSubmit(submit)
-                        .onChange(of: text) { parseError = nil }
-                    Text(parseError ?? phaseError ?? " ")
-                        .font(.caption)
-                        .foregroundStyle(.red)
-                }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .onAppear { focused = true }
+                    .overlay { if model.panelOpen { QueueView(placement: .panel) } }
+            case .input(let error):
+                QueueView(placement: .window, error: error)
             }
         }
         .overlay(alignment: .top) {
@@ -46,21 +31,14 @@ struct ContentView: View {
 
     private var banner: some View {
         HStack {
-            Text("Play copied video?")
+            Text("Copied video").lineLimit(1).layoutPriority(-1)
             Button("Play") { model.acceptOffer() }
+            Button("Add to Queue") { model.queueOffer() }
             Button("Dismiss") { model.dismissOffer(reason: "button") }.keyboardShortcut(.cancelAction)
         }
         .padding(8)
         .background(.regularMaterial, in: Capsule())
         .padding(.top, 8)
-    }
-
-    private func submit() {
-        guard let request = YouTubeURL.parse(text) else {
-            parseError = "Not a YouTube URL"
-            return
-        }
-        model.play(request)
     }
 }
 
