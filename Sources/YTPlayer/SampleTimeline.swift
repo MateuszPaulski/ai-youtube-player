@@ -3,6 +3,8 @@
 struct SampleTimeline {
     /// A slice that starts this far (in seconds) from where the previous one ended is not its continuation.
     static let tolerance = 0.001
+    /// The tap's ring holds this many samples: the 0.42 s the tap runs ahead of the playhead, plus a window, at 48 kHz with margin. A power of two, so an index maps to its slot with a mask.
+    static let ringSize = 32768
 
     private(set) var sampleRate = 0.0
     /// The index the next sample gets.
@@ -39,13 +41,13 @@ struct SampleTimeline {
         return first
     }
 
-    /// The index of the first of `window` samples centred on `mediaTime`, if all of them are written, unbroken and still in a ring of `ringSize`.
-    func firstIndex(around mediaTime: Double, window: Int, ringSize: Int) -> Int? {
+    /// The index of the first of `window` samples centred on `mediaTime`, if all of them are written, unbroken and still in the ring.
+    func firstIndex(around mediaTime: Double, window: Int) -> Int? {
         guard let anchor, sampleRate > 0, mediaTime.isFinite else { return nil }
         let offset = ((mediaTime - anchor.time) * sampleRate).rounded()
         guard abs(offset) < 1e12 else { return nil }
         let first = anchor.index + Int(offset) - window / 2
-        guard first >= max(contiguousFrom, writeIndex - ringSize), first + window <= writeIndex else { return nil }
+        guard first >= max(contiguousFrom, writeIndex - Self.ringSize), first + window <= writeIndex else { return nil }
         return first
     }
 }

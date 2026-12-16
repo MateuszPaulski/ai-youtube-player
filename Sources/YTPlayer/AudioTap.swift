@@ -5,8 +5,7 @@ import os
 /// Where the audio thread leaves the mono samples, with their position in the track, for the main thread to analyse.
 /// `@unchecked` is sound because every field below is touched only while `lock` is held.
 final class TapSink: @unchecked Sendable {
-    /// Holds the 0.42 s the tap runs ahead of the playhead, plus a window, at 48 kHz with margin.
-    private static let ringSize = 32768
+    private static let ringSize = SampleTimeline.ringSize
     private let lock = OSAllocatedUnfairLock()
     private let ring = UnsafeMutablePointer<Float>.allocate(capacity: ringSize)
     private var timeline = SampleTimeline()
@@ -45,7 +44,7 @@ final class TapSink: @unchecked Sendable {
     /// Copies the `samples.count` samples centred on `mediaTime` (a position in the track, in seconds), oldest first, and returns their sample rate; nil, with `samples` untouched, when the tap hasn't delivered all of them in one unbroken run.
     func samples(around mediaTime: Double, into samples: inout [Float]) -> Double? {
         lock.withLockUnchecked {
-            guard let first = timeline.firstIndex(around: mediaTime, window: samples.count, ringSize: Self.ringSize) else { return nil }
+            guard let first = timeline.firstIndex(around: mediaTime, window: samples.count) else { return nil }
             for i in samples.indices { samples[i] = ring[(first + i) & (Self.ringSize - 1)] }
             return timeline.sampleRate
         }

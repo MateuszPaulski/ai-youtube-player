@@ -60,7 +60,7 @@ final class SpectrumView: NSView {
     func renderOnce() -> (levels: [Float], calls: Int, sampleRate: Double, peak: Float, bars: Int, tallest: CGFloat) {
         let drawn = render(shownAt: CACurrentMediaTime(), dt: 1)
         let stats = sink.stats
-        return (levels, stats.calls, stats.sampleRate, drawn ? samples.map(abs).max() ?? 0 : 0, layer?.sublayers?.count ?? 0, bars.map(\.frame.height).max() ?? 0)
+        return (levels, stats.calls, stats.sampleRate, drawn ? samples.reduce(0) { max($0, abs($1)) } : 0, layer?.sublayers?.count ?? 0, bars.map(\.frame.height).max() ?? 0)
     }
 
     @objc private func tick(_ link: CADisplayLink) {
