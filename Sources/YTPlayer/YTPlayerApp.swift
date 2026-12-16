@@ -64,6 +64,8 @@ struct YTPlayerApp: App {
         }
         .windowStyle(.hiddenTitleBar)
         .defaultSize(width: 854, height: 480)
+        // Without this, SwiftUI re-presents the window's content for every URL event, which restarts the video that is playing.
+        .handlesExternalEvents(matching: [])
         .commands {
             CommandGroup(replacing: .newItem) {
                 Button("Open URL…") { delegate.model.showURLField() }
