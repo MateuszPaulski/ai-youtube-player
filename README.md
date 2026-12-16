@@ -61,7 +61,7 @@ open -g 'aiytplayer://play?url=aqz-KE-bpKQ&url=jNQXAC9IVRw'
 - Claude Code, from this repository's plugin marketplace: `/plugin marketplace add MateuszPaulski/ai-youtube-player`, then `/plugin install ai-youtube-player@ai-youtube-player`. In a shell: `claude plugin marketplace add MateuszPaulski/ai-youtube-player` and `claude plugin install ai-youtube-player@ai-youtube-player`. Claude then uses it for requests like "queue five videos about sourdough in YT Player", and you can call it as `/ai-youtube-player:ai-youtube-player`.
 - Update: `claude plugin marketplace update ai-youtube-player`, then `claude plugin update ai-youtube-player@ai-youtube-player`. Remove: `claude plugin uninstall ai-youtube-player@ai-youtube-player`.
 - By hand instead: `mkdir -p ~/.claude/skills && cp -R plugin/skills/ai-youtube-player ~/.claude/skills/`.
-- Other agents: any agent that can run a shell command can use the two commands above. Give it the skill text as instructions.
+- Other agents: any agent that can run a shell command can use the two `open -g` commands above. Give it the skill text as instructions.
 
 **Behaviour and limits.**
 

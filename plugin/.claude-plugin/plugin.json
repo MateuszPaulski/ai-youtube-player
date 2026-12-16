@@ -1,6 +1,7 @@
 {
   "name": "ai-youtube-player",
   "version": "1.0.0",
+  "license": "MIT",
   "description": "Queue or play YouTube videos in the YT Player Mac app from Claude Code.",
   "author": {
     "name": "Mateusz Paulski"
