@@ -13,13 +13,14 @@ struct LinkCommand: Equatable {
     /// Values that were not YouTube links, repeated ids, or over the per-link limit; for the log.
     let dropped: Int
 
-    /// Nil when the scheme is not ours, the link is too long, names no known action, has a path, or holds no valid video.
+    /// Nil when the scheme is not ours, the link is too long, or it is not a bare `add` or `play` address (user, password, port, path, fragment and percent-encoded host are all refused), or it holds no valid video.
     static func parse(_ url: URL) -> LinkCommand? {
         guard url.absoluteString.utf8.count <= maxLength,
               let components = URLComponents(url: url, resolvingAgainstBaseURL: false),
               let scheme = components.scheme?.lowercased(), schemes.contains(scheme),
-              components.path.isEmpty || components.path == "/",
-              let action = components.host.flatMap(action) else { return nil }
+              components.user == nil, components.password == nil, components.port == nil, components.fragment == nil,
+              components.percentEncodedPath.isEmpty || components.percentEncodedPath == "/",
+              let action = components.percentEncodedHost.flatMap(action) else { return nil }
         var requests: [VideoRequest] = []
         var seen: Set<String> = []
         var dropped = 0

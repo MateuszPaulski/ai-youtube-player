@@ -46,6 +46,21 @@ final class LinkCommandTests: XCTestCase {
         XCTAssertEqual(try parse("aiytplayer://add/?url=aqz-KE-bpKQ")?.requests, [a])
     }
 
+    func testOnlyABareAddressIsAccepted() throws {
+        let url = "?url=aqz-KE-bpKQ"
+        XCTAssertNil(try parse("aiytplayer://add/delete/%FF" + url), "path with an invalid percent byte")
+        XCTAssertNil(try parse("aiytplayer://add/%2e%2e/play" + url))
+        XCTAssertNil(try parse("aiytplayer://add@play" + url), "user info")
+        XCTAssertNil(try parse("aiytplayer://add:secret@play" + url))
+        XCTAssertNil(try parse("aiytplayer://@add" + url))
+        XCTAssertNil(try parse("aiytplayer://add:80" + url), "port")
+        XCTAssertNil(try parse("aiytplayer://%61dd" + url), "percent-encoded host")
+        XCTAssertNil(try parse("aiytplayer://add" + url + "#x"), "fragment")
+        XCTAssertEqual(try parse("aiytplayer://add" + url)?.action, .add)
+        XCTAssertEqual(try parse("aiytplayer://add/" + url)?.action, .add)
+        XCTAssertEqual(try parse("aiytplayer://PLAY" + url)?.action, .play)
+    }
+
     func testNonYouTubeValuesDropped() throws {
         let hostile = [
             "https://vimeo.com/1",
