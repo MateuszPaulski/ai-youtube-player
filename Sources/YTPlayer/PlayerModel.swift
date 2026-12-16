@@ -21,8 +21,8 @@ final class PlayerModel {
         }
     }
     var clipboardOffer: VideoRequest?
-    private(set) var queue = PlayQueue()
-    private(set) var history = PlayHistory()
+    private(set) var queue = PlayQueue() { didSet { if queue != oldValue { listsChanged() } } }
+    private(set) var history = PlayHistory() { didSet { if history != oldValue { listsChanged() } } }
     /// The on-screen video's title from its History row: nil until looked up, nil again after History is cleared. Never logged.
     var nowPlayingTitle: VideoTitle? {
         guard case .playing(let play) = phase else { return nil }
@@ -42,9 +42,11 @@ final class PlayerModel {
     @ObservationIgnored private var lookup: (id: String, task: Task<Void, Never>)?
     @ObservationIgnored private var nextLookupAt = ContinuousClock.now
     @ObservationIgnored private var lookupsStopped = false
+    @ObservationIgnored private var store: ListStore?
+    @ObservationIgnored private var saveTask: Task<Void, Never>?
     private static let lookupGap = Duration.milliseconds(750)
 
-    /// Read from the argument domain only, so a stored default can't change a normal launch: `-url <string> -smokeTest YES`. `-openURL <aiytplayer://…>` (smoke runs only) runs a link through the same parser and model path as one from another app, so the run can check the advance. `-smokeTitle <text>` (smoke runs only) gives the first video a title, since smoke runs look none up and the label could not be checked otherwise.
+    /// Read from the argument domain only, so a stored default can't change a normal launch: `-url <string> -smokeTest YES`. `-openURL <aiytplayer://…>` (smoke runs only) runs a link through the same parser and model path as one from another app, so the run can check the advance. `-smokeTitle <text>` (smoke runs only) gives the first video a title, since smoke runs look none up and the label could not be checked otherwise. `-store <name>` (smoke runs only) reads and writes `smoke-<name>.json` in place of no file; a normal launch uses `lists.json`.
     init() {
         let arguments = UserDefaults.standard.volatileDomain(forName: UserDefaults.argumentDomain)
         smokeTest = Self.smokeTestRequested
@@ -57,6 +59,21 @@ final class PlayerModel {
         if smokeTest, let argumentPlayer, PlayerKind.parse(argumentPlayer) == nil {
             fail("-player must be one of: \(PlayerKind.allCases.map(\.rawValue).joined(separator: ", ")).")
         }
+        var chosen: ListStore?
+        if !smokeTest {
+            chosen = ListStore(fileName: "lists.json")
+        } else if let name = arguments["store"] as? String {
+            if name.range(of: "^[A-Za-z0-9-]{1,32}$", options: .regularExpression) == nil { fail("-store must be 1 to 32 letters, digits or dashes.") }
+            chosen = ListStore(fileName: "smoke-\(name).json")
+        }
+        if let chosen {
+            let restored = chosen.load()
+            queue = restored.queue
+            history = restored.history
+            store = chosen
+        } else {
+            Log.event("store off")
+        }
         if let url = arguments["url"] as? String, let request = YouTubeURL.parse(url) {
             start(request)
             if smokeTest, let text = arguments["smokeTitle"] as? String, let title = TitleLookup.clean(text, limit: TitleLookup.maxTitle) {
@@ -68,6 +85,25 @@ final class PlayerModel {
         if smokeTest, let value = arguments["openURL"] as? String {
             if let url = URL(string: value), let command = LinkCommand.parse(url) { open(command) } else { fail("-openURL needs an add or play link with a YouTube video.") }
         }
+        lookUpNextTitle()
+    }
+
+    /// At most one write a second: the first change schedules it, later ones ride along.
+    private func listsChanged() {
+        guard store != nil, saveTask == nil else { return }
+        saveTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(1))
+            guard !Task.isCancelled else { return }
+            self?.saveNow()
+        }
+    }
+
+    /// Writes a pending change at once; called on quit and before a smoke run exits.
+    func saveNow() {
+        guard let store, let task = saveTask else { return }
+        task.cancel()
+        saveTask = nil
+        store.save(queue: queue, history: history)
     }
 
     /// A smoke run plays what `-player` says (the embed without it), never the choice stored by the menu.

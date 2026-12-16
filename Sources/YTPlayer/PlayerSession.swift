@@ -150,6 +150,7 @@ final class PlayerSession {
         // No other run ever reaches a backend's `tearDown`; the pause lets cancellations and AVFoundation's callbacks land, so a crash there fails the run.
         tearDown()
         try? await Task.sleep(for: .milliseconds(300))
+        model?.saveNow()
         Log.event("teardown ok")
         Log.event("smoke ok")
         exit(0)
