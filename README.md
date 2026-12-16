@@ -1,15 +1,16 @@
-# YouTube Compact Player
+# AI YouTube Player
 
-[![CI](https://github.com/MateuszPaulski/youtube-compact-player/actions/workflows/ci.yml/badge.svg)](https://github.com/MateuszPaulski/youtube-compact-player/actions/workflows/ci.yml)
+[![CI](https://github.com/MateuszPaulski/ai-youtube-player/actions/workflows/ci.yml/badge.svg)](https://github.com/MateuszPaulski/ai-youtube-player/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-A small macOS app that plays one YouTube video in a bare window. Paste a link and you get only the video, without the watch page around it. The window has no title bar, can stay on top of other windows, and has its own control bar that hides when you are not using it. The app is called "YT Player" on your Mac; this repository is called YouTube Compact Player.
+A small macOS app that plays YouTube videos in a bare window, with a queue that AI agents and scripts can fill: ask your agent for five videos about a topic and they line up in the queue, ready to play one after another. Paste a link and you get only the video, without the watch page around it. The window has no title bar, can stay on top of other windows, and has its own control bar that hides when you are not using it. The app is called "YT Player" on your Mac; this repository is called AI YouTube Player.
 
 It is written in SwiftUI and AppKit. It has three players that you can switch between at any time: YouTube's official embed, a native player, and an audio-only player that draws a live spectrum.
 
 ## Features
 
 - Paste a YouTube URL (or a bare video id) and play only the video.
+- Control from scripts and AI agents: `open -g 'aiytplayer://add?url=…'` adds videos to the queue, `…play?…` starts one now. A ready-made agent skill is included. See [Control from scripts and AI agents](#control-from-scripts-and-ai-agents).
 - Always on top, if you want it. The setting is remembered.
 - Drag the window from anywhere on the video. In the embed a plain click still reaches the page, so an ad's Skip button or a consent dialog stays clickable once the control bar has hidden.
 - Resizable window that keeps a 16:9 shape, with no title bar while a video plays.
@@ -37,6 +38,39 @@ The native and music players are trials (ADR-0003 and ADR-0004 have the status "
 Switch players with **Player** in the Window menu or in the menu-bar icon's menu. The choice is remembered. Switching while a video plays restarts it in the other player at about the same position, with the same volume and mute; a video within a second of its end restarts from the link's start time instead, and the position does not carry over if the old player had not finished loading (volume and mute still do). When a start fails, whether by the time limits in the table or for another reason, the app shows the error and returns to the URL view; the queue is kept and nothing in it starts; the time-limit message is "Player failed to load (check network)." The same control bar and keys work in all three players.
 
 In the native and music players a click on the video toggles play/pause. In the embed the click goes to YouTube's page.
+
+## Control from scripts and AI agents
+
+Any program that can run a shell command can push videos into the running app. The app does no searching: the agent finds the videos with its own tools and hands over their links.
+
+```sh
+# add to the end of the queue; nothing starts playing
+open -g 'aiytplayer://add?url=aqz-KE-bpKQ&url=jNQXAC9IVRw'
+# play the first one now and add the rest to the queue
+open -g 'aiytplayer://play?url=aqz-KE-bpKQ&url=jNQXAC9IVRw'
+```
+
+- Each `url` is a bare 11-character video id, or any link the URL field accepts, percent-encoded. Encode a link with `python3 -c 'import sys,urllib.parse;print(urllib.parse.quote(sys.argv[1],safe=""))' 'https://youtu.be/aqz-KE-bpKQ?t=90'`. A start time (`t=`, `start=`) only survives in a full, encoded link.
+- Single-quote the whole address, or the shell treats `&` as a command separator.
+- `-g` keeps the app in the background. If the app is not running, `open` starts it.
+
+**Example.** You tell your agent: "queue five videos about sourdough baking in YT Player". The agent searches the web with its own tools, keeps five single-video links, and runs one `open -g 'aiytplayer://add?url=…&url=…'` with them in the order to watch. It then lists the titles it queued. YT Player shows the videos in its queue, with their titles filling in as they are looked up.
+
+**Install the skill.** [`skills/ai-youtube-player/SKILL.md`](skills/ai-youtube-player/SKILL.md) tells an agent how to do this.
+
+- Claude Code: `mkdir -p ~/.claude/skills/ai-youtube-player && cp skills/ai-youtube-player/SKILL.md ~/.claude/skills/ai-youtube-player/`.
+- Other agents: any agent that can run a shell command can use the two commands above. Give it the skill text as instructions.
+
+**Behaviour and limits.**
+
+- A link takes at most 20 videos (the rest are dropped, and a repeated video counts once). The queue holds 100, and an address over 8 KiB is ignored whole.
+- Values that are not YouTube video links are skipped; a link with no valid video, an unknown action or a path is ignored. Nothing is read back and nothing confirms success, so `open` cannot tell you what the app skipped.
+- `add` never starts playback, also when the app was idle. While a video plays, the queue continues when it ends; with nothing on screen, click a row (see [Queue](#queue)).
+- `play` replaces the video on screen and closes the URL and queue view; volume and mute carry over from a video that was on screen. The replaced video is not added to the queue.
+- The app's own code does nothing to come forward when a link arrives. Whether it comes forward is up to the caller: `-g` keeps it in the background, while `open` without `-g`, or a link clicked in a browser, lets macOS bring it forward.
+- Smoke runs ignore links from other apps.
+
+**Privacy.** The app does no searching. Each pushed video is looked up for its title like any added link (see Titles under [Privacy and network](#privacy-and-network): paced, one at a time, skipped for a video already titled in the queue, and stopped after YouTube refuses). Playing uses the current player, and the native and music players read stream addresses. Any app on your Mac, and any web page after your browser asks, can add or play videos. Nothing can read the queue.
 
 ## Requirements
 
@@ -131,6 +165,8 @@ The app has no telemetry and no analytics, and it talks to no server of its own.
 | Native | YouTubeKit reads the video's page and the HLS manifest address from your Mac, then the app plays the stream directly from YouTube. The library downloads YouTube's player script (normally once per app run, from the URL cache while it is fresh) and reads a number out of it. The script is executed, in JavaScriptCore inside the app, only on the fallback for a video with no manifest, which reads the full stream list. |
 | Music | YouTubeKit reads the full stream list for the audio-only stream. It downloads YouTube's player script as above and runs it in JavaScriptCore inside the app on every start. The app then makes ranged requests (1 MiB each, about three at a time) to the audio stream's address at YouTube's media servers. |
 
+Links pushed by other apps are covered under [Control from scripts and AI agents](#control-from-scripts-and-ai-agents).
+
 **Titles.** Each link added to the queue sends at most one request to `https://www.youtube.com/oembed` with the video's address, for its title and channel name (none if the item leaves the queue before its turn, and none if a video already queued has its title: that title is copied). The request carries the system's default headers (User-Agent with the app name and version, Accept-Language) and no cookies. There is no cache, redirects are refused, the reply is used only up to 16 KiB (a little more may arrive before the read stops), requests go one at a time, at least 0.75 s apart, and are never retried. When YouTube answers 429 or 403, no more are sent until the app is restarted, and the remaining rows keep showing ids. Play sends none. A video that is private or cannot be embedded keeps showing its id.
 
 Both extraction modes run locally. YouTubeKit's remote mode, which sends video ids to a third-party server, is never used.
@@ -148,6 +184,7 @@ The log lines described under [Development](#development) go to the unified log 
 ## How it works
 
 - `PlayerBackend` is a small protocol (state, view, load, play, pause, seek, volume, mute, teardown). `EmbedBackend`, `NativeVideoBackend` and `MusicBackend` implement it. `PlayerKind` and its factory are the only places that name a concrete backend, so a backend can be removed by deleting its files and its case. ([ADR-0002](docs/adr/0002-own-controls-behind-player-backend.md))
+- `LinkCommand` parses `aiytplayer://` links; `AppDelegate.application(_:open:)` hands them to the model.
 - `PlayQueue` holds the queue; `TitleLookup` fetches titles; `QueueView` is the URL field and the list, in the window or as a panel over the video.
 - `PlayerSession` owns the current backend and shares the control bar, key handling, load timeout and full-screen toggle between all of them. `PlayerInputMonitor` handles keys and window dragging.
 - `EmbedBackend` runs YouTube's IFrame player with its controls off in a `WKWebView` and polls its state through the IFrame API. ([ADR-0001](docs/adr/0001-youtube-embed-in-wkwebview.md))
@@ -159,6 +196,8 @@ All decisions that are hard to reverse are recorded in [ADR.md](ADR.md).
 
 ## Development
 
+A throwaway or test build must not claim the `aiytplayer` scheme from your installed app: `scripts/build-app.sh YTP_URL_SCHEME=aiytplayer-dbg PRODUCT_BUNDLE_IDENTIFIER=local.yt-player.YTPlayer.dbg`.
+
 ### Tests
 
 ```sh
@@ -166,7 +205,7 @@ xcodegen generate
 xcodebuild -project YTPlayer.xcodeproj -scheme YTPlayerTests -destination 'platform=macOS,arch=arm64' -derivedDataPath build test
 ```
 
-The unit tests cover the pure parts: the URL parser, the queue and its auto-advance rule, title parsing, drag decisions, clipboard decisions, key commands, control-bar visibility, player kinds, playback rules, time formatting, stream-address helpers, byte ranges and the spectrum.
+The unit tests cover the pure parts: the URL parser, agent links, the queue and its auto-advance rule, title parsing, drag decisions, clipboard decisions, key commands, control-bar visibility, player kinds, playback rules, time formatting, stream-address helpers, byte ranges and the spectrum.
 
 ### Launch arguments
 
