@@ -34,6 +34,8 @@ struct PlayQueue: Equatable {
         items.firstIndex { $0.id == id }.map { items.remove(at: $0) }
     }
 
+    mutating func removeAll() { items.removeAll() }
+
     mutating func popFirst() -> QueueItem? {
         items.isEmpty ? nil : items.removeFirst()
     }
