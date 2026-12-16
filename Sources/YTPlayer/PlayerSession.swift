@@ -12,22 +12,27 @@ final class PlayerSession {
     @ObservationIgnored private var hideTask: Task<Void, Never>?
     @ObservationIgnored private var smokeStarted = false
     @ObservationIgnored private var loaded: Play?
+    /// An ENDED before the first PLAYING says nothing about the end of the video.
+    @ObservationIgnored private var reachedPlaying = false
+    var panelOpen: Bool { model?.panelOpen ?? false }
     var smoke: Bool { model?.smokeTest ?? false }
 
-    /// Volume and mute carry over while a video is on screen (a player switch, a queued or copied link started mid-video); a video started with nothing on screen starts at full volume. The position carries only when the same play restarts in another player.
+    /// Volume and mute carry over while a video is on screen, even one still loading (a player switch, a queued or copied link started mid-video); a video started with nothing on screen starts at full volume. The position carries only when the same play restarts in another player after its first load.
     func start(_ play: Play, kind: PlayerKind, model: PlayerModel) {
         let request = play.request
-        let settled = backend?.state.isLoading == false ? backend?.state : nil
+        let outgoing = backend?.state
+        let settled = outgoing?.isLoading == false ? outgoing : nil
         var position = Double(request.start)
         if loaded == play, let settled {
             position = PlaybackRules.resumeTime(currentTime: settled.currentTime, duration: settled.duration, fallback: position)
         }
-        let volume = settled?.volume
-        let muted = settled?.isMuted ?? false
+        let volume = outgoing?.volume
+        let muted = outgoing?.isMuted ?? false
         tearDown()
         loaded = play
         self.model = model
         smokeStarted = false
+        reachedPlaying = false
         let backend = kind.makeBackend()
         backend.onEvent = { [weak self] in self?.handle($0) }
         self.backend = backend
@@ -102,8 +107,11 @@ final class PlayerSession {
             if !smoke { watchdog?.cancel() }
         case .state(let name):
             Log.event("state=\(name)")
-            if name == "PLAYING" { didStartPlaying() }
-            if name == "ENDED", let loaded, let state = backend?.state {
+            if name == "PLAYING" {
+                reachedPlaying = true
+                didStartPlaying()
+            }
+            if name == "ENDED", reachedPlaying, let loaded, let state = backend?.state {
                 model?.playerEnded(loaded, time: state.currentTime, duration: state.duration)
             }
         case .failed(let message):

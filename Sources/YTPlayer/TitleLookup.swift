@@ -82,22 +82,41 @@ enum TitleLookup {
         return VideoTitle(title: title, author: reply.author_name.flatMap { clean($0, limit: maxAuthor) })
     }
 
-    private static func isBidiControl(_ scalar: Unicode.Scalar) -> Bool {
-        switch scalar.value {
-        case 0x061C, 0x200E, 0x200F, 0x202A...0x202E, 0x2066...0x2069: true
-        default: false
-        }
-    }
+    private static let maxMarks = 3
 
-    /// Strips bidi controls, turns other control characters into spaces and caps the length. ZWJ stays, so emoji sequences survive.
+    /// Makes a hostile title harmless to show: control characters become spaces; private-use and format characters (bidi controls, zero-width spaces, tags) go, except ZWNJ and ZWJ, so emoji sequences survive; runs of combining marks are capped. A title with nothing visible left is nil.
     static func clean(_ text: String, limit: Int) -> String? {
         var scalars = String.UnicodeScalarView()
-        for scalar in text.unicodeScalars where !isBidiControl(scalar) {
-            scalars.append(scalar.properties.generalCategory == .control ? " " : scalar)
+        var marks = 0
+        for scalar in text.unicodeScalars {
+            switch scalar.properties.generalCategory {
+            case .privateUse: continue
+            case .format where scalar.value != 0x200C && scalar.value != 0x200D: continue
+            case .control:
+                marks = 0
+                scalars.append(" ")
+                continue
+            case .nonspacingMark, .enclosingMark:
+                marks += 1
+                if marks > maxMarks { continue }
+            default: marks = 0
+            }
+            scalars.append(scalar)
         }
         let collapsed = String(scalars).split(whereSeparator: \.isWhitespace).joined(separator: " ")
         let result = String(collapsed.prefix(limit))
-        return result.isEmpty ? nil : result
+        return result.unicodeScalars.contains(where: isVisible) ? result : nil
+    }
+
+    private static func isVisible(_ scalar: Unicode.Scalar) -> Bool {
+        switch scalar.properties.generalCategory {
+        case .nonspacingMark, .spacingMark, .enclosingMark, .format: return false
+        default: break
+        }
+        switch scalar.value {
+        case 0x115F, 0x1160, 0x2800, 0x3164, 0xFFA0: return false
+        default: return !scalar.properties.isWhitespace
+        }
     }
 }
 

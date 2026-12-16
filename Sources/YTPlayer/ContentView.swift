@@ -22,11 +22,16 @@ struct ContentView: View {
                 QueueView(placement: .window, error: error)
             }
         }
-        .overlay(alignment: .top) {
+        .overlay(alignment: queueShowing ? .bottom : .top) {
             if model.clipboardOffer != nil { banner }
         }
         .background(WindowAccessor(model: model, layout: layout, alwaysOnTop: alwaysOnTop))
         .onChange(of: watchClipboard, initial: true) { _, on in model.setClipboardWatching(on) }
+    }
+
+    /// The banner moves to the bottom while the queue view's buttons are at the top.
+    private var queueShowing: Bool {
+        if case .playing = model.phase { model.panelOpen } else { true }
     }
 
     private var banner: some View {
@@ -38,7 +43,7 @@ struct ContentView: View {
         }
         .padding(8)
         .background(.regularMaterial, in: Capsule())
-        .padding(.top, 8)
+        .padding(queueShowing ? .bottom : .top, 8)
     }
 }
 

@@ -97,8 +97,8 @@ final class PlayerModel {
     func queueOffer() {
         guard let request = clipboardOffer else { return }
         Log.event("clipboard queue id=\(request.id)")
+        guard enqueue(request) else { return }
         clearOffer()
-        enqueue(request)
     }
 
     func play(_ request: VideoRequest) {

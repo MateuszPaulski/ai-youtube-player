@@ -85,6 +85,7 @@ struct QueueRow: View {
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
+                .clipped()
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)

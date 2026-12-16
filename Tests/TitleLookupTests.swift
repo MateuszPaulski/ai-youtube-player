@@ -66,4 +66,26 @@ final class TitleLookupTests: XCTestCase {
     func testCleanEmptyIsNil() {
         XCTAssertNil(TitleLookup.clean(" \n\t ", limit: 200))
     }
+
+    func testCleanCapsCombiningMarks() {
+        let zalgo = "a" + String(repeating: "\u{0301}", count: 5000)
+        XCTAssertEqual(TitleLookup.clean(zalgo, limit: 200), "a\u{0301}\u{0301}\u{0301}")
+    }
+
+    func testCleanDropsPrivateUseAndInvisibleFormat() {
+        XCTAssertEqual(TitleLookup.clean("A\u{100000}B\u{200B}C\u{2060}D\u{FEFF}E\u{E0067}F", limit: 200), "ABCDEF")
+    }
+
+    func testCleanKeepsLegitimateMarksAndEmoji() {
+        for text in ["e\u{0301}", "\u{2764}\u{FE0F}", "👨‍👩‍👧", "a\u{200C}b"] {
+            XCTAssertEqual(TitleLookup.clean(text, limit: 200), text)
+        }
+    }
+
+    func testCleanNeedsSomethingVisible() {
+        for text in ["\u{3164}\u{2800}", "\u{115F}\u{1160}", "\u{FFA0}", "\u{0301}\u{0301}", "\u{200D}\u{200C}"] {
+            XCTAssertNil(TitleLookup.clean(text, limit: 200), text)
+        }
+        XCTAssertEqual(TitleLookup.clean("\u{3164} x", limit: 200), "\u{3164} x")
+    }
 }
