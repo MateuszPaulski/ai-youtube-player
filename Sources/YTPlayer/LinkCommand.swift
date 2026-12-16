@@ -44,3 +44,13 @@ struct LinkCommand: Equatable {
         }
     }
 }
+
+/// A `play` link that follows another honoured one too closely is treated as `add`, so a caller cannot keep replacing what is on screen.
+enum PlayPacing {
+    static let window = Duration.seconds(5)
+
+    static func action(for requested: LinkCommand.Action, now: ContinuousClock.Instant, lastPlay: ContinuousClock.Instant?) -> LinkCommand.Action {
+        guard requested == .play, let lastPlay, lastPlay.duration(to: now) < window else { return requested }
+        return .add
+    }
+}

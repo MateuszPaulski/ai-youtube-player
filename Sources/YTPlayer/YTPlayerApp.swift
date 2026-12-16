@@ -2,6 +2,8 @@ import SwiftUI
 
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
+    static let allowLinksKey = "allowLinks"
+
     let model = PlayerModel()
 
     /// A smoke run must never take focus; this records whether it did, so the run can fail instead of passing silently.
@@ -22,6 +24,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// Does no window or activation work: whether the app comes forward is up to the caller (`open -g` keeps it back).
     func application(_ application: NSApplication, open urls: [URL]) {
         guard !PlayerModel.smokeTestRequested else { return Log.event("link ignored: smoke run") }
+        guard UserDefaults.standard.object(forKey: Self.allowLinksKey) as? Bool ?? true else { return Log.event("link ignored: links are off") }
         for url in urls {
             if let command = LinkCommand.parse(url) { model.open(command) } else { Log.event("link ignored") }
         }
@@ -51,6 +54,7 @@ struct YTPlayerApp: App {
     @NSApplicationDelegateAdaptor private var delegate: AppDelegate
     @AppStorage("alwaysOnTop") private var alwaysOnTop = false
     @AppStorage("watchClipboard") private var watchClipboard = true
+    @AppStorage(AppDelegate.allowLinksKey) private var allowLinks = true
     @AppStorage("player") private var playerRaw = PlayerKind.embed.rawValue
 
     var body: some Scene {
@@ -66,6 +70,7 @@ struct YTPlayerApp: App {
             }
             CommandGroup(after: .pasteboard) {
                 Toggle("Watch Clipboard", isOn: $watchClipboard)
+                Toggle("Allow Links from Other Apps", isOn: $allowLinks)
             }
             CommandGroup(after: .windowArrangement) {
                 Toggle("Always on Top", isOn: $alwaysOnTop)
@@ -78,6 +83,7 @@ struct YTPlayerApp: App {
             Toggle("Always on Top", isOn: $alwaysOnTop)
             playerPicker
             Toggle("Watch Clipboard", isOn: $watchClipboard)
+            Toggle("Allow Links from Other Apps", isOn: $allowLinks)
             Divider()
             Button("Quit YT Player") { NSApp.terminate(nil) }
         }

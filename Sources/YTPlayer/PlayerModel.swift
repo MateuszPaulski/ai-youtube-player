@@ -30,6 +30,7 @@ final class PlayerModel {
     let clipboard = ClipboardWatcher()
     @ObservationIgnored private var offerTimeout: Task<Void, Never>?
     @ObservationIgnored private var plays = 0
+    @ObservationIgnored private var lastPlayLink: ContinuousClock.Instant?
     @ObservationIgnored private var lookup: (id: QueueItem.ID, task: Task<Void, Never>)?
     @ObservationIgnored private var nextLookupAt = ContinuousClock.now
     @ObservationIgnored private var lookupsStopped = false
@@ -121,13 +122,18 @@ final class PlayerModel {
         return true
     }
 
-    /// `play` starts the first video and queues the rest; `add` only queues. Logs counts, never the link.
+    /// `play` starts the first video and queues the rest; `add` only queues. A `play` too soon after the last one counts as `add`. Logs counts, never the link.
     func open(_ command: LinkCommand) {
+        let now = ContinuousClock.now
+        let action = PlayPacing.action(for: command.action, now: now, lastPlay: lastPlayLink)
         var requests = command.requests[...]
-        if command.action == .play, let first = requests.popFirst() { play(first) }
+        if action == .play, let first = requests.popFirst() {
+            lastPlayLink = now
+            play(first)
+        }
         var queued = 0
         for request in requests where enqueue(request) { queued += 1 }
-        Log.event("link \(command.action == .play ? "play" : "add") queued=\(queued) dropped=\(command.dropped + requests.count - queued)")
+        Log.event("link \(action == .play ? "play" : "add") queued=\(queued) dropped=\(command.dropped + requests.count - queued)\(action != command.action ? " paced" : "")")
     }
 
     func playQueued(_ id: QueueItem.ID) { playTaken(queue.remove(id), reason: "row") }

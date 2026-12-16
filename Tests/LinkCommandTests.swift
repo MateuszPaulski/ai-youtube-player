@@ -136,3 +136,27 @@ final class LinkCommandTests: XCTestCase {
         XCTAssertNil(try parse("aiytplayer://add?URL=jNQXAC9IVRw&v=jNQXAC9IVRw"))
     }
 }
+
+final class PlayPacingTests: XCTestCase {
+    private let start = ContinuousClock.now
+
+    func testFirstPlayAndAddAreHonoured() {
+        XCTAssertEqual(PlayPacing.action(for: .play, now: start, lastPlay: nil), .play)
+        XCTAssertEqual(PlayPacing.action(for: .add, now: start, lastPlay: nil), .add)
+    }
+
+    func testPlayWithinTheWindowBecomesAdd() {
+        XCTAssertEqual(PlayPacing.action(for: .play, now: start + .seconds(4), lastPlay: start), .add)
+        XCTAssertEqual(PlayPacing.action(for: .play, now: start, lastPlay: start), .add)
+    }
+
+    func testPlayAtOrAfterTheWindowIsHonoured() {
+        XCTAssertEqual(PlayPacing.action(for: .play, now: start + PlayPacing.window, lastPlay: start), .play)
+        XCTAssertEqual(PlayPacing.action(for: .play, now: start + .seconds(60), lastPlay: start), .play)
+    }
+
+    func testAddIsNeverPaced() {
+        XCTAssertEqual(PlayPacing.action(for: .add, now: start + .seconds(1), lastPlay: start), .add)
+    }
+}
+
