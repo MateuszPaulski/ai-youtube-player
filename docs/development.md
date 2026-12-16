@@ -30,7 +30,7 @@ xcodegen generate
 xcodebuild -project YTPlayer.xcodeproj -scheme YTPlayerTests -destination 'platform=macOS,arch=arm64' -derivedDataPath build test
 ```
 
-The unit tests cover the pure parts: the URL parser, agent links, the queue and its auto-advance rule, title parsing, drag decisions, clipboard decisions, key commands, control-bar visibility, player kinds, playback rules, time formatting, stream-address helpers, byte ranges and the spectrum.
+The unit tests cover the pure parts: the URL parser, agent links, the queue, its next-row and auto-advance rules, History, title parsing, drag decisions, clipboard decisions, key commands, control-bar visibility, player kinds, playback rules, time formatting, stream-address helpers, byte ranges and the spectrum.
 
 ## Launch arguments
 
@@ -45,6 +45,7 @@ The unit tests cover the pure parts: the URL parser, agent links, the queue and 
 `YTPlayer.app/Contents/MacOS/YTPlayer -url <url> -smokeTest YES` is the hidden test launch. It runs invisibly (transparent window, no Dock or menu-bar icon), muted, without ever taking focus and without touching the clipboard. On PLAYING it logs what it checked and `smoke ok` and exits 0. Any failure, including the app becoming active or terminating early, exits 2, and a run never outlives 30 seconds. The lines, in order:
 
 ```
+history add id=… count=1
 clipboard watch=off
 load id=… start=… player=embed
 ready
@@ -52,12 +53,12 @@ state=…
 state=PLAYING
 embed controls=0 iframe=true
 window titled=… resizable=… fullSize=… buttonsHidden=… level=… frame=… alpha=0.0 policy=prohibited muted=true everActive=false
-drag monitor=installed hitContent=true hitControls=false hitBack=false
+drag monitor=installed hitContent=true hitControls=false hitBack=false hitTitle=true title=…
 teardown ok
 smoke ok
 ```
 
-`teardown ok` comes after the player has been torn down as it is when you switch players, followed by a 300 ms wait for cancellations and callbacks to land; a crash there fails the run. `embed controls=0 iframe=true` is read back from the embedded player's own address, so a build that failed to hide YouTube's bar fails the run. `hitContent` says a click at the centre of the video would reach the player, `hitControls` that a click on the control bar (forced visible in a smoke run) would not; `hitBack` that a click on the back button's spot would not either; the run fails if any of the three is wrong.
+`teardown ok` comes after the player has been torn down as it is when you switch players, followed by a 300 ms wait for cancellations and callbacks to land; a crash there fails the run. `embed controls=0 iframe=true` is read back from the embedded player's own address, so a build that failed to hide YouTube's bar fails the run. `hitContent` says a click at the centre of the video would reach the player, `hitControls` that a click on the control bar (forced visible in a smoke run) would not; `hitBack` that a click on the back button's spot would not either; `hitTitle` that a click on the spot of the title label (native and music players) still reaches the player, because the label lets clicks through; `title=known` or `none` says whether the video on screen has a title, and the text is never logged; the run fails if any of the four checks is wrong.
 
 <details>
 <summary>Native run (<code>-player native</code>)</summary>
@@ -115,7 +116,7 @@ This file has an index, so AVPlayer is ready after two reads. The real streams h
 YTPlayer.app/Contents/MacOS/YTPlayer -url "https://youtu.be/aqz-KE-bpKQ" -player music -musicSource "http://127.0.0.1:8765/tone8.m4a?dur=8" -openURL "aiytplayer://add?url=https%3A%2F%2Fyoutu.be%2FjNQXAC9IVRw" -smokeTest YES
 ```
 
-The first start logs `smoke waits for the queue` instead of finishing, then `queue play id=… reason=ended` and a second `load`; the run ends at the first start that finds nothing queued. A link that holds no YouTube video, or names an action other than `add` or `play`, exits 2 with `failed: -openURL needs an add or play link with a YouTube video.` A run makes no title lookups.
+The first start logs `smoke waits for the queue` instead of finishing, then `queue play id=… reason=ended` and a second `load`; the run ends at the first start that leaves no unplayed row in the queue (played rows stay, so the queue is not empty then). A link that holds no YouTube video, or names an action other than `add` or `play`, exits 2 with `failed: -openURL needs an add or play link with a YouTube video.` A run makes no title lookups. `-smokeTitle <text>` (smoke runs only) gives the first video a title, so a run checks the label's placement: the music and native players draw it, the embed never does.
 
 ## Package pin
 

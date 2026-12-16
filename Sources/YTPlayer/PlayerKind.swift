@@ -26,6 +26,9 @@ enum PlayerKind: String, CaseIterable, Sendable {
 
     var layout: PlayerLayout { .video }
 
+    /// The embed shows YouTube's own title on its page.
+    var showsTitle: Bool { self != .embed }
+
     static func parse(_ s: String?) -> PlayerKind? { s.flatMap { PlayerKind(rawValue: $0.lowercased()) } }
     static func resolve(_ s: String?) -> PlayerKind { parse(s) ?? .embed }
 }

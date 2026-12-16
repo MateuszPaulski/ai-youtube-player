@@ -126,8 +126,8 @@ final class PlayerSession {
     private func didStartPlaying() {
         watchdog?.cancel()
         guard smoke, !smokeStarted, let backend else { return }
-        // A smoke run with `-openURL` ends on the first start with nothing queued, after the advance.
-        guard model?.queue.items.isEmpty ?? true else { return Log.event("smoke waits for the queue") }
+        // A smoke run with `-openURL` ends on the first start that leaves no unplayed row, after the advance.
+        guard model?.queue.next(after: nil) == nil else { return Log.event("smoke waits for the queue") }
         smokeStarted = true
         Task { await finishSmokeRun(backend) }
     }
@@ -144,8 +144,9 @@ final class PlayerSession {
         let layout = window.contentLayoutRect
         let back = NSPoint(x: layout.minX + PlayerScreen.backButtonInset + PlayerScreen.backButtonSize / 2, y: layout.maxY - PlayerScreen.backButtonInset - PlayerScreen.backButtonSize / 2)
         let hitBack = backend.view.receivesClick(at: back)
-        dump(window, muted: backend.state.isMuted, hitContent: hitContent, hitControls: hitControls, hitBack: hitBack)
-        guard inputMonitorInstalled, hitContent, !hitControls, !hitBack else { return fail("smoke check: input") }
+        let hitTitle = backend.view.receivesClick(at: NSPoint(x: layout.minX + PlayerScreen.titleLeading + 24, y: back.y))
+        dump(window, muted: backend.state.isMuted, hitContent: hitContent, hitControls: hitControls, hitBack: hitBack, hitTitle: hitTitle)
+        guard inputMonitorInstalled, hitContent, !hitControls, !hitBack, hitTitle else { return fail("smoke check: input") }
         // No other run ever reaches a backend's `tearDown`; the pause lets cancellations and AVFoundation's callbacks land, so a crash there fails the run.
         tearDown()
         try? await Task.sleep(for: .milliseconds(300))
@@ -158,11 +159,11 @@ final class PlayerSession {
         model?.fail(message)
     }
 
-    private func dump(_ window: NSWindow, muted: Bool, hitContent: Bool, hitControls: Bool, hitBack: Bool) {
+    private func dump(_ window: NSWindow, muted: Bool, hitContent: Bool, hitControls: Bool, hitBack: Bool, hitTitle: Bool) {
         let style = window.styleMask
         let buttonsHidden = [NSWindow.ButtonType.closeButton, .miniaturizeButton, .zoomButton]
             .allSatisfy { window.standardWindowButton($0)?.isHidden ?? true }
         Log.event("window titled=\(style.contains(.titled)) resizable=\(style.contains(.resizable)) fullSize=\(style.contains(.fullSizeContentView)) buttonsHidden=\(buttonsHidden) level=\(window.level.rawValue) frame=\(NSStringFromRect(window.frame)) alpha=\(window.alphaValue) policy=\(NSApp.activationPolicy() == .prohibited ? "prohibited" : "other") muted=\(muted) everActive=\(AppDelegate.everActive)")
-        Log.event("drag monitor=\(inputMonitorInstalled ? "installed" : "missing") hitContent=\(hitContent) hitControls=\(hitControls) hitBack=\(hitBack)")
+        Log.event("drag monitor=\(inputMonitorInstalled ? "installed" : "missing") hitContent=\(hitContent) hitControls=\(hitControls) hitBack=\(hitBack) hitTitle=\(hitTitle) title=\(model?.nowPlayingTitle == nil ? "none" : "known")")
     }
 }
