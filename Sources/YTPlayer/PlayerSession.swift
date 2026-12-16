@@ -11,27 +11,36 @@ final class PlayerSession {
     @ObservationIgnored private var watchdog: Task<Void, Never>?
     @ObservationIgnored private var hideTask: Task<Void, Never>?
     @ObservationIgnored private var smokeStarted = false
-    @ObservationIgnored private var loaded: VideoRequest?
+    @ObservationIgnored private var loaded: Play?
+    /// An ENDED before the first PLAYING says nothing about the end of the video.
+    @ObservationIgnored private var reachedPlaying = false
+    /// What the current backend was started with; its own state holds placeholders until it has loaded.
+    @ObservationIgnored private var startedWith: (volume: Double?, muted: Bool) = (nil, false)
+    var panelOpen: Bool { model?.panelOpen ?? false }
     var smoke: Bool { model?.smokeTest ?? false }
 
-    /// Volume and mute carry over while a video is on screen (a player switch, or a copied link accepted mid-video); a video opened from the URL field starts at full volume. The position carries only when the same request restarts in another player.
-    func start(_ request: VideoRequest, kind: PlayerKind, model: PlayerModel) {
-        let settled = backend?.state.isLoading == false ? backend?.state : nil
+    /// Volume and mute carry over while a video is on screen, even one still loading (a player switch, a queued or copied link started mid-video); a video started with nothing on screen starts at full volume. The position carries only when the same play restarts in another player after its first load.
+    func start(_ play: Play, kind: PlayerKind, model: PlayerModel) {
+        let request = play.request
+        let outgoing = backend?.state
+        let settled = outgoing?.isLoading == false ? outgoing : nil
         var position = Double(request.start)
-        if loaded == request, let settled {
+        if loaded == play, let settled {
             position = PlaybackRules.resumeTime(currentTime: settled.currentTime, duration: settled.duration, fallback: position)
         }
-        let volume = settled?.volume
-        let muted = settled?.isMuted ?? false
+        var carried: (volume: Double?, muted: Bool) = (nil, false)
+        if let outgoing { carried = outgoing.isLoading ? startedWith : (outgoing.volume, outgoing.isMuted) }
         tearDown()
-        loaded = request
+        loaded = play
         self.model = model
         smokeStarted = false
+        reachedPlaying = false
         let backend = kind.makeBackend()
         backend.onEvent = { [weak self] in self?.handle($0) }
         self.backend = backend
         Log.event("load id=\(request.id) start=\(request.start) player=\(kind.rawValue)")
-        backend.load(PlayerStart(request: request, position: position, volume: volume, muted: smoke || muted))
+        startedWith = (carried.volume, smoke || carried.muted)
+        backend.load(PlayerStart(request: request, position: position, volume: carried.volume, muted: smoke || carried.muted))
         watchdog = Task { [weak self] in
             try? await Task.sleep(for: kind.loadTimeout)
             guard !Task.isCancelled else { return }
@@ -101,7 +110,13 @@ final class PlayerSession {
             if !smoke { watchdog?.cancel() }
         case .state(let name):
             Log.event("state=\(name)")
-            if name == "PLAYING" { didStartPlaying() }
+            if name == "PLAYING" {
+                reachedPlaying = true
+                didStartPlaying()
+            }
+            if name == "ENDED", reachedPlaying, let loaded, let state = backend?.state {
+                model?.playerEnded(loaded, time: state.currentTime, duration: state.duration)
+            }
         case .failed(let message):
             watchdog?.cancel()
             model?.fail(message)
@@ -111,6 +126,8 @@ final class PlayerSession {
     private func didStartPlaying() {
         watchdog?.cancel()
         guard smoke, !smokeStarted, let backend else { return }
+        // A smoke run with `-queue` ends on the first start with nothing queued, after the advance.
+        guard model?.queue.items.isEmpty ?? true else { return Log.event("smoke waits for the queue") }
         smokeStarted = true
         Task { await finishSmokeRun(backend) }
     }
@@ -124,8 +141,11 @@ final class PlayerSession {
         let frame = backend.view.convert(backend.view.bounds, to: nil)
         let hitContent = backend.view.receivesClick(at: NSPoint(x: frame.midX, y: frame.midY))
         let hitControls = backend.view.receivesClick(at: NSPoint(x: frame.midX, y: frame.minY + PlayerControls.height / 2))
-        dump(window, muted: backend.state.isMuted, hitContent: hitContent, hitControls: hitControls)
-        guard inputMonitorInstalled, hitContent, !hitControls else { return fail("smoke check: input") }
+        let layout = window.contentLayoutRect
+        let back = NSPoint(x: layout.minX + PlayerScreen.backButtonInset + PlayerScreen.backButtonSize / 2, y: layout.maxY - PlayerScreen.backButtonInset - PlayerScreen.backButtonSize / 2)
+        let hitBack = backend.view.receivesClick(at: back)
+        dump(window, muted: backend.state.isMuted, hitContent: hitContent, hitControls: hitControls, hitBack: hitBack)
+        guard inputMonitorInstalled, hitContent, !hitControls, !hitBack else { return fail("smoke check: input") }
         // No other run ever reaches a backend's `tearDown`; the pause lets cancellations and AVFoundation's callbacks land, so a crash there fails the run.
         tearDown()
         try? await Task.sleep(for: .milliseconds(300))
@@ -138,11 +158,11 @@ final class PlayerSession {
         model?.fail(message)
     }
 
-    private func dump(_ window: NSWindow, muted: Bool, hitContent: Bool, hitControls: Bool) {
+    private func dump(_ window: NSWindow, muted: Bool, hitContent: Bool, hitControls: Bool, hitBack: Bool) {
         let style = window.styleMask
         let buttonsHidden = [NSWindow.ButtonType.closeButton, .miniaturizeButton, .zoomButton]
             .allSatisfy { window.standardWindowButton($0)?.isHidden ?? true }
         Log.event("window titled=\(style.contains(.titled)) resizable=\(style.contains(.resizable)) fullSize=\(style.contains(.fullSizeContentView)) buttonsHidden=\(buttonsHidden) level=\(window.level.rawValue) frame=\(NSStringFromRect(window.frame)) alpha=\(window.alphaValue) policy=\(NSApp.activationPolicy() == .prohibited ? "prohibited" : "other") muted=\(muted) everActive=\(AppDelegate.everActive)")
-        Log.event("drag monitor=\(inputMonitorInstalled ? "installed" : "missing") hitContent=\(hitContent) hitControls=\(hitControls)")
+        Log.event("drag monitor=\(inputMonitorInstalled ? "installed" : "missing") hitContent=\(hitContent) hitControls=\(hitControls) hitBack=\(hitBack)")
     }
 }

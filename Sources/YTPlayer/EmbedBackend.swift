@@ -15,6 +15,8 @@ final class EmbedBackend: NSObject, PlayerBackend, WKScriptMessageHandler, WKNav
     private var iframeFact: (iframe: Bool, controls: String)?
     /// Poll replies from before a seek lands would move the slider back, so they are ignored until one is near the target or the deadline passes.
     private var pendingSeek: (target: Double, deadline: Date)?
+    /// A hidden or covered page is suspended by WebKit, and its own messages, the end of the video included, stop until native code touches it; this asks the page to post its time once a second, which wakes it.
+    private var wakeTask: Task<Void, Never>?
 
     override init() {
         let config = WKWebViewConfiguration()
@@ -32,6 +34,9 @@ final class EmbedBackend: NSObject, PlayerBackend, WKScriptMessageHandler, WKNav
     func load(_ start: PlayerStart) {
         carriedVolume = start.volume
         if let volume = start.volume { state.volume = volume }
+        state.isMuted = start.muted
+        wakeTask?.cancel()
+        wakeTask = nil
         webView.loadHTMLString(Self.html(for: start, origin: origin), baseURL: URL(string: origin + "/"))
     }
 
@@ -71,6 +76,8 @@ final class EmbedBackend: NSObject, PlayerBackend, WKScriptMessageHandler, WKNav
     }
 
     func tearDown() {
+        wakeTask?.cancel()
+        wakeTask = nil
         onEvent = nil
         webView.configuration.userContentController.removeScriptMessageHandler(forName: "player")
         webView.pauseAllMediaPlayback {}
@@ -91,6 +98,8 @@ final class EmbedBackend: NSObject, PlayerBackend, WKScriptMessageHandler, WKNav
             state.isPlaying = code == 1 || code == 3
             state.isPaused = code == 0 || code == 2
             state.isMuted = body["muted"] as? Bool ?? false
+            // The last poll can be stale when WebKit throttles the page's timer, and the end rule reads the time.
+            if (body["d"] as? Double ?? 0) > 0 { applyTime(body) }
             onEvent?(.state(Self.stateNames[code] ?? String(code)))
         case "error":
             let code = data ?? -1
@@ -98,16 +107,19 @@ final class EmbedBackend: NSObject, PlayerBackend, WKScriptMessageHandler, WKNav
             onEvent?(.failed(Self.message(forErrorCode: code)))
         case "ready":
             state.isLoading = false
-            state.volume = carriedVolume ?? (body["v"] as? Double ?? 100) / 100
+            let reported = (body["v"] as? Double).flatMap { $0.isFinite ? min(max($0, 0), 100) : nil } ?? 100
+            state.volume = carriedVolume ?? reported / 100
+            wakeTask?.cancel()
+            wakeTask = Task { [weak self] in
+                while !Task.isCancelled {
+                    try? await Task.sleep(for: .seconds(1))
+                    guard !Task.isCancelled, let self else { return }
+                    run("tick()")
+                }
+            }
             onEvent?(.ready)
         case "time":
-            let time = body["t"] as? Double ?? 0
-            if let pending = pendingSeek {
-                guard abs(time - pending.target) <= 1.5 || Date() >= pending.deadline else { return }
-                pendingSeek = nil
-            }
-            state.currentTime = time
-            state.duration = body["d"] as? Double ?? 0
+            applyTime(body)
         case "fact":
             iframeFact = (body["iframe"] as? Bool ?? false, body["controls"] as? String ?? "")
         case "apiLoadError", "jsError":
@@ -116,6 +128,16 @@ final class EmbedBackend: NSObject, PlayerBackend, WKScriptMessageHandler, WKNav
         default:
             break
         }
+    }
+
+    private func applyTime(_ body: [String: Any]) {
+        let time = body["t"] as? Double ?? 0
+        if let pending = pendingSeek {
+            guard abs(time - pending.target) <= 1.5 || Date() >= pending.deadline else { return }
+            pendingSeek = nil
+        }
+        state.currentTime = time
+        state.duration = body["d"] as? Double ?? 0
     }
 
     private static func message(forErrorCode code: Int) -> String {
@@ -164,7 +186,7 @@ final class EmbedBackend: NSObject, PlayerBackend, WKScriptMessageHandler, WKNav
                 post({event:"fact",iframe:!!f,controls:m?m[1]:""});
                 \(start.muted ? "e.target.mute();" : "")e.target.playVideo();
                 setInterval(tick,250)},
-              onStateChange:function(e){post({event:"state",data:e.data,muted:e.target.isMuted()})},
+              onStateChange:function(e){post({event:"state",data:e.data,muted:e.target.isMuted(),t:Number(e.target.getCurrentTime())||0,d:Number(e.target.getDuration())||0})},
               onError:function(e){post({event:"error",data:e.data})}}})}
         </script>
         <script src="https://www.youtube.com/iframe_api" onerror="post({event:'apiLoadError'})"></script>

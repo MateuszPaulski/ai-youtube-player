@@ -5,7 +5,7 @@ import Observation
 final class PlayerModel {
     enum Phase: Equatable {
         case input(error: String?)
-        case playing(VideoRequest)
+        case playing(Play)
     }
 
     /// `-smokeTest YES` runs invisibly and muted; read before the model exists so the app delegate can act on it.
@@ -14,45 +14,53 @@ final class PlayerModel {
         return (arguments["smokeTest"] as? String).map { NSString(string: $0).boolValue } ?? false
     }
 
-    /// Only a typed URL reaches `.playing` while an offer may be showing; `didSet` clears the offer for that video.
+    /// Every start reaches `.playing` here (a typed or copied link, a queued item, Next, an auto-advance); `didSet` clears the offer for that video.
     var phase: Phase = .input(error: nil) {
         didSet {
-            if case .playing(let request) = phase, request.id == clipboardOffer?.id { dismissOffer(reason: "playing") }
+            if case .playing(let play) = phase, play.request.id == clipboardOffer?.id { dismissOffer(reason: "playing") }
         }
     }
     var clipboardOffer: VideoRequest?
+    private(set) var queue = PlayQueue()
+    /// Read only while `.playing`; every user play sets it to false, so no stale `true` survives a trip through `.input`.
+    var panelOpen = false
     let smokeTest: Bool
     private let argumentPlayer: String?
     @ObservationIgnored weak var window: NSWindow?
     let clipboard = ClipboardWatcher()
     @ObservationIgnored private var offerTimeout: Task<Void, Never>?
+    @ObservationIgnored private var plays = 0
+    @ObservationIgnored private var lookup: (id: QueueItem.ID, task: Task<Void, Never>)?
 
-    /// Read from the argument domain only, so a stored default can't change a normal launch: `-url <string> -smokeTest YES`.
+    /// Read from the argument domain only, so a stored default can't change a normal launch: `-url <string> -smokeTest YES`. `-queue <url>` (smoke runs only) queues one item, so the run checks the advance.
     init() {
         let arguments = UserDefaults.standard.volatileDomain(forName: UserDefaults.argumentDomain)
         smokeTest = Self.smokeTestRequested
         argumentPlayer = arguments["player"] as? String
         clipboard.playingID = { [weak self] in
-            guard let self, case .playing(let request) = phase else { return nil }
-            return request.id
+            guard let self, case .playing(let play) = phase else { return nil }
+            return play.request.id
         }
         clipboard.onOffer = { [weak self] in self?.offer($0) }
         if smokeTest, let argumentPlayer, PlayerKind.parse(argumentPlayer) == nil {
             fail("-player must be one of: \(PlayerKind.allCases.map(\.rawValue).joined(separator: ", ")).")
         }
         if let url = arguments["url"] as? String, let request = YouTubeURL.parse(url) {
-            phase = .playing(request)
+            start(request)
         } else if smokeTest {
             fail("-smokeTest needs a valid -url.")
+        }
+        if smokeTest, let value = arguments["queue"] as? String {
+            if let request = YouTubeURL.parse(value) { enqueue(request) } else { fail("-queue needs a valid YouTube URL.") }
         }
     }
 
     /// A smoke run plays what `-player` says (the embed without it), never the choice stored by the menu.
     func playerKind(stored: String) -> PlayerKind { PlayerKind.resolve(smokeTest ? argumentPlayer : stored) }
 
-    /// Back to the URL field, with the window in front and ready for typing even if another app was active.
+    /// Shows the URL field, with the window in front and ready for typing even if another app was active: over the video while one plays, otherwise in the window.
     func showURLField() {
-        phase = .input(error: nil)
+        if case .playing = phase { panelOpen = true } else { phase = .input(error: nil) }
         NSApp.activate()
         guard let window else { return }
         if window.isMiniaturized { window.deminiaturize(nil) }
@@ -83,7 +91,90 @@ final class PlayerModel {
         guard let request = clipboardOffer else { return }
         Log.event("clipboard play id=\(request.id)")
         clearOffer()
-        phase = .playing(request)
+        play(request)
+    }
+
+    func queueOffer() {
+        guard let request = clipboardOffer else { return }
+        Log.event("clipboard queue id=\(request.id)")
+        guard enqueue(request) else { return }
+        clearOffer()
+    }
+
+    func play(_ request: VideoRequest) {
+        panelOpen = false
+        start(request)
+    }
+
+    /// False when the queue is full. Never starts playback.
+    @discardableResult
+    func enqueue(_ request: VideoRequest) -> Bool {
+        guard queue.add(request) != nil else {
+            Log.event("queue full id=\(request.id)")
+            return false
+        }
+        Log.event("queue add id=\(request.id) count=\(queue.items.count)")
+        lookUpNextTitle()
+        return true
+    }
+
+    func playQueued(_ id: QueueItem.ID) { playTaken(queue.remove(id), reason: "row") }
+
+    func playNext() { playTaken(queue.popFirst(), reason: "next") }
+
+    func removeQueued(_ id: QueueItem.ID) {
+        if let item = queue.remove(id) { left(item) }
+    }
+
+    /// Never touches the video on screen.
+    func clearQueue() {
+        let count = queue.items.count
+        guard count > 0 else { return }
+        queue.removeAll()
+        lookup?.task.cancel()
+        lookup = nil
+        Log.event("queue clear count=\(count)")
+    }
+
+    /// Called by the session on ENDED; the panel is left alone, so a list being edited stays open while the next item starts behind it.
+    func playerEnded(_ play: Play, time: Double, duration: Double) {
+        guard case .playing(let current) = phase,
+              AutoAdvance.shouldAdvance(ended: play, current: current, queued: queue.items.count, time: time, duration: duration),
+              let item = queue.popFirst() else { return }
+        left(item)
+        Log.event("queue play id=\(item.request.id) reason=ended")
+        start(item.request)
+    }
+
+    private func playTaken(_ item: QueueItem?, reason: String) {
+        guard let item else { return }
+        left(item)
+        Log.event("queue play id=\(item.request.id) reason=\(reason)")
+        play(item.request)
+    }
+
+    private func start(_ request: VideoRequest) {
+        plays += 1
+        phase = .playing(Play(request: request, serial: plays))
+    }
+
+    /// One lookup at a time, so bulk adds cannot burst; smoke runs make none.
+    private func lookUpNextTitle() {
+        guard !smokeTest, lookup == nil, let item = queue.nextLookup else { return }
+        lookup = (item.id, Task { [weak self] in
+            let title = await TitleLookup.fetch(id: item.request.id)
+            guard !Task.isCancelled, let self else { return }
+            queue.setTitle(title.map(TitleState.found) ?? .failed, for: item.id)
+            lookup = nil
+            lookUpNextTitle()
+        })
+    }
+
+    private func left(_ item: QueueItem) {
+        guard lookup?.id == item.id else { return }
+        lookup?.task.cancel()
+        lookup = nil
+        lookUpNextTitle()
     }
 
     func dismissOffer(reason: String) {

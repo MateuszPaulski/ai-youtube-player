@@ -28,3 +28,7 @@ A third player, `MusicBackend`, next to `embed` and `native`, behind the same `P
 - The whole track is held in memory, at most 128 MiB plus the few chunks in flight, and none is written to disk: the loader's session is ephemeral. A longer track is refused; a long one makes the start slower in proportion to its size.
 - Every start of, or switch to, the music player reads the stream list again, which is a request to YouTube each time.
 - Removing it means deleting `MusicBackend`, `SpectrumView`, `AudioTap`, `RangeLoader`, `Spectrum`, `ByteRange`, their tests and `scripts/range-server.py`; the `music` case and its factory arm; the two test sources in `project.yml`; the `audioOnly` branch of `StreamExtractor`; `StreamURL.duration`, `StreamURL.isLoopback`, `StreamURL.isTrustedRedirect` and their tests, `PlaybackRules.reachedEnd` and `AVPlaybackDriver.knownDuration`; the `*.m4a` line in `.gitignore`; and the README lines. The driver's `load(_ item:)` can stay.
+
+## Correction (2026-12-16)
+
+The first point of the Decision says the library downloads YouTube's player script on every music start and that the native player does this only on its fallback. In the pinned YouTubeKit the script is downloaded through `URLSession.shared` normally once per app run per script address, for the native and the music player alike, and the URL cache can serve it to a later launch. The native player reads a number from it on the HLS path and executes it only on the 360p fallback; the music player executes it on every start.
