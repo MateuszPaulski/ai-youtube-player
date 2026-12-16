@@ -29,8 +29,9 @@ struct PlayHistory: Equatable {
         items.contains { $0.id == videoID && $0.title == .pending }
     }
 
-    mutating func resolvePending(_ videoID: String, as title: TitleState) {
-        for index in items.indices where items[index].id == videoID && items[index].title == .pending { items[index].title = title }
+    /// Applies one answer to the video's row.
+    mutating func resolve(_ videoID: String, as answer: TitleState) {
+        for index in items.indices where items[index].id == videoID { items[index].title = items[index].title.receiving(answer) }
     }
 
     /// Top-down, so the video on screen comes first.

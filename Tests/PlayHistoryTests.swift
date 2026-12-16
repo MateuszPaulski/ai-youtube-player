@@ -25,8 +25,8 @@ final class PlayHistoryTests: XCTestCase {
         var history = PlayHistory()
         history.record(a)
         history.record(b)
-        history.resolvePending(a.id, as: .found(title))
-        history.resolvePending(b.id, as: .failed)
+        history.resolve(a.id, as: .found(title))
+        history.resolve(b.id, as: .failed)
         history.record(a)
         history.record(b)
         XCTAssertEqual(history.items.map(\.title), [.failed, .found(title)])
@@ -51,11 +51,46 @@ final class PlayHistoryTests: XCTestCase {
         XCTAssertNil(history.nextLookup)
     }
 
-    func testResolvePendingIgnoresMissingVideo() {
+    func testFoundReplacesFailedAndPendingButNeverFound() {
+        var history = PlayHistory()
+        history.record(a)
+        history.resolve(a.id, as: .failed)
+        history.record(b)
+        history.resolve(a.id, as: .found(title))
+        history.resolve(b.id, as: .found(title))
+        XCTAssertEqual(history.items.map(\.title), [.found(title), .found(title)])
+        history.resolve(a.id, as: .found(VideoTitle(title: "Other", author: nil)))
+        history.resolve(a.id, as: .failed)
+        XCTAssertEqual(history.title(for: a.id), title)
+    }
+
+    func testFailureReplacesOnlyPending() {
+        var history = PlayHistory()
+        history.record(a)
+        history.record(b)
+        history.resolve(a.id, as: .found(title))
+        history.resolve(a.id, as: .failed)
+        history.resolve(b.id, as: .failed)
+        history.resolve(b.id, as: .failed)
+        XCTAssertEqual(history.items.map(\.title), [.failed, .found(title)])
+    }
+
+    func testRecordedFailedRowTakesAFoundTitleLater() {
+        var history = PlayHistory()
+        history.record(a)
+        history.resolve(a.id, as: .failed)
+        history.record(a)
+        XCTAssertEqual(history.items.map(\.title), [.failed])
+        history.resolve(a.id, as: .found(title))
+        XCTAssertEqual(history.title(for: a.id), title)
+        XCTAssertFalse(history.needsTitle(a.id))
+    }
+
+    func testResolveIgnoresMissingVideo() {
         var history = PlayHistory()
         history.record(a)
         let before = history
-        history.resolvePending(b.id, as: .failed)
+        history.resolve(b.id, as: .failed)
         XCTAssertEqual(history, before)
         XCTAssertTrue(history.needsTitle(a.id))
         XCTAssertFalse(history.needsTitle(b.id))
@@ -67,9 +102,9 @@ final class PlayHistoryTests: XCTestCase {
         history.record(a)
         history.record(b)
         XCTAssertEqual(history.nextLookup?.id, b.id)
-        history.resolvePending(b.id, as: .failed)
+        history.resolve(b.id, as: .failed)
         XCTAssertEqual(history.nextLookup?.id, a.id)
-        history.resolvePending(a.id, as: .found(title))
+        history.resolve(a.id, as: .found(title))
         XCTAssertNil(history.nextLookup)
     }
 
@@ -77,8 +112,8 @@ final class PlayHistoryTests: XCTestCase {
         var history = PlayHistory()
         history.record(a)
         history.record(b)
-        history.resolvePending(a.id, as: .found(title))
-        history.resolvePending(b.id, as: .failed)
+        history.resolve(a.id, as: .found(title))
+        history.resolve(b.id, as: .failed)
         XCTAssertEqual(history.title(for: a.id), title)
         XCTAssertNil(history.title(for: b.id))
         XCTAssertNil(history.title(for: "ccccccccccc"))

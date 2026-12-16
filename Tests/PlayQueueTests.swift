@@ -154,34 +154,51 @@ final class PlayQueueTests: XCTestCase {
         var queue = PlayQueue()
         XCTAssertNil(queue.nextLookup)
         let ids = fill(&queue, [a, b, c])
-        queue.resolvePending(a.id, as: .found(title))
-        queue.resolvePending(b.id, as: .failed)
+        queue.resolve(a.id, as: .found(title))
+        queue.resolve(b.id, as: .failed)
         XCTAssertEqual(queue.nextLookup?.id, ids[2])
         queue.markPlayed(ids[2])
         XCTAssertEqual(queue.nextLookup?.id, ids[2])
-        queue.resolvePending(c.id, as: .failed)
+        queue.resolve(c.id, as: .failed)
         XCTAssertNil(queue.nextLookup)
     }
 
-    func testResolvePendingSetsOnlyPendingRowsOfThatVideo() {
+    func testFailureSettlesOnlyPendingRowsOfThatVideo() {
+        var queue = PlayQueue()
+        _ = fill(&queue, [a, b, a])
+        queue.resolve(a.id, as: .found(title))
+        _ = fill(&queue, [a, a])
+        queue.resolve(a.id, as: .failed)
+        XCTAssertEqual(queue.items.map(\.title), [.found(title), .pending, .found(title), .failed, .failed])
+        queue.resolve(c.id, as: .failed)
+        XCTAssertEqual(queue.items[1].title, .pending)
+    }
+
+    func testFoundReplacesFailedAndPendingRowsOfThatVideoOnly() {
         var queue = PlayQueue()
         _ = fill(&queue, [a, b, a, a])
-        queue.resolvePending(a.id, as: .failed)
-        XCTAssertEqual(queue.items.map(\.title), [.failed, .pending, .failed, .failed])
+        queue.resolve(a.id, as: .failed)
         _ = fill(&queue, [a])
-        queue.resolvePending(a.id, as: .found(title))
-        XCTAssertEqual(queue.items.map(\.title), [.failed, .pending, .failed, .failed, .found(title)])
-        queue.resolvePending(c.id, as: .failed)
-        XCTAssertEqual(queue.items[1].title, .pending)
+        queue.resolve(a.id, as: .found(title))
+        XCTAssertEqual(queue.items.map(\.title), [.found(title), .pending, .found(title), .found(title), .found(title)])
+    }
+
+    func testFoundTitleIsNeverReplaced() {
+        var queue = PlayQueue()
+        _ = fill(&queue, [a])
+        queue.resolve(a.id, as: .found(title))
+        queue.resolve(a.id, as: .found(VideoTitle(title: "Other", author: nil)))
+        queue.resolve(a.id, as: .failed)
+        XCTAssertEqual(queue.items.first?.title, .found(title))
     }
 
     func testTitleForReturnsFoundOnly() {
         var queue = PlayQueue()
         _ = fill(&queue, [a, b, a])
         XCTAssertNil(queue.title(for: a.id))
-        queue.resolvePending(b.id, as: .failed)
+        queue.resolve(b.id, as: .failed)
         XCTAssertNil(queue.title(for: b.id))
-        queue.resolvePending(a.id, as: .found(title))
+        queue.resolve(a.id, as: .found(title))
         XCTAssertEqual(queue.title(for: a.id), title)
         XCTAssertNil(queue.title(for: c.id))
     }
@@ -191,7 +208,7 @@ final class PlayQueueTests: XCTestCase {
         let ids = fill(&queue, [a, b])
         XCTAssertTrue(queue.needsTitle(a.id))
         XCTAssertFalse(queue.needsTitle(c.id))
-        queue.resolvePending(a.id, as: .found(title))
+        queue.resolve(a.id, as: .found(title))
         XCTAssertFalse(queue.needsTitle(a.id))
         XCTAssertTrue(queue.needsTitle(b.id))
         _ = queue.remove(ids[1])

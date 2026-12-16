@@ -65,6 +65,14 @@ struct QueueView: View {
         .background { if placement == .panel { Rectangle().fill(.regularMaterial).ignoresSafeArea() } }
         .contentShape(Rectangle())
         .onAppear { focused = true }
+        .onChange(of: model.queue.items.isEmpty) { showNonEmptyList() }
+        .onChange(of: model.history.items.isEmpty) { showNonEmptyList() }
+    }
+
+    /// In the narrow layout, leaves a list that has just run empty for the other one if that has rows.
+    private func showNonEmptyList() {
+        if shown == .queue, model.queue.items.isEmpty, !model.history.items.isEmpty { shown = .history }
+        if shown == .history, model.history.items.isEmpty, !model.queue.items.isEmpty { shown = .queue }
     }
 
     private var hasRows: Bool { !model.queue.items.isEmpty || !model.history.items.isEmpty }

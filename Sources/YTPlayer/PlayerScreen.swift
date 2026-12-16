@@ -49,12 +49,12 @@ struct PlayerScreen: View {
         .frame(height: Self.backButtonSize)
         .background(.ultraThinMaterial, in: Capsule())
         .environment(\.colorScheme, .dark)
+        .accessibilityElement(children: .combine)
+        .accessibilityHidden(!visible)
         .padding(.leading, Self.titleLeading)
         .padding([.top, .trailing], Self.backButtonInset)
         .opacity(visible ? 1 : 0)
         .allowsHitTesting(false)
-        .accessibilityElement(children: .combine)
-        .accessibilityHidden(!visible)
         .animation(.easeInOut(duration: 0.2), value: visible)
     }
 

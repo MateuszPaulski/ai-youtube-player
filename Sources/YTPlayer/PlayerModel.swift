@@ -14,7 +14,7 @@ final class PlayerModel {
         return (arguments["smokeTest"] as? String).map { NSString(string: $0).boolValue } ?? false
     }
 
-    /// Every start reaches `.playing` here (a typed or copied link, a pushed link, a queue row, Next, an auto-advance); `didSet` clears the offer for that video.
+    /// Every start reaches `.playing` here (a typed or copied link, a pushed link, a queue row, a History row, Next, an auto-advance); `didSet` clears the offer for that video.
     var phase: Phase = .input(error: nil) {
         didSet {
             if case .playing(let play) = phase, play.request.id == clipboardOffer?.id { dismissOffer(reason: "playing") }
@@ -209,8 +209,8 @@ final class PlayerModel {
     private func knownTitle(_ id: String) -> VideoTitle? { history.title(for: id) ?? queue.title(for: id) }
 
     private func resolve(_ id: String, as title: TitleState) {
-        queue.resolvePending(id, as: title)
-        history.resolvePending(id, as: title)
+        queue.resolve(id, as: title)
+        history.resolve(id, as: title)
     }
 
     /// One lookup at a time, `lookupGap` apart, and none for a video whose title is already known in either list; History rows come first, top-down, so the video on screen is asked about first. Smoke runs make none, and nothing is asked again once YouTube has refused.
@@ -220,11 +220,16 @@ final class PlayerModel {
         lookup = (id, Task { [weak self] in
             guard let due = self?.nextLookupAt else { return }
             try? await Task.sleep(until: due, clock: .continuous)
-            guard !Task.isCancelled else { return }
+            guard !Task.isCancelled, self?.lookupsStopped == false else { return }
             self?.nextLookupAt = .now + Self.lookupGap
             let result = await TitleLookup.fetch(id: id)
             self?.nextLookupAt = .now + Self.lookupGap
-            guard !Task.isCancelled, let self else { return }
+            guard let self else { return }
+            if case .refused = result, !lookupsStopped {
+                lookupsStopped = true
+                Log.event("title lookups stopped: status 429")
+            }
+            guard !Task.isCancelled else { return }
             switch result {
             case .found(let title):
                 resolve(id, as: .found(title))
@@ -232,8 +237,6 @@ final class PlayerModel {
                 resolve(id, as: .failed)
             case .refused:
                 resolve(id, as: .failed)
-                lookupsStopped = true
-                Log.event("title lookups stopped: status 429")
             }
             lookup = nil
             lookUpNextTitle()

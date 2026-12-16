@@ -12,6 +12,15 @@ enum TitleState: Equatable, Sendable {
     case pending, found(VideoTitle), failed
 
     var found: VideoTitle? { if case .found(let title) = self { title } else { nil } }
+
+    /// A found title replaces pending and failed; a failure replaces only pending; a found title stays.
+    func receiving(_ answer: TitleState) -> TitleState {
+        switch self {
+        case .found: self
+        case .failed: answer.found == nil ? self : answer
+        case .pending: answer
+        }
+    }
 }
 
 struct QueueItem: Identifiable, Equatable, Sendable {
@@ -66,9 +75,9 @@ struct PlayQueue: Equatable {
         items.contains { $0.request.id == videoID && $0.title == .pending }
     }
 
-    /// Sets every waiting row of that video, so one answer settles all its rows.
-    mutating func resolvePending(_ videoID: String, as title: TitleState) {
-        for index in items.indices where items[index].request.id == videoID && items[index].title == .pending { items[index].title = title }
+    /// Applies one answer to every row of that video.
+    mutating func resolve(_ videoID: String, as answer: TitleState) {
+        for index in items.indices where items[index].request.id == videoID { items[index].title = items[index].title.receiving(answer) }
     }
 
     /// The oldest row still waiting for its title, played ones included.
