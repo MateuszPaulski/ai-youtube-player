@@ -8,7 +8,7 @@ struct VideoTitle: Equatable, Sendable {
 enum TitleResult: Equatable, Sendable {
     case found(VideoTitle), failed
     /// YouTube answered 429 (too many requests), so asking again would only make it worse. A 403 can be an ordinary private video, so it is just `.failed`.
-    case refused(status: Int)
+    case refused
 }
 
 /// A video's title and channel from YouTube's oEmbed endpoint. The reply is untrusted: size, type, host and text are checked before any of it is shown.
@@ -44,8 +44,7 @@ enum TitleLookup {
                 bytes.task.cancel()
                 let reason = (response as? HTTPURLResponse).map { $0.statusCode == 200 ? "type" : "status \($0.statusCode)" } ?? "type"
                 Log.event("title id=\(id) failed=\(reason)")
-                if let status = (response as? HTTPURLResponse)?.statusCode, status == 429 { return .refused(status: status) }
-                return .failed
+                return (response as? HTTPURLResponse)?.statusCode == 429 ? .refused : .failed
             }
             var body = Data()
             for try await byte in bytes {

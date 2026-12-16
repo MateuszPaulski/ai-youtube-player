@@ -127,7 +127,7 @@ final class TitleLookupFetchTests: XCTestCase {
     func testFetchReportsRefusalOnlyForTooManyRequests() async {
         StubProtocol.reset(.init(status: 429, chunks: [Data(#"{"title":"T"}"#.utf8)]))
         let tooMany = await TitleLookup.fetch(id: id, session: session())
-        XCTAssertEqual(tooMany, .refused(status: 429))
+        XCTAssertEqual(tooMany, .refused)
         XCTAssertEqual(StubProtocol.requests, 1)
         StubProtocol.reset(.init(status: 403, chunks: [Data(#"{"title":"T"}"#.utf8)]))
         let forbidden = await TitleLookup.fetch(id: id, session: session())

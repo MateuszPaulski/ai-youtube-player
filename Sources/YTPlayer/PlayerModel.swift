@@ -177,10 +177,10 @@ final class PlayerModel {
                 queue.setTitle(.found(title), for: item.id)
             case .failed:
                 queue.setTitle(.failed, for: item.id)
-            case .refused(let status):
+            case .refused:
                 queue.setTitle(.failed, for: item.id)
                 lookupsStopped = true
-                Log.event("title lookups stopped: status \(status)")
+                Log.event("title lookups stopped: status 429")
             }
             lookup = nil
             lookUpNextTitle()
