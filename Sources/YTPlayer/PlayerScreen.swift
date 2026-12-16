@@ -17,7 +17,7 @@ struct PlayerScreen: View {
                 if state.isLoading {
                     ProgressView().frame(maxHeight: .infinity).allowsHitTesting(false)
                 }
-                PlayerControls(state: state, session: session, next: model.queue.items.isEmpty ? nil : { model.playNext() })
+                PlayerControls(state: state, session: session, next: model.queue.next(after: model.currentItem) == nil ? nil : { model.playNext() })
             }
         }
         .overlay(alignment: .topLeading) {

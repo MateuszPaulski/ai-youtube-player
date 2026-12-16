@@ -14,7 +14,7 @@ final class PlayerModel {
         return (arguments["smokeTest"] as? String).map { NSString(string: $0).boolValue } ?? false
     }
 
-    /// Every start reaches `.playing` here (a typed or copied link, a pushed link, a queued item, Next, an auto-advance); `didSet` clears the offer for that video.
+    /// Every start reaches `.playing` here (a typed or copied link, a pushed link, a queue row, Next, an auto-advance); `didSet` clears the offer for that video.
     var phase: Phase = .input(error: nil) {
         didSet {
             if case .playing(let play) = phase, play.request.id == clipboardOffer?.id { dismissOffer(reason: "playing") }
@@ -22,6 +22,8 @@ final class PlayerModel {
     }
     var clipboardOffer: VideoRequest?
     private(set) var queue = PlayQueue()
+    /// The queue row the video on screen came from; nil for a direct start or with nothing on screen.
+    var currentItem: QueueItem.ID? { if case .playing(let play) = phase { play.item } else { nil } }
     /// Read only while `.playing`; every user play sets it to false, so no stale `true` survives a trip through `.input`.
     var panelOpen = false
     let smokeTest: Bool
@@ -113,10 +115,11 @@ final class PlayerModel {
     /// False when the queue is full. Never starts playback.
     @discardableResult
     func enqueue(_ request: VideoRequest) -> Bool {
-        guard queue.add(request) != nil else {
+        guard let added = queue.add(request, keeping: currentItem) else {
             Log.event("queue full id=\(request.id)")
             return false
         }
+        if let dropped = added.dropped { Log.event("queue drop id=\(dropped.request.id)") }
         Log.event("queue add id=\(request.id) count=\(queue.items.count)")
         queue.copyKnownTitles()
         lookUpNextTitle()
@@ -137,9 +140,9 @@ final class PlayerModel {
         Log.event("link \(action == .play ? "play" : "add") queued=\(queued) dropped=\(command.dropped + requests.count - queued)\(action != command.action ? " paced" : "")")
     }
 
-    func playQueued(_ id: QueueItem.ID) { playTaken(queue.remove(id), reason: "row") }
+    func playQueued(_ id: QueueItem.ID) { playItem(queue.items.first { $0.id == id }, reason: "row") }
 
-    func playNext() { playTaken(queue.popFirst(), reason: "next") }
+    func playNext() { playItem(queue.next(after: currentItem), reason: "next") }
 
     func removeQueued(_ id: QueueItem.ID) {
         if let item = queue.remove(id) { left(item) }
@@ -157,24 +160,25 @@ final class PlayerModel {
 
     /// Called by the session on ENDED; the panel is left alone, so a list being edited stays open while the next item starts behind it.
     func playerEnded(_ play: Play, time: Double, duration: Double) {
-        guard case .playing(let current) = phase,
-              AutoAdvance.shouldAdvance(ended: play, current: current, queued: queue.items.count, time: time, duration: duration),
-              let item = queue.popFirst() else { return }
-        left(item)
-        Log.event("queue play id=\(item.request.id) reason=ended")
-        start(item.request)
+        guard case .playing(let current) = phase else { return }
+        let next = queue.next(after: current.item)
+        guard AutoAdvance.shouldAdvance(ended: play, current: current, hasNext: next != nil, time: time, duration: duration),
+              let next else { return }
+        Log.event("queue play id=\(next.request.id) reason=ended")
+        start(next.request, item: next.id)
     }
 
-    private func playTaken(_ item: QueueItem?, reason: String) {
+    private func playItem(_ item: QueueItem?, reason: String) {
         guard let item else { return }
-        left(item)
         Log.event("queue play id=\(item.request.id) reason=\(reason)")
-        play(item.request)
+        panelOpen = false
+        start(item.request, item: item.id)
     }
 
-    private func start(_ request: VideoRequest) {
+    private func start(_ request: VideoRequest, item: QueueItem.ID? = nil) {
         plays += 1
-        phase = .playing(Play(request: request, serial: plays))
+        if let item { queue.markPlayed(item) }
+        phase = .playing(Play(request: request, serial: plays, item: item))
     }
 
     /// One lookup at a time, `lookupGap` apart, and none for a video whose title is already known; smoke runs make none, and nothing is asked again once YouTube has refused.

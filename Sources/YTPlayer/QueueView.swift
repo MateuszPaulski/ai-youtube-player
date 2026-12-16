@@ -79,12 +79,17 @@ struct QueueRow: View {
         if case .found(let title) = item.title { title } else { nil }
     }
 
+    private var current: Bool { item.id == model.currentItem }
+
     var body: some View {
         let name = found?.title ?? item.request.id
         HStack(spacing: 6) {
             Button { model.playQueued(item.id) } label: {
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(verbatim: name).lineLimit(1)
+                    HStack(spacing: 4) {
+                        if current { Image(systemName: "play.fill").font(.caption2) }
+                        Text(verbatim: name).lineLimit(1)
+                    }
                     if let author = found?.author {
                         Text(verbatim: author).font(.caption).foregroundStyle(.secondary).lineLimit(1)
                     }
@@ -96,11 +101,13 @@ struct QueueRow: View {
             .buttonStyle(.plain)
             .accessibilityLabel(Text(verbatim: name))
             .accessibilityHint("Plays now")
+            .accessibilityValue(current ? "Playing" : item.played ? "Played" : "")
             Button { model.removeQueued(item.id) } label: { Image(systemName: "xmark") }
                 .buttonStyle(.borderless)
                 .accessibilityLabel("Remove from Queue")
         }
         .padding(.vertical, 4)
         .padding(.horizontal, 6)
+        .opacity(item.played && !current ? 0.5 : 1)
     }
 }
