@@ -53,3 +53,4 @@ targets:
       - Sources/YTPlayer/StreamURL.swift
       - Sources/YTPlayer/Spectrum.swift
       - Sources/YTPlayer/ByteRange.swift
+      - Sources/YTPlayer/TitleLookup.swift
