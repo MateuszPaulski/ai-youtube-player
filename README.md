@@ -41,7 +41,7 @@ In the native and music players a click on the video toggles play/pause. In the 
 
 ## Control from scripts and AI agents
 
-Any program that can run a shell command can push videos into the running app. The app does no searching: the agent finds the videos with its own tools and hands over their links.
+Any program that can run a shell command can push videos into the app. The app does no searching: the agent finds the videos with its own tools and hands over their links.
 
 ```sh
 # add to the end of the queue; nothing starts playing
@@ -52,9 +52,9 @@ open -g 'aiytplayer://play?url=aqz-KE-bpKQ&url=jNQXAC9IVRw'
 
 - Each `url` is a bare 11-character video id. For a start time, use `url=https%3A%2F%2Fyoutu.be%2FID%3Ft%3DSECONDS`, with SECONDS as digits. The app also takes any link the URL field accepts, percent-encoded, but scripts should send only ids.
 - Single-quote the whole address, or the shell treats `&` as a command separator.
-- `-g` keeps the app in the background. If the app is not running, `open` starts it.
+- `-g` keeps the app in the background. If the app is not running, `open` starts it. Checked by hand on macOS 27 on 2026-12-16 (macOS 14 to 26 were not run): `open -g` into a running app and into a cold start, for both `add` and `play`, reached the app and the front app never changed.
 
-**Example.** You tell your agent: "queue five videos about sourdough baking in YT Player". The agent searches the web with its own tools, keeps five single-video links, and runs one `open -g 'aiytplayer://add?url=…&url=…'` with them in the order to watch. It then lists the titles it queued. YT Player shows the videos in its queue, with their titles filling in as they are looked up.
+**Example.** You tell your agent: "queue five videos about sourdough baking in YT Player". The agent searches the web with its own tools, keeps five single-video links, and runs one `open -g 'aiytplayer://add?url=…&url=…'` with them in the order to watch. It then lists the titles it queued. YT Player shows the videos in its queue, with their titles filling in as they are looked up. The command and the queue's behaviour were checked by hand on macOS 27 on 2026-12-16; the agent's web search and the skill were not tried end to end.
 
 **Install the skill.** [`skills/ai-youtube-player/SKILL.md`](skills/ai-youtube-player/SKILL.md) tells an agent how to do this.
 
@@ -63,14 +63,16 @@ open -g 'aiytplayer://play?url=aqz-KE-bpKQ&url=jNQXAC9IVRw'
 
 **Behaviour and limits.**
 
-- A link takes at most 20 videos (the rest are dropped, and a repeated video counts once). The queue holds 100, and an address over 8 KiB is ignored whole.
-- Values that are not YouTube video links are skipped; a link with no valid video, an unknown action or a path is ignored. Nothing is read back and nothing confirms success, so `open` cannot tell you what the app skipped.
+- A link takes at most 20 videos (the rest are dropped, and a repeated video counts once per link; the queue itself allows repeats). The queue holds 100, and an address over 8 KiB is ignored whole. A full queue refuses every add, from a link or from the app itself, until rows are removed or the app is quit; the queue is not kept across launches.
+- Values that are not YouTube video links are skipped; a link with no valid video, an unknown action, or anything but a bare `add` or `play` address (a path, user info, a port, a fragment) is ignored. Nothing is read back and nothing confirms success, so `open` cannot tell you what the app skipped.
 - `add` never starts playback, also when the app was idle. While a video plays, the queue continues when it ends; with nothing on screen, click a row (see [Queue](#queue)).
-- `play` replaces the video on screen and closes the URL and queue view; volume and mute carry over from a video that was on screen. The replaced video is not added to the queue.
-- The app's own code does nothing to come forward when a link arrives. Whether it comes forward is up to the caller: `-g` keeps it in the background, while `open` without `-g`, or a link clicked in a browser, lets macOS bring it forward.
+- `play` replaces the video being watched (it is not added to the queue) and closes the URL and queue view; volume and mute carry over from a video that was on screen. With nothing on screen it starts unmuted at full volume, and with `-g` or a minimised window the sound can play with no window in sight. A second `play` less than 5 seconds after the previous one is treated as `add`.
+- The app's own code does nothing to come forward when a link arrives. Whether it comes forward is up to the caller: `-g` keeps it in the background, while `open` without `-g`, or a link clicked in another app, lets macOS bring it forward. A foreign `https://` address handed to the app with `open -a` is logged as ignored and changes nothing (checked on macOS 27).
+- **Switching links off.** The "Allow Links from Other Apps" item in the Edit menu and in the menu-bar icon's menu (on by default) makes the app ignore every link. Quitting the app does not stop links: the next one starts it again. The switch does.
+- Links clicked in other apps (mail, chat, a terminal) may open without any prompt, and browsers may remember the choice per site. This was not tested.
 - Smoke runs ignore links from other apps.
 
-**Privacy.** The app does no searching. Each pushed video is looked up for its title like any added link (see Titles under [Privacy and network](#privacy-and-network): paced, one at a time, skipped for a video already titled in the queue, and stopped after YouTube refuses). Playing uses the current player, and the native and music players read stream addresses. Any app on your Mac, and any web page after your browser asks, can add or play videos. Nothing can read the queue.
+**Privacy.** The app does no searching. Each pushed video is looked up for its title like any added link (see Titles under [Privacy and network](#privacy-and-network): paced, one at a time, skipped for a video already titled in the queue, and stopped after YouTube refuses). Playing uses the current player, and the native and music players read stream addresses. While links are allowed, any app on your Mac can add or play videos, and a web page can too if your browser lets it open the link. Nothing can read the queue.
 
 ## Requirements
 
@@ -80,7 +82,7 @@ open -g 'aiytplayer://play?url=aqz-KE-bpKQ&url=jNQXAC9IVRw'
 - Network access for the first build, so that Xcode can fetch the one package dependency, [YouTubeKit](https://github.com/alexeichhorn/YouTubeKit).
 - `git`, which `scripts/check-packages.sh` uses to verify the package.
 
-`scripts/build-app.sh` does four things: it generates `YTPlayer.xcodeproj` from `project.yml`, resolves the package, checks that YouTubeKit is at the pinned commit, and builds the Release configuration into `build/`.
+`scripts/build-app.sh` does four things: it generates `YTPlayer.xcodeproj` from `project.yml`, resolves the package, checks that YouTubeKit is at the pinned commit, and builds the Release configuration into `build/`. It then prints the URL scheme the built app claims (`aiytplayer` for a plain build).
 
 ## Build and run
 
@@ -196,7 +198,7 @@ All decisions that are hard to reverse are recorded in [ADR.md](ADR.md).
 
 ## Development
 
-A throwaway or test build must not claim the `aiytplayer` scheme from your installed app: `scripts/build-app.sh YTP_URL_SCHEME=aiytplayer-dbg PRODUCT_BUNDLE_IDENTIFIER=local.yt-player.YTPlayer.dbg`.
+A plain `scripts/build-app.sh` builds an app that claims the `aiytplayer` scheme. Build a throwaway or test copy only with `scripts/build-app.sh YTP_URL_SCHEME=aiytplayer-dbg PRODUCT_BUNDLE_IDENTIFIER=local.yt-player.YTPlayer.dbg`, and in a separate checkout or worktree: the script always writes to `build/Build/Products/Release/YTPlayer.app`, so a test build there replaces the app that answers real links. The script prints the scheme the built app claims, so a wrong build is visible.
 
 ### Tests
 
@@ -313,7 +315,7 @@ This project is not affiliated with, endorsed by or sponsored by YouTube or Goog
 
 ## Contributing
 
-Issues and pull requests are welcome. Before opening a pull request, run the unit tests and `scripts/build-app.sh` (see [Development](#development)); CI runs the same two steps. Record a hard-to-reverse decision as an ADR in `docs/adr/` and add it to the index in [ADR.md](ADR.md).
+Issues and pull requests are welcome. Before opening a pull request, run the unit tests and build the app as described under [Development](#development), with the override line if the build is a test copy; CI runs the same two steps on the plain configuration. Record a hard-to-reverse decision as an ADR in `docs/adr/` and add it to the index in [ADR.md](ADR.md).
 
 ## Licence
 

@@ -44,7 +44,7 @@ struct PlayQueue: Equatable {
         items[index].title = title
     }
 
-    /// Gives every waiting item the title already found for the same video, so one video is asked about once.
+    /// Copies a found title to every waiting item for the same video, so one video is asked about once. A failed lookup is not copied: that video is asked again.
     mutating func copyKnownTitles() {
         var found: [String: TitleState] = [:]
         for item in items { if case .found = item.title { found[item.request.id] = item.title } }

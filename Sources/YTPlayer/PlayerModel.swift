@@ -14,7 +14,7 @@ final class PlayerModel {
         return (arguments["smokeTest"] as? String).map { NSString(string: $0).boolValue } ?? false
     }
 
-    /// Every start reaches `.playing` here (a typed or copied link, a queued item, Next, an auto-advance); `didSet` clears the offer for that video.
+    /// Every start reaches `.playing` here (a typed or copied link, a pushed link, a queued item, Next, an auto-advance); `didSet` clears the offer for that video.
     var phase: Phase = .input(error: nil) {
         didSet {
             if case .playing(let play) = phase, play.request.id == clipboardOffer?.id { dismissOffer(reason: "playing") }
@@ -118,6 +118,7 @@ final class PlayerModel {
             return false
         }
         Log.event("queue add id=\(request.id) count=\(queue.items.count)")
+        queue.copyKnownTitles()
         lookUpNextTitle()
         return true
     }
@@ -168,7 +169,6 @@ final class PlayerModel {
 
     /// One lookup at a time, `lookupGap` apart, and none for a video whose title is already known; smoke runs make none, and nothing is asked again once YouTube has refused.
     private func lookUpNextTitle() {
-        queue.copyKnownTitles()
         guard !smokeTest, !lookupsStopped, lookup == nil, let item = queue.nextLookup else { return }
         lookup = (item.id, Task { [weak self] in
             guard let due = self?.nextLookupAt else { return }
@@ -181,6 +181,7 @@ final class PlayerModel {
             switch result {
             case .found(let title):
                 queue.setTitle(.found(title), for: item.id)
+                queue.copyKnownTitles()
             case .failed:
                 queue.setTitle(.failed, for: item.id)
             case .refused:
