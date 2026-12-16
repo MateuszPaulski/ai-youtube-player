@@ -23,14 +23,15 @@ final class TapSink: @unchecked Sendable {
         }
     }
 
-    /// Real-time: never blocks, so a slice that finds the lock held is dropped; the next slice's start time then shows the gap.
+    /// Real-time: never blocks, so a slice that finds the lock held is dropped; the next slice's start time then shows the gap, which is filled with silence.
     func append(_ list: UnsafeMutablePointer<AudioBufferList>, frames: Int, start: CMTime, startOfStream: Bool) {
         _ = lock.withLockIfAvailableUnchecked {
             let buffers = UnsafeMutableAudioBufferListPointer(list)
             var frames = frames
             for buffer in buffers { frames = min(frames, Int(buffer.mDataByteSize) / MemoryLayout<Float>.size) }
             guard supported, frames > 0, buffers.count > 0 else { return }
-            let first = timeline.append(frames: frames, start: start.isNumeric ? start.seconds : nil, startOfStream: startOfStream)
+            let (first, hole) = timeline.append(frames: frames, start: start.isNumeric ? start.seconds : nil, timescale: start.timescale, startOfStream: startOfStream)
+            for index in first - hole..<first { ring[index & (Self.ringSize - 1)] = 0 }
             let gain = 1 / Float(buffers.count)
             for frame in max(frames - Self.ringSize, 0)..<frames {
                 var sum: Float = 0
@@ -45,7 +46,13 @@ final class TapSink: @unchecked Sendable {
     func samples(around mediaTime: Double, into samples: inout [Float]) -> Double? {
         lock.withLockUnchecked {
             guard let first = timeline.firstIndex(around: mediaTime, window: samples.count) else { return nil }
-            for i in samples.indices { samples[i] = ring[(first + i) & (Self.ringSize - 1)] }
+            let (slot, count) = (first & (Self.ringSize - 1), samples.count)
+            samples.withUnsafeMutableBufferPointer { out in
+                guard let out = out.baseAddress else { return }
+                let head = min(count, Self.ringSize - slot)
+                out.update(from: ring + slot, count: head)
+                (out + head).update(from: ring, count: count - head)
+            }
             return timeline.sampleRate
         }
     }
