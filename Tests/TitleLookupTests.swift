@@ -69,7 +69,13 @@ final class TitleLookupTests: XCTestCase {
 
     func testCleanCapsCombiningMarks() {
         let zalgo = "a" + String(repeating: "\u{0301}", count: 5000)
-        XCTAssertEqual(TitleLookup.clean(zalgo, limit: 200), "a\u{0301}\u{0301}\u{0301}")
+        XCTAssertEqual(TitleLookup.clean(zalgo, limit: 200), "a" + String(repeating: "\u{0301}", count: TitleLookup.maxMarks))
+    }
+
+    func testCleanCapSurvivesJoiners() throws {
+        let text = "a" + String(repeating: "\u{301}\u{301}\u{301}\u{200D}", count: 1000)
+        let result = try XCTUnwrap(TitleLookup.clean(text, limit: 200))
+        XCTAssertLessThanOrEqual(result.unicodeScalars.filter { $0.properties.generalCategory == .nonspacingMark }.count, TitleLookup.maxMarks)
     }
 
     func testCleanDropsPrivateUseAndInvisibleFormat() {
@@ -83,7 +89,7 @@ final class TitleLookupTests: XCTestCase {
     }
 
     func testCleanNeedsSomethingVisible() {
-        for text in ["\u{3164}\u{2800}", "\u{115F}\u{1160}", "\u{FFA0}", "\u{0301}\u{0301}", "\u{200D}\u{200C}"] {
+        for text in ["\u{3164}\u{2800}", "\u{115F}\u{1160}", "\u{FFA0}", "\u{0301}\u{0301}", "\u{200D}\u{200C}", "\u{FFFC}", "\u{2065}\u{E0080}", "\u{FE0F}"] {
             XCTAssertNil(TitleLookup.clean(text, limit: 200), text)
         }
         XCTAssertEqual(TitleLookup.clean("\u{3164} x", limit: 200), "\u{3164} x")

@@ -14,6 +14,8 @@ final class PlayerSession {
     @ObservationIgnored private var loaded: Play?
     /// An ENDED before the first PLAYING says nothing about the end of the video.
     @ObservationIgnored private var reachedPlaying = false
+    /// What the current backend was started with; its own state holds placeholders until it has loaded.
+    @ObservationIgnored private var startedWith: (volume: Double?, muted: Bool) = (nil, false)
     var panelOpen: Bool { model?.panelOpen ?? false }
     var smoke: Bool { model?.smokeTest ?? false }
 
@@ -26,8 +28,8 @@ final class PlayerSession {
         if loaded == play, let settled {
             position = PlaybackRules.resumeTime(currentTime: settled.currentTime, duration: settled.duration, fallback: position)
         }
-        let volume = outgoing?.volume
-        let muted = outgoing?.isMuted ?? false
+        var carried: (volume: Double?, muted: Bool) = (nil, false)
+        if let outgoing { carried = outgoing.isLoading ? startedWith : (outgoing.volume, outgoing.isMuted) }
         tearDown()
         loaded = play
         self.model = model
@@ -37,7 +39,8 @@ final class PlayerSession {
         backend.onEvent = { [weak self] in self?.handle($0) }
         self.backend = backend
         Log.event("load id=\(request.id) start=\(request.start) player=\(kind.rawValue)")
-        backend.load(PlayerStart(request: request, position: position, volume: volume, muted: smoke || muted))
+        startedWith = (carried.volume, smoke || carried.muted)
+        backend.load(PlayerStart(request: request, position: position, volume: carried.volume, muted: smoke || carried.muted))
         watchdog = Task { [weak self] in
             try? await Task.sleep(for: kind.loadTimeout)
             guard !Task.isCancelled else { return }

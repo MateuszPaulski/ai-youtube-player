@@ -82,7 +82,7 @@ enum TitleLookup {
         return VideoTitle(title: title, author: reply.author_name.flatMap { clean($0, limit: maxAuthor) })
     }
 
-    private static let maxMarks = 3
+    static let maxMarks = 6
 
     /// Makes a hostile title harmless to show: control characters become spaces; private-use and format characters (bidi controls, zero-width spaces, tags) go, except ZWNJ and ZWJ, so emoji sequences survive; runs of combining marks are capped. A title with nothing visible left is nil.
     static func clean(_ text: String, limit: Int) -> String? {
@@ -92,6 +92,7 @@ enum TitleLookup {
             switch scalar.properties.generalCategory {
             case .privateUse: continue
             case .format where scalar.value != 0x200C && scalar.value != 0x200D: continue
+            case .format: break
             case .control:
                 marks = 0
                 scalars.append(" ")
@@ -114,8 +115,8 @@ enum TitleLookup {
         default: break
         }
         switch scalar.value {
-        case 0x115F, 0x1160, 0x2800, 0x3164, 0xFFA0: return false
-        default: return !scalar.properties.isWhitespace
+        case 0x2800, 0xFFFC: return false
+        default: return !scalar.properties.isWhitespace && !scalar.properties.isDefaultIgnorableCodePoint
         }
     }
 }

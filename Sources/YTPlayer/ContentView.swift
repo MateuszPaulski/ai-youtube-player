@@ -22,14 +22,17 @@ struct ContentView: View {
                 QueueView(placement: .window, error: error)
             }
         }
-        .overlay(alignment: queueShowing ? .bottom : .top) {
-            if model.clipboardOffer != nil { banner }
+        .safeAreaInset(edge: .bottom) {
+            if queueShowing, model.clipboardOffer != nil { banner }
+        }
+        .overlay(alignment: .top) {
+            if !queueShowing, model.clipboardOffer != nil { banner }
         }
         .background(WindowAccessor(model: model, layout: layout, alwaysOnTop: alwaysOnTop))
         .onChange(of: watchClipboard, initial: true) { _, on in model.setClipboardWatching(on) }
     }
 
-    /// The banner moves to the bottom while the queue view's buttons are at the top.
+    /// The banner moves to the bottom, under the list, while the queue view's buttons are at the top.
     private var queueShowing: Bool {
         if case .playing = model.phase { model.panelOpen } else { true }
     }

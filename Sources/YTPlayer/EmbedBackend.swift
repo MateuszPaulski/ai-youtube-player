@@ -101,7 +101,8 @@ final class EmbedBackend: NSObject, PlayerBackend, WKScriptMessageHandler, WKNav
             onEvent?(.failed(Self.message(forErrorCode: code)))
         case "ready":
             state.isLoading = false
-            state.volume = carriedVolume ?? (body["v"] as? Double ?? 100) / 100
+            let reported = (body["v"] as? Double).flatMap { $0.isFinite ? min(max($0, 0), 100) : nil } ?? 100
+            state.volume = carriedVolume ?? reported / 100
             onEvent?(.ready)
         case "time":
             applyTime(body)
