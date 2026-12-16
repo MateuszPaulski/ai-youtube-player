@@ -16,11 +16,11 @@ struct LinkCommand: Equatable {
     /// Nil unless the address text is exactly `scheme://add?…`, `scheme://play?…` or the same with `/` before the `?` (user info, password, port, path, fragment and a percent-encoded host are all refused), the scheme is ours, the link is not too long, and it holds a valid video. The text itself is checked because URLComponents' decoded accessors report nil for invalid percent bytes.
     static func parse(_ url: URL) -> LinkCommand? {
         let text = url.absoluteString.lowercased()
-        guard text.utf8.count <= maxLength,
+        guard url.absoluteString.utf8.count <= maxLength,
               let components = URLComponents(url: url, resolvingAgainstBaseURL: false),
               let scheme = components.scheme?.lowercased(), schemes.contains(scheme),
               let host = components.percentEncodedHost?.lowercased(), let action = action(host),
-              !text.contains("#"),
+              !text.utf8.contains(UInt8(ascii: "#")),
               text.hasPrefix("\(scheme)://\(host)?") || text.hasPrefix("\(scheme)://\(host)/?") else { return nil }
         var requests: [VideoRequest] = []
         var seen: Set<String> = []
