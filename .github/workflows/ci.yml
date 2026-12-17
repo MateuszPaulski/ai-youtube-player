@@ -32,9 +32,10 @@ jobs:
           swift --version
 
       - name: Install XcodeGen
-        run: |
-          brew install xcodegen
-          xcodegen --version
+        run: scripts/install-xcodegen.sh
+
+      - name: XcodeGen version
+        run: xcodegen --version
 
       - name: Generate the Xcode project
         run: xcodegen generate

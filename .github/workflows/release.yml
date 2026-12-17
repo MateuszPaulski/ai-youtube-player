@@ -16,10 +16,11 @@ defaults:
 
 jobs:
   build:
-    # No secrets in this job: it runs Homebrew and the build tools. Signing happens on a fresh machine in `release`.
+    # No secrets in this job: it runs XcodeGen and the build tools. Signing happens on a fresh machine in `release`.
     runs-on: xcode-27
     timeout-minutes: 30
     permissions:
+      actions: read
       contents: read
     outputs:
       version: ${{ steps.tag.outputs.version }}
@@ -42,11 +43,21 @@ jobs:
           echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
 
+      - name: Refuse unless the release environment is protected
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ok=$(gh api "repos/$GITHUB_REPOSITORY/environments/release" --jq '(.protection_rules | any(.type == "required_reviewers")) and (.deployment_branch_policy.custom_branch_policies == true)' || true)
+          [ "$ok" = true ] || { echo "::error::protect the release environment first (docs/development.md, Releasing)"; exit 1; }
+
       - name: Select Xcode 27.2
         run: sudo xcode-select -s /Applications/Xcode_27.2.app
 
       - name: Install XcodeGen
-        run: brew install xcodegen
+        run: scripts/install-xcodegen.sh
+
+      - name: XcodeGen version
+        run: xcodegen --version
 
       - name: Test
         run: |
@@ -62,7 +73,7 @@ jobs:
           path: dist/YTPlayer-${{ steps.tag.outputs.version }}.zip
           archive: false
           if-no-files-found: error
-          retention-days: 7
+          retention-days: 30
 
   release:
     needs: build
@@ -116,7 +127,8 @@ jobs:
           security set-key-partition-list -S apple-tool:,apple: -s -k "$kc_password" "$YTP_KEYCHAIN" > /dev/null
           # Keep the existing search list: codesign builds the certificate chain from it.
           security list-keychains -d user -s "$YTP_KEYCHAIN" $(security list-keychains -d user | tr -d '"')
-          scripts/release.sh sign --developer-id
+          unset DEVELOPER_ID_P12_BASE64 DEVELOPER_ID_P12_PASSWORD NOTARY_KEY_P8_BASE64
+          PATH=/usr/bin:/bin:/usr/sbin:/sbin scripts/release.sh sign --developer-id
 
       - name: Delete the keychain and key files
         if: always()
