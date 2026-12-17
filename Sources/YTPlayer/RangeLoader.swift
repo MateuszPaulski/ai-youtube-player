@@ -42,6 +42,8 @@ final class RangeLoader: NSObject, AVAssetResourceLoaderDelegate {
     /// Set by the first failure reported, so no second one follows.
     private var reported = false
     private var ahead = 0
+    /// Chunks whose fetch was started ahead of a read: if one gives up it says nothing, and the read that needs it fetches it again.
+    private var lookAhead: Set<Int64> = []
     /// Reads a fresh address for the stream after a 403; for `-musicSource` it is the same URL.
     private let refresh: @MainActor () async -> URL?
     private var refreshing: Task<URL?, Never>?
@@ -151,14 +153,19 @@ final class RangeLoader: NSObject, AVAssetResourceLoaderDelegate {
         guard refusal == nil else { return nil }
         if let body = cache[range.lowerBound] { return body }
         guard !closed else { return nil }
+        let sharing = lookAhead.contains(range.lowerBound)
         if fetches[range.lowerBound] == nil { fetches[range.lowerBound] = Task { await fetch(range) } }
-        return await fetches[range.lowerBound]?.value
+        let body = await fetches[range.lowerBound]?.value
+        // A look-ahead fetch that gave up said nothing; this read fetches the chunk itself, because AVPlayer never reads again after an error.
+        if body == nil, sharing, !Task.isCancelled { return await chunk(range) }
+        return body
     }
 
     /// AVPlayer reads only about 11 s ahead, and a retry or a re-read address can take longer; a chunk is about a minute.
     private func fetchAhead(after range: ClosedRange<Int64>) {
         guard scan?.state == .done, !closed, refusal == nil, let next = ByteRange.chunk(containing: range.upperBound + 1, total: total), dropped.contains(next.lowerBound), fetches[next.lowerBound] == nil else { return }
         ahead += 1
+        lookAhead.insert(next.lowerBound)
         fetches[next.lowerBound] = Task { await fetch(next) }
     }
 
@@ -183,7 +190,11 @@ final class RangeLoader: NSObject, AVAssetResourceLoaderDelegate {
 
     /// A chunk's first fetch fails at once, as before ADR-0008; a re-fetch of a dropped one, made during playback, is tried again as `PlaybackRules.fetchRecovery` says.
     private func fetch(_ range: ClosedRange<Int64>) async -> Data? {
-        defer { fetches[range.lowerBound] = nil }
+        defer {
+            fetches[range.lowerBound] = nil
+            lookAhead.remove(range.lowerBound)
+        }
+        let quiet = lookAhead.contains(range.lowerBound)
         let again = dropped.contains(range.lowerBound)
         if again { refetches += 1 }
         var failures = 0
@@ -200,8 +211,10 @@ final class RangeLoader: NSObject, AVAssetResourceLoaderDelegate {
             guard !Task.isCancelled, !closed, refusal == nil else { return nil }
             let recovery = again ? PlaybackRules.fetchRecovery(status: status, failures: failures, staleAddress: generation != addressGeneration, sinceRefresh: lastRefresh.map { $0.duration(to: .now) }) : .fail
             guard recovery != .fail else {
-                refuse(status, at: range.lowerBound)
-                if again { reportGiveUp() }
+                if !quiet {
+                    refuse(status, at: range.lowerBound)
+                    if again { reportGiveUp() }
+                }
                 return nil
             }
             failures += 1
