@@ -155,7 +155,7 @@ git tag -a v1.2 -m "YT Player 1.2" && git push origin v1.2
 
 [`release.yml`](../.github/workflows/release.yml) checks that the tag is `vX.Y` or `vX.Y.Z`, is on `main` and equals `MARKETING_VERSION`, and that the `release` environment is protected (below). A job without secrets runs the unit tests and `scripts/release.sh package` (ad hoc Release build, package pin checked, `CURRENT_PROJECT_VERSION` = commit count, zip). After the owner approves the `release` environment, a second job on a fresh machine imports the certificate into a temporary keychain, runs `scripts/release.sh sign --developer-id` (re-sign with hardened runtime, a secure timestamp and the same entitlements; notarise; staple; zip; SHA-256), deletes the keychain and uploads the zip and its `.sha256` to a **draft** release. Download the draft, check it (below), then `gh release edit v1.2 --draft=false`. Re-running all jobs rebuilds and signs that rebuild; re-running only the failed `release` job signs the artifact of the latest attempt of `build`. Either way the draft's files are replaced; a published release is never changed: tag a new version. The package is kept for 30 days: approve within that time, otherwise tag a new version.
 
-Before approving a release, look at what changed in `.github/workflows/release.yml`, `scripts/release.sh` and `Sources/YTPlayer/YTPlayer.entitlements` since the previous tag.
+Before approving a release, read the whole diff since the previous tag (`git diff <previous tag>..<new tag>`).
 
 ### One-time setup
 
@@ -186,10 +186,16 @@ EOF
 gh api -X POST 'repos/{owner}/{repo}/rulesets' --input - <<'EOF'
 {"name":"main","target":"branch","enforcement":"active",
  "conditions":{"ref_name":{"include":["~DEFAULT_BRANCH"],"exclude":[]}},
- "rules":[{"type":"deletion"},{"type":"non_fast_forward"}],
- "bypass_actors":[{"actor_id":5,"actor_type":"RepositoryRole","bypass_mode":"always"}]}
+ "rules":[{"type":"deletion"},{"type":"non_fast_forward"}]}
 EOF
 gh api -X PUT 'repos/{owner}/{repo}/immutable-releases'
+```
+
+The `main` ruleset has no bypass, so it holds for the owner too; switch it off in the repository settings if that is ever needed. To check the setup, run both commands; each must print `true`:
+
+```sh
+gh api 'repos/{owner}/{repo}/environments/release' --jq '(.protection_rules | any(.type == "required_reviewers")) and (.deployment_branch_policy.custom_branch_policies == true)'
+gh api 'repos/{owner}/{repo}/environments/release/deployment-branch-policies' --jq '(.branch_policies | length > 0) and (.branch_policies | all(.type == "tag" and .name == "v*"))'
 ```
 
 ### Secrets
@@ -203,6 +209,17 @@ Set them after the setup above, in the `release` environment only (never reposit
 | `APPLE_TEAM_ID` | the team the certificate must belong to |
 | `NOTARY_KEY_ID`, `NOTARY_ISSUER_ID` | App Store Connect team API key id and issuer id |
 | `NOTARY_KEY_P8_BASE64` | that key's `.p8`, base64 |
+
+```sh
+base64 -i DeveloperID.p12 | gh secret set DEVELOPER_ID_P12_BASE64 --env release
+gh secret set DEVELOPER_ID_P12_PASSWORD --env release
+gh secret set APPLE_TEAM_ID --env release
+gh secret set NOTARY_KEY_ID --env release
+gh secret set NOTARY_ISSUER_ID --env release
+base64 -i AuthKey_XXXXXXXXXX.p8 | gh secret set NOTARY_KEY_P8_BASE64 --env release
+```
+
+The four bare commands prompt for the value. Never pass a value with `--body`: it would land in your shell history. Then delete the loose `.p12` and `.p8` files from disk.
 
 Rotate by creating the new certificate or key and setting the secret again (`base64 -i new.p12 | gh secret set DEVELOPER_ID_P12_BASE64 --env release`). Then revoke the old App Store Connect API key. Leave the old certificate to expire and revoke it only if its key leaked, because revoking it can stop copies that are already distributed from opening. Pull requests and pushes never see these secrets: they live only in the `release` environment, which admits only `v*` tags and needs the owner's approval before a job reads them.
 
