@@ -1,8 +1,9 @@
 #!/bin/bash
 # Both modes leave dist/YTPlayer-<MARKETING_VERSION>.zip; sign also writes its .sha256.
-#   scripts/release.sh package [setting=value …]   ad hoc Release build (settings go to xcodebuild), zipped
-#   scripts/release.sh sign --adhoc                re-signs the zipped app ad hoc: what pull requests check
-#   scripts/release.sh sign --developer-id         Developer ID, notarisation, stapling (release workflow only)
+#   scripts/release.sh package [setting=value …]          ad hoc Release build (settings go to xcodebuild), zipped
+#   scripts/release.sh sign --adhoc                       re-signs the zipped app ad hoc: what pull requests check and ad hoc releases ship
+#   scripts/release.sh sign --developer-id                Developer ID, notarisation, stapling (release workflow only)
+#   scripts/release.sh draft --adhoc|--developer-id vX.Y  puts the zip and its .sha256 on the tag's draft release (release workflow only)
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -14,7 +15,7 @@ version=$(sed -n 's/^ *MARKETING_VERSION: *"\(.*\)"$/\1/p' project.yml)
 zip_name="YTPlayer-$version.zip"
 zip="dist/$zip_name"
 
-usage="usage: scripts/release.sh package [setting=value …] | sign --adhoc | sign --developer-id"
+usage="usage: scripts/release.sh package [setting=value …] | sign --adhoc | sign --developer-id | draft --adhoc|--developer-id vX.Y"
 # ditto keeps the bundle's symlinks, modes and extended attributes.
 zip_app() { rm -f "$2"; ditto -c -k --keepParent "$1" "$2"; }
 
@@ -100,8 +101,45 @@ sign() {
   echo "$zip"
 }
 
+# Notes of an ad hoc draft; GitHub's generated notes follow them.
+adhoc_notes() {
+  cat <<EOF
+**Not notarised.** This build is signed ad hoc, not with a Developer ID: Apple has not checked it, and macOS blocks it the first time. For Macs with Apple silicon and macOS 14 or later.
+
+1. Unzip $zip_name and drag YTPlayer.app to Applications in the Finder.
+2. Open it. macOS refuses: click Done, not Move to Trash.
+3. Within the hour, open System Settings, Privacy & Security, click Open Anyway under Security and confirm with your login password.
+
+\`shasum -a 256 -c $zip_name.sha256\` shows that the file matches this release. It does not say what the code does.
+EOF
+}
+
+draft() {
+  case "${1:-}" in
+    --adhoc) title="YT Player $version (not notarised)" ;;
+    --developer-id) title="YT Player $version" ;;
+    *) fail "$usage" ;;
+  esac
+  tag=${2:-}
+  [ "$tag" = "v$version" ] || fail "the tag must be v$version"
+  [ -f "$zip.sha256" ] || fail "$zip.sha256 is missing; run sign first"
+  # In the run log, so a download can be checked against something other than the draft itself.
+  cat "$zip.sha256"
+  if found=$(gh release view "$tag" --json isDraft,name --jq '"\(.isDraft) \(.name)"' 2>/dev/null); then
+    [ "${found%% *}" = true ] || fail "$tag is already published; tag a new version"
+    # The title names the mode; a draft from the other mode would keep the wrong notes.
+    [ "${found#* }" = "$title" ] || fail "the draft of $tag is titled \"${found#* }\", not \"$title\"; delete it (gh release delete $tag) and re-run"
+    gh release upload "$tag" "$zip" "$zip.sha256" --clobber
+  elif [ "$1" = --adhoc ]; then
+    gh release create "$tag" "$zip" "$zip.sha256" --draft --verify-tag --title "$title" --notes "$(adhoc_notes)" --generate-notes
+  else
+    gh release create "$tag" "$zip" "$zip.sha256" --draft --verify-tag --title "$title" --generate-notes
+  fi
+}
+
 case "${1:-}" in
   package) shift; package "$@" ;;
   sign) sign "${2:-}" ;;
+  draft) draft "${2:-}" "${3:-}" ;;
   *) fail "$usage" ;;
 esac
