@@ -35,9 +35,13 @@ final class RangeLoader: NSObject, AVAssetResourceLoaderDelegate {
     private var drops = 0
     private var refetches = 0
     var onProgress: (@MainActor () -> Void)?
-    /// Called once with `refusalMessage`: AVPlayer does not fail on a refused read once it is ready, it plays on in silence, so the backend has to say so.
+    /// Called once with `refusalMessage` for a track refused as too long: AVPlayer's own failure may not follow.
     var onRefusal: (@MainActor (String) -> Void)?
+    /// AVPlayer reports nothing when a read fails after it is ready (measured: it plays on in silence), so the loader says so itself.
+    var onGiveUp: (@MainActor () -> Void)?
+    /// Set by the first failure reported, so no second one follows.
     private var reported = false
+    private var ahead = 0
     /// Reads a fresh address for the stream after a 403; for `-musicSource` it is the same URL.
     private let refresh: @MainActor () async -> URL?
     private var refreshing: Task<URL?, Never>?
@@ -59,7 +63,7 @@ final class RangeLoader: NSObject, AVAssetResourceLoaderDelegate {
 
     /// `chunks` counts the HTTP requests made; `open` the loading requests that asked for the rest of the file; `scan` is `off` for a track within the budget.
     var stats: String {
-        String(format: "fetched=%.1f/%.1fMB chunks=%d slowest=%.2fs first=%d redirected=%@ open=%d budget=%dMiB scan=%@ pinned=%.2fMB kept=%.1fMB dropped=%d refetched=%d retries=%d refreshed=%d", Double(fetched) / 1e6, Double(total ?? 0) / 1e6, requests, slowest, firstStatus ?? 0, redirected ? "true" : "false", openReads, Int(budget >> 20), scan.map { "\($0.state)" } ?? "off", Double(scan?.pinnedBytes ?? 0) / 1e6, Double(kept) / 1e6, drops, refetches, retries, refreshes)
+        String(format: "fetched=%.1f/%.1fMB chunks=%d slowest=%.2fs first=%d redirected=%@ open=%d budget=%dMiB scan=%@ pinned=%.2fMB kept=%.1fMB dropped=%d refetched=%d ahead=%d retries=%d refreshed=%d", Double(fetched) / 1e6, Double(total ?? 0) / 1e6, requests, slowest, firstStatus ?? 0, redirected ? "true" : "false", openReads, Int(budget >> 20), scan.map { "\($0.state)" } ?? "off", Double(scan?.pinnedBytes ?? 0) / 1e6, Double(kept) / 1e6, drops, refetches, ahead, retries, refreshes)
     }
 
     /// With `loopbackOnly`, a redirect may not leave the loopback host.
@@ -125,7 +129,10 @@ final class RangeLoader: NSObject, AVAssetResourceLoaderDelegate {
                     return request.finishLoading(with: URLError(.badServerResponse))
                 }
                 // Checked after the chunk arrived, which also scanned it: a header read during AVPlayer's walk must not move the anchor.
-                if scan?.pinned(from: offset, through: offset) == nil { lastRead = offset }
+                if scan?.pinned(from: offset, through: offset) == nil {
+                    lastRead = offset
+                    fetchAhead(after: range)
+                }
                 piece = body.subdata(in: part)
             }
             if let info = request.contentInformationRequest, let total {
@@ -146,6 +153,13 @@ final class RangeLoader: NSObject, AVAssetResourceLoaderDelegate {
         guard !closed else { return nil }
         if fetches[range.lowerBound] == nil { fetches[range.lowerBound] = Task { await fetch(range) } }
         return await fetches[range.lowerBound]?.value
+    }
+
+    /// AVPlayer reads only about 11 s ahead, and a retry or a re-read address can take longer; a chunk is about a minute.
+    private func fetchAhead(after range: ClosedRange<Int64>) {
+        guard scan?.state == .done, !closed, refusal == nil, let next = ByteRange.chunk(containing: range.upperBound + 1, total: total), dropped.contains(next.lowerBound), fetches[next.lowerBound] == nil else { return }
+        ahead += 1
+        fetches[next.lowerBound] = Task { await fetch(next) }
     }
 
     private func startDownload(_ size: Int64) {
@@ -187,6 +201,7 @@ final class RangeLoader: NSObject, AVAssetResourceLoaderDelegate {
             let recovery = again ? PlaybackRules.fetchRecovery(status: status, failures: failures, staleAddress: generation != addressGeneration, sinceRefresh: lastRefresh.map { $0.duration(to: .now) }) : .fail
             guard recovery != .fail else {
                 refuse(status, at: range.lowerBound)
+                if again { reportGiveUp() }
                 return nil
             }
             failures += 1
@@ -279,13 +294,18 @@ final class RangeLoader: NSObject, AVAssetResourceLoaderDelegate {
     private func refuse(_ status: Int, at offset: Int64) {
         if refusedStatus == nil { Log.event("music range status=\(status) offset=\(offset)") }
         if refusedStatus ?? 0 == 0 { refusedStatus = status }
-        reportRefusal()
     }
 
     private func reportRefusal() {
-        guard !reported, let message = refusalMessage else { return }
+        guard !reported, let message = refusal else { return }
         reported = true
         onRefusal?(message)
+    }
+
+    private func reportGiveUp() {
+        guard !reported else { return }
+        reported = true
+        onGiveUp?()
     }
 }
 
