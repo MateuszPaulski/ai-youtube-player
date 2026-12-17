@@ -27,6 +27,7 @@ final class EmbedBackend: NSObject, PlayerBackend, WKScriptMessageHandler, WKNav
         webView.underPageBackgroundColor = .black
         super.init()
         config.userContentController.add(self, name: "player")
+        config.userContentController.addUserScript(WKUserScript(source: Self.hideBottomOverlays, injectionTime: .atDocumentStart, forMainFrameOnly: false, in: .defaultClient))
         webView.navigationDelegate = self
         webView.uiDelegate = self
     }
@@ -163,6 +164,12 @@ final class EmbedBackend: NSObject, PlayerBackend, WKScriptMessageHandler, WKNav
         guard let scheme = url.scheme?.lowercased(), scheme == "http" || scheme == "https" else { return }
         NSWorkspace.shared.open(url)
     }
+
+    /// No player parameter removes the "More videos" button and shelf or the "Watch on YouTube" logo along the bottom edge; YouTube's current selectors in a client-world user script do.
+    private static let hideBottomOverlays = """
+    if(location.hostname==='www.youtube.com'&&location.pathname.startsWith('/embed/'))
+      document.documentElement.appendChild(Object.assign(document.createElement('style'),{textContent:'.fullscreen-watch-next-entrypoint-wrapper,.watch-on-youtube-button-wrapper,.fullscreen-controls,.action-menu-engagement-buttons-wrapper{display:none!important}'}))
+    """
 
     private static func html(for start: PlayerStart, origin: String) -> String {
         """

@@ -54,7 +54,7 @@ open -g 'aiytplayer://play?url=ID1&url=ID2'   # play the first, queue the rest
 
 ## More
 
-The native and music players fetch streams directly, which goes against YouTube's Terms of Service and can break whenever YouTube changes; you are responsible for how you use them. The embed, the default, uses YouTube's official player, keeps YouTube's ads and cannot play videos whose owners disabled embedding.
+The native and music players fetch streams directly, which goes against YouTube's Terms of Service and can break whenever YouTube changes; you are responsible for how you use them. The embed, the default, uses YouTube's official player, keeps YouTube's ads but hides the "More videos" button, the "Watch on YouTube" logo and the share button along the bottom of the video (a change to YouTube's own player UI, [ADR-0010](docs/adr/0010-hide-embed-bottom-overlays.md)) and cannot play videos whose owners disabled embedding.
 
 No telemetry. The title of each queued or started video is looked up at `youtube.com/oembed`; the clipboard text is looked at only after the clipboard changes; while links are allowed, any app on your Mac, or a web page your browser lets open the link, can add or play videos. The queue and History are kept in a file in the app's container until you clear them. Building, testing and the rules for test builds are in [docs/development.md](docs/development.md); decisions are in [ADR.md](ADR.md).
 
