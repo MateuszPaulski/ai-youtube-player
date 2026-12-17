@@ -6,12 +6,14 @@ struct BoxScan {
     /// Measured on a real 3-hour stream: 1.96 MiB in 1,094 runs; 12 hours is about 8 MiB in 4,400.
     static let maxPinned: Int64 = 16 << 20
     static let maxRuns = 1 << 16
+    /// The loader's download stays within 8 chunks of the walk, so only a read far ahead gets past this; such a piece is not held (the buffers would pile up unseen), and is walked when it arrives again.
+    static let maxAhead: Int64 = 16 << 20
 
     let total: Int64
     private(set) var state = State.scanning
     private(set) var pinnedBytes: Int64 = 0
     /// Every byte before it has been walked.
-    private var frontier: Int64 = 0
+    private(set) var frontier: Int64 = 0
     /// Pieces past the frontier, held until the bytes before them arrive.
     private var waiting: [Int64: Data] = [:]
     private var boxStart: Int64 = 0
@@ -26,7 +28,7 @@ struct BoxScan {
 
     /// `data` holds the file's bytes from `offset`; pieces must tile the file, as the loader's aligned chunks do. A piece already walked is ignored.
     mutating func feed(_ data: Data, at offset: Int64) {
-        guard state == .scanning, !data.isEmpty, offset >= frontier, offset <= total - Int64(data.count) else { return }
+        guard state == .scanning, !data.isEmpty, offset >= frontier, offset - frontier <= Self.maxAhead, offset <= total - Int64(data.count) else { return }
         waiting[offset] = data
         while state == .scanning, let next = waiting.removeValue(forKey: frontier) { walk(next) }
         if state != .scanning { waiting = [:] }

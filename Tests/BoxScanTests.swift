@@ -138,4 +138,39 @@ final class BoxScanTests: XCTestCase {
         XCTAssertEqual(scan.state, .failed)
         XCTAssertEqual(scan.pinnedBytes, pinned)
     }
+
+    private func pieces(_ file: Data, size: Int) -> [Data] {
+        stride(from: 0, to: file.count, by: size).map { file.subdata(in: $0..<min(file.count, $0 + size)) }
+    }
+
+    func testAPieceFarPastTheFrontierIsNotHeld() {
+        let mebi = 1 << 20
+        let big = box("ftyp", 16) + box("moov", 100) + box("mdat", 20 * mebi)
+        let parts = pieces(big, size: mebi)
+        var scan = BoxScan(total: Int64(big.count))
+        scan.feed(parts[0], at: 0)
+        scan.feed(parts[18], at: Int64(18 * mebi))
+        for index in 1...17 { scan.feed(parts[index], at: Int64(index * mebi)) }
+        XCTAssertEqual(scan.state, .scanning)
+        XCTAssertEqual(scan.frontier, Int64(18 * mebi))
+        for index in 18..<parts.count { scan.feed(parts[index], at: Int64(index * mebi)) }
+        XCTAssertEqual(scan.state, .done)
+        let inOrder = scanned(big, piece: mebi)
+        XCTAssertEqual(scan.pinnedBytes, inOrder.pinnedBytes)
+        XCTAssertEqual(scan.pinned(from: 0, through: nil), inOrder.pinned(from: 0, through: nil))
+    }
+
+    func testAPieceWithinTheBoundIsHeldUntilTheWalkReachesIt() {
+        let mebi = 1 << 20
+        let big = box("ftyp", 16) + box("moov", 100) + box("mdat", 20 * mebi)
+        let parts = pieces(big, size: mebi)
+        var scan = BoxScan(total: Int64(big.count))
+        scan.feed(parts[0], at: 0)
+        scan.feed(parts[17], at: Int64(17 * mebi))
+        for index in 1...16 { scan.feed(parts[index], at: Int64(index * mebi)) }
+        XCTAssertEqual(scan.frontier, Int64(18 * mebi))
+        for index in 18..<parts.count { scan.feed(parts[index], at: Int64(index * mebi)) }
+        XCTAssertEqual(scan.state, .done)
+        XCTAssertEqual(scan.pinnedBytes, scanned(big, piece: mebi).pinnedBytes)
+    }
 }

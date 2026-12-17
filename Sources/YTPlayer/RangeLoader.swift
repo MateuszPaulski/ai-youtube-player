@@ -7,6 +7,8 @@ final class RangeLoader: NSObject, AVAssetResourceLoaderDelegate {
     /// A track over 128 MiB whose boxes could not be read would have to be kept whole.
     static let unreadableMessage = "This track is too long for the music player (over about 2 hours)."
     private static let parallelFetches = 3
+    /// How far past the box scan's frontier the background download may start a chunk.
+    private static let scanLead = 8 * ByteRange.chunkSize
 
     let asset: AVURLAsset
     /// Why the last range was refused: an HTTP status, or 0 when there was no HTTP reply.
@@ -176,11 +178,21 @@ final class RangeLoader: NSObject, AVAssetResourceLoaderDelegate {
         downloads = (0..<Self.parallelFetches).map { _ in Task { await download() } }
     }
 
+    private func scanFrontier() -> Int64? { scan?.state == .scanning ? scan?.frontier : nil }
+
     /// A refused chunk is logged by `fetch`; it ends this worker and, as the list empties, the others.
     private func download() async {
         while !Task.isCancelled, !pending.isEmpty {
             let range = pending.removeFirst()
             if cache[range.lowerBound] != nil || fetches[range.lowerBound] != nil || dropped.contains(range.lowerBound) { continue }
+            // The scan holds the pieces past its frontier, which `kept` does not count: a late chunk must not let the download run on without bound.
+            while let frontier = scanFrontier(), range.lowerBound - frontier > Self.scanLead {
+                guard let behind = ByteRange.chunk(containing: frontier, total: total), await chunk(behind) != nil else {
+                    pending = []
+                    return
+                }
+                if scanFrontier() == frontier { break }
+            }
             if await chunk(range) == nil {
                 pending = []
                 return
