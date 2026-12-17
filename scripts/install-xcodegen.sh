@@ -9,6 +9,6 @@ dir=${RUNNER_TEMP:-$(mktemp -d)}/xcodegen-$version
 mkdir -p "$dir"
 curl -fsSL -o "$dir/xcodegen.zip" "https://github.com/yonaskolb/XcodeGen/releases/download/$version/xcodegen.zip"
 echo "$sha256  $dir/xcodegen.zip" | shasum -a 256 -c -
-unzip -q "$dir/xcodegen.zip" -d "$dir"
+unzip -oq "$dir/xcodegen.zip" -d "$dir"
 # The binary finds its presets in share/xcodegen, beside bin.
 echo "$dir/xcodegen/bin" >> "${GITHUB_PATH:-/dev/null}"
