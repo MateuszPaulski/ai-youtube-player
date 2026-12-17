@@ -46,8 +46,8 @@ final class RangeLoader: NSObject, AVAssetResourceLoaderDelegate {
     /// Set by the first failure reported, so no second one follows.
     private var reported = false
     private var ahead = 0
-    /// The chunk the last look-ahead was started from: one try per chunk the reads enter, not one per read.
-    private var aheadFrom: Int64?
+    /// The chunk the audio reads are in: a look-ahead is tried once each time they enter one, not once per read.
+    private var readChunk: Int64?
     /// Chunks whose fetch was started ahead of a read: if one gives up it says nothing, and a read waiting for it fetches it again.
     private var lookAhead: Set<Int64> = []
     /// Reads a fresh address for the stream after a 403; for `-musicSource` it is the same URL.
@@ -147,7 +147,10 @@ final class RangeLoader: NSObject, AVAssetResourceLoaderDelegate {
                 // Checked after the chunk arrived, which also scanned it: a header read during AVPlayer's walk must not move the anchor.
                 if scan?.pinned(from: offset, through: offset) == nil {
                     lastRead = offset
-                    fetchAhead(after: range)
+                    if readChunk != range.lowerBound {
+                        readChunk = range.lowerBound
+                        fetchAhead(after: range)
+                    }
                 }
                 piece = body.subdata(in: part)
             }
@@ -177,9 +180,8 @@ final class RangeLoader: NSObject, AVAssetResourceLoaderDelegate {
 
     /// AVPlayer reads only about 11 s ahead, and a retry or a re-read address can take longer; a chunk is about a minute.
     private func fetchAhead(after range: ClosedRange<Int64>) {
-        guard scan?.state == .done, !closed, refusal == nil, let next = ByteRange.chunk(containing: range.upperBound + 1, total: total), dropped.contains(next.lowerBound), fetches[next.lowerBound] == nil, aheadFrom != range.lowerBound else { return }
+        guard scan?.state == .done, !closed, refusal == nil, let next = ByteRange.chunk(containing: range.upperBound + 1, total: total), dropped.contains(next.lowerBound), fetches[next.lowerBound] == nil else { return }
         ahead += 1
-        aheadFrom = range.lowerBound
         lookAhead.insert(next.lowerBound)
         fetches[next.lowerBound] = Task { await fetch(next) }
     }
