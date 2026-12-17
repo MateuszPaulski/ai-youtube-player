@@ -19,11 +19,14 @@ Status: `new` (a thought), `measured` (there are numbers), `planned` (with a lin
 
 ## Adding an idea
 
-Take the next number. Add a row to the table (newest last) and a section below it with the same heading text as the link. A quick idea needs only **Why** and **Idea**; fill in **Known**, **Open** and **Next step** when there is something to say. Never renumber or delete an entry: change its status instead, and for `dropped` end with a **Dropped because:** paragraph.
+- Take the next number.
+- Add a row to the table (newest last) and a section headed `## IDEA-NNNN — Title`. The section opens with a line `Area: … · Added: YYYY-MM-DD · Status: …`.
+- A quick idea needs only **Why** and **Idea**; fill in **Known**, **Open** and **Next step** when there is something to say.
+- Never renumber or delete an entry: change its status, in the table row and in the section's line. For `dropped`, end with a **Dropped because:** paragraph.
 
 ## Background for the music player ideas
 
-The numbers below were measured on 2026-12-17 on macOS 27.0.1 with two real audio-only streams (10 minutes, 10.3 MB; 3 hours, 176.5 MB), each captured once and replayed from a loopback server; sizes beyond 3 hours were tested with generated tones of 3 and 6 hours. The file is `ftyp`, `moov`, one index box (`sidx`) with one entry per fragment, then fragments of about 160 KB and about 10 s each: a 1.8 KB header, `moof`, and the audio, `mdat`. Before AVPlayer reports ready it reads the header of every fragment in file order and no audio; after that it reads audio a few hundred KB ahead of the playhead. A real 3-hour track downloads in 26 s at about 7 MB/s. The stream address is valid for about 6 hours. The measurement harness is not in the repository.
+The numbers below were measured on 2026-12-17 on macOS 27.0.1 with two real audio-only streams (10 minutes, 10.3 MB; 3 hours, 176.5 MB), each captured once and replayed from a loopback server. Memory at scale was measured with generated tones of 3 and 6 hours (167 and 334 MiB). The file is `ftyp`, `moov`, one index box (`sidx`) with one entry per fragment, then fragments of about 160 KB and about 10 s each: a 1.8 KB header, `moof`, and the audio, `mdat`. Before AVPlayer reports ready it reads the header of every fragment in file order and no audio; after that it reads audio a few hundred KB ahead of the playhead. A real 3-hour track downloads in 26 s at about 7 MB/s. The stream address is valid for about 6 hours. The measurement harness is not in the repository. Two older statements are superseded by this measurement: docs/development.md says the real streams have no index, and ADR-0004 says AVPlayer reads the whole file before it is ready. Both are corrected together with the loader change that removes the 2-hour limit.
 
 ## IDEA-0001 — Fetch only the fragment headers
 
@@ -33,7 +36,7 @@ Area: Music player · Added: 2026-12-17 · Status: measured
 
 **Idea:** Read the index from the first request, then fetch just the headers with small range requests (4 KB each, 8 at a time), answer AVPlayer's walk from them, and fetch audio only when it is played.
 
-**Known:** Offline, the 3-hour file was ready 0.85 s after start with 1,094 requests and 4.5 MB fetched. Playback, seeks and the spectrum worked, and the memory footprint was 22 to 26 MiB. On a 300 KB/s link it was ready after 6.0 s. No header was larger than 4 KB.
+**Known:** Offline, the 3-hour file was ready 0.85 s after start with 1,094 requests and 4.5 MB fetched. Playback, seeks and the spectrum worked, and the memory footprint was 22 to 26 MiB. With the test server limited to 300 KB/s per request it was ready after 6.0 s. No header was larger than 4 KB.
 
 **Open:** The loopback server adds no delay per request, so the 0.85 s says nothing about YouTube. About 6 small requests per minute of track arrive in one burst (about 1,100 for 3 hours); whether YouTube answers that with a refusal or a bot check is untested.
 
@@ -79,7 +82,7 @@ Area: Music player · Added: 2026-12-17 · Status: new
 
 Area: Music player · Added: 2026-12-17 · Status: measured
 
-**Why:** With the whole track cached, the process footprint was about 2.1 times the downloaded bytes: 363 MiB for a 167 MiB file, 711 MiB for a 334 MiB file.
+**Why:** With the whole track cached, the process footprint was about 2.1 times the downloaded bytes: 363 MiB for the 167 MiB tone, 711 MiB for the 334 MiB tone.
 
 **Idea:** Find what holds the second copy and remove it.
 
@@ -121,7 +124,7 @@ Area: Music player · Added: 2026-12-17 · Status: dropped
 
 **Why:** The 128 MiB cap refuses tracks over about 2 hours.
 
-**Idea:** Raise the cap and make the load timeout follow the download.
+**Idea:** Raise the cap and make the load timeout restart as long as data arrives.
 
 **Known:** A real 3-hour track played with the cap lifted, ready after 26 s. The memory footprint is about 2.1 times the file (see IDEA-0005): about 365 MiB for 3 hours, about 710 MiB for 6.
 
