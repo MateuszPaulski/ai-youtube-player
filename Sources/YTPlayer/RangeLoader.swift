@@ -261,7 +261,10 @@ final class RangeLoader: NSObject, AVAssetResourceLoaderDelegate {
         if urlRequest.url == source, let url = response.url { source = url }
         fetched += Int64(body.count)
         slowest = max(slowest, started.duration(to: .now) / .seconds(1))
-        return (body, 206)
+        // URLSession's Data keeps its delivered pieces next to the flattened bytes (measured at twice the size); a copy holds them once.
+        var own = Data(capacity: body.count)
+        own.append(body)
+        return (own, 206)
     }
 
     private func startRefresh() {
