@@ -6,13 +6,15 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
+fail() { echo "release: $*" >&2; exit 1; }
+
 entitlements=Sources/YTPlayer/YTPlayer.entitlements
 version=$(sed -n 's/^ *MARKETING_VERSION: *"\(.*\)"$/\1/p' project.yml)
+[ -n "$version" ] || fail "MARKETING_VERSION not found in project.yml"
 zip_name="YTPlayer-$version.zip"
 zip="dist/$zip_name"
 
 usage="usage: scripts/release.sh package [setting=value …] | sign --adhoc | sign --developer-id"
-fail() { echo "release: $*" >&2; exit 1; }
 # ditto keeps the bundle's symlinks, modes and extended attributes.
 zip_app() { rm -f "$2"; ditto -c -k --keepParent "$1" "$2"; }
 
@@ -23,6 +25,10 @@ check() {
   # Exactly the file's entitlements: nothing injected (get-task-allow), nothing dropped by re-signing.
   diff <(codesign -d --entitlements - --xml "$1" 2>/dev/null | plutil -p -) <(plutil -p "$entitlements") \
     || fail "entitlements differ from $entitlements"
+  # One codesign --force on the bundle would leave other code with its old signature.
+  files=$(find "$1" -type f ! -path "$1/Contents/MacOS/YTPlayer" -exec file {} +)
+  code=$(grep Mach-O <<<"$files" || true)
+  [ -z "$code" ] || fail "the bundle holds code besides Contents/MacOS/YTPlayer: $code"
 }
 
 package() {
@@ -76,7 +82,9 @@ sign() {
     notarise "$app" "$work"
     xcrun stapler staple "$app"
     xcrun stapler validate "$app"
-    spctl -a -vv -t exec "$app"
+    # Not printed: it names the certificate holder and the Actions log is public.
+    gatekeeper=$(spctl -a -vv -t exec "$app" 2>&1) || fail "Gatekeeper rejects the app"
+    grep -qx 'source=Notarized Developer ID' <<<"$gatekeeper" || fail "Gatekeeper does not see a notarised Developer ID app"
   fi
   zip_app "$app" "$zip"
   (cd dist && shasum -a 256 "$zip_name" > "$zip_name.sha256")
