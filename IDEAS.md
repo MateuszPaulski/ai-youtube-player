@@ -12,7 +12,7 @@ Status: `new` (a thought), `measured` (there are numbers), `planned` (with a lin
 | [IDEA-0004](#idea-0004--play-the-music-stream-without-avplayer) | Music player | 2026-12-17 | new | Feed audio frames to a lower-level renderer, so playback starts after the first fragment |
 | [IDEA-0005](#idea-0005--find-why-the-music-players-memory-is-about-twice-the-track) | Music player | 2026-12-17 | measured | Memory is about 2.1 times the downloaded track; find the second copy |
 | [IDEA-0006](#idea-0006--play-the-music-stream-through-an-hls-playlist) | Music player | 2026-12-17 | dropped | A byte-range HLS playlist starts at once but gives the audio tap no samples |
-| [IDEA-0007](#idea-0007--let-avplayer-fetch-the-music-stream-itself) | Music player | 2026-12-17 | dropped | AVPlayer given the address reads the whole file before it is ready, and slower |
+| [IDEA-0007](#idea-0007--let-avplayer-fetch-the-music-stream-itself) | Music player | 2026-12-17 | dropped | AVPlayer given the address reads the whole file in one request before it is ready |
 | [IDEA-0008](#idea-0008--raise-the-music-players-size-cap) | Music player | 2026-12-17 | dropped | Raising the 128 MiB cap costs about 2.1 times the file in memory |
 | [IDEA-0009](#idea-0009--playlists) | Queue | 2026-12-17 | new | Save the queue as a playlist file and load a playlist file into the queue |
 | [IDEA-0010](#idea-0010--reorder-the-queue-by-dragging) | Queue | 2026-12-17 | new | A drag handle on each queue row to move it up or down |
@@ -21,9 +21,9 @@ Status: `new` (a thought), `measured` (there are numbers), `planned` (with a lin
 
 Take the next number. Add a row to the table (newest last) and a section below it with the same heading text as the link. A quick idea needs only **Why** and **Idea**; fill in **Known**, **Open** and **Next step** when there is something to say. Never renumber or delete an entry: change its status instead, and for `dropped` end with a **Dropped because:** paragraph.
 
-### Background for the music player ideas
+## Background for the music player ideas
 
-The numbers below were measured on 2026-12-17 on macOS 27.0.1 with two real audio-only streams (10 minutes, 10.3 MB; 3 hours, 176.5 MB), each captured once and replayed from a loopback server. The file is `ftyp`, `moov`, one index box (`sidx`) with one entry per fragment, then fragments of about 160 KB and about 10 s each: a 1.8 KB header, `moof`, and the audio, `mdat`. Before AVPlayer reports ready it reads the header of every fragment in file order and no audio; after that it reads audio a few hundred KB ahead of the playhead. A real 3-hour track downloads in 26 s at about 7 MB/s. The stream address is valid for about 6 hours. The measurement harness is not in the repository.
+The numbers below were measured on 2026-12-17 on macOS 27.0.1 with two real audio-only streams (10 minutes, 10.3 MB; 3 hours, 176.5 MB), each captured once and replayed from a loopback server; sizes beyond 3 hours were tested with generated tones of 3 and 6 hours. The file is `ftyp`, `moov`, one index box (`sidx`) with one entry per fragment, then fragments of about 160 KB and about 10 s each: a 1.8 KB header, `moof`, and the audio, `mdat`. Before AVPlayer reports ready it reads the header of every fragment in file order and no audio; after that it reads audio a few hundred KB ahead of the playhead. A real 3-hour track downloads in 26 s at about 7 MB/s. The stream address is valid for about 6 hours. The measurement harness is not in the repository.
 
 ## IDEA-0001 — Fetch only the fragment headers
 
@@ -47,9 +47,9 @@ Area: Music player · Added: 2026-12-17 · Status: measured
 
 **Idea:** The loader presents a non-fragmented file that it builds from the index alone: a small `moov` that declares every audio frame as 1,536 bytes, and audio in which each real frame is padded with zeros to that size. There is then nothing for AVPlayer to walk. When AVPlayer reads a range, the loader fetches the fragment the range falls in and pads its frames.
 
-**Known:** Tested at file level, not yet as a live loader. Padded files made from both real streams were ready in 0.41 to 0.49 s with 58 small reads, all inside the first 0.8 MB, for the 10-minute and the 3-hour track alike. AVPlayer reported 634.58 s and 10,905.13 s (true: 634.62 s and 10,905.18 s). Decoded with Apple's decoder, the padded file and an unpadded control were identical sample for sample (55,969,664 samples compared, 0 differ), and the same with ffmpeg's decoder. The largest real frame was 614 bytes (average 372). Playback, seeks and the spectrum worked. AVPlayer reads about 198 KB of the padded file at a time, which is about 3 s of audio.
+**Known:** Tested at file level, not yet as a live loader. Padded files made from both real streams were ready in 0.41 to 0.49 s with 58 small reads, all inside the first 0.8 MB, for the 10-minute and the 3-hour track alike. AVPlayer reported 634.58 s and 10,905.13 s (true: 634.62 s and 10,905.18 s). Decoded with Apple's decoder, the padded file and an unpadded control were identical sample for sample once the padded file's missing start was allowed for (see Open): 55,969,664 samples compared, 0 differ. With ffmpeg's decoder the two were identical without any shift. The largest real frame was 614 bytes (average 372). Playback, seeks and the spectrum worked. AVPlayer reads about 198 KB of the padded file at a time, which is about 3 s of audio.
 
-**Open:** The padded view is about 4 times the size of the real file (it is never stored, but offsets must be mapped). Apple's decoder dropped the first 2,112 frames of audio (0.048 s) of the padded file, which the control kept. The bound of 1,536 bytes per frame is taken from the AAC-LC format and was not exceeded here, but a larger frame would have to be handled. The mapping needs each fragment's header, so the first read of a fragment costs one request of about 160 KB. Other audio formats were not looked at.
+**Open:** The padded view is about 4 times the size of the real file (it is never stored, but offsets must be mapped). Apple's decoder left out the first 2,112 samples (0.048 s) of the padded file, which it kept for the control; why was not looked into. The bound of 1,536 bytes per frame is taken from the AAC-LC format and was not exceeded here, but a larger frame would have to be handled. The mapping needs each fragment's header, so the first read of a fragment costs one request of about 160 KB. Other audio formats were not looked at.
 
 **Next step:** Build the mapping into the measurement harness's loader and replay the 3-hour file through it.
 
@@ -109,9 +109,11 @@ Area: Music player · Added: 2026-12-17 · Status: dropped
 
 **Idea:** Hand AVPlayer the address directly, or keep the loader but tell AVPlayer the file is not available on demand (`isEntireLengthAvailableOnDemand = false`).
 
-**Known:** In both cases AVPlayer read the whole file itself before it was ready (the 3-hour file in one open-ended request, 63 s at 3 MB/s). ADR-0004 notes that YouTube served open-ended requests at about the bitrate in an earlier measurement. Changing the content type the loader reports made no difference.
+**Known:** Given the address directly (no loader), AVPlayer read the whole 3-hour file itself in one open-ended request before it was ready: 63 s from a test server that served 3 MB/s per request, against 21 s through the loader, which fetches three ranges at a time. Memory stayed at about 18 MiB and the spectrum worked. With the loader kept and `isEntireLengthAvailableOnDemand = false`, AVPlayer also read the whole file through open-ended reads before it was ready, and the loader still held the whole track (about 400 MiB footprint). Changing the content type the loader reports made no difference.
 
-**Dropped because:** It is slower than the loader and gains nothing.
+**Open:** The rate at which YouTube serves one open-ended read on this path was not measured. ADR-0004 records an earlier measurement, on another client's stream address, of about the bitrate, which would mean waiting about as long as the track lasts.
+
+**Dropped because:** The start waits for one sequential read of the whole track, slower than the loader even on a fast server and possibly far slower on YouTube; the variant with the loader saves no memory either.
 
 ## IDEA-0008 — Raise the music player's size cap
 
@@ -123,7 +125,7 @@ Area: Music player · Added: 2026-12-17 · Status: dropped
 
 **Known:** A real 3-hour track played with the cap lifted, ready after 26 s. The memory footprint is about 2.1 times the file (see IDEA-0005): about 365 MiB for 3 hours, about 710 MiB for 6.
 
-**Dropped because:** The memory cost. Keeping only the fragment headers and a bounded amount of audio removes the limit without it (in progress on the `music-long-tracks` branch).
+**Dropped because:** The memory cost. Keeping only the fragment headers and a bounded amount of audio removes the limit without it.
 
 ## IDEA-0009 — Playlists
 
