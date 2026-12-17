@@ -9,7 +9,7 @@ ADR-0007 planned releases signed with the owner's Developer ID and notarised. Th
 
 ## Decision
 
-- A `v*` tag puts the ad hoc signed zip and its SHA-256 on a draft release, with no environment, no secrets and no approval. The `build` job is unchanged; a separate job with `contents: write` and nothing else re-signs ad hoc, checks the signature and entitlements and uploads the draft. The owner publishes it.
+- A `v*` tag puts the ad hoc signed zip and its SHA-256 on a draft release, with no environment, no secrets and no approval. The `build` job only reads the mode and skips the environment check in ad hoc mode; a separate job with `contents: write` and nothing else re-signs ad hoc, checks the signature and entitlements and uploads the draft. The owner publishes it.
 - The repository variable `RELEASE_SIGNING`, read once in `build`, picks the path: unset or `adhoc` signs ad hoc; `developer-id` runs ADR-0007's job, unchanged (environment check, approval, secrets, notarisation); any other value stops the run. A missing secret fails a Developer ID release and never turns it into an ad hoc one.
 - Two jobs with opposite conditions, so the job that holds the secrets stays as ADR-0007 made it. The draft upload is one script command that both call.
 - Ad hoc drafts are titled "YT Player X.Y (not notarised)" and their notes say how to open the app; the zip keeps its name, `YTPlayer-X.Y.zip`.

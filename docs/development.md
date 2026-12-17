@@ -156,17 +156,17 @@ git tag -a v1.2 -m "YT Player 1.2" && git push origin v1.2
 
 [`release.yml`](../.github/workflows/release.yml) reads the repository variable `RELEASE_SIGNING` (unset or `adhoc`: ad hoc; `developer-id`: Developer ID; anything else stops the run) and checks that the tag is `vX.Y` or `vX.Y.Z`, is on `main` and equals `MARKETING_VERSION`. A job without secrets runs the unit tests and `scripts/release.sh package` (ad hoc Release build, package pin checked, `CURRENT_PROJECT_VERSION` = commit count, zip). Then one of two jobs runs on a fresh machine.
 
-**Ad hoc (the default while there is no Developer ID).** No environment, no secrets, no approval. The job downloads the zip, runs `scripts/release.sh sign --adhoc` (re-sign ad hoc with hardened runtime and the same entitlements, check, zip, SHA-256) and `scripts/release.sh draft --adhoc`, which prints the SHA-256 in the log and puts the zip and its `.sha256` on a **draft** release titled "YT Player 1.2 (not notarised)", with notes on how to open the app. Pushing the tag is the only step before the draft; publishing it is yours.
+**Ad hoc (the default while there is no Developer ID).** No environment, no secrets, no approval. The job downloads the zip, runs `scripts/release.sh sign --adhoc` (re-sign ad hoc with hardened runtime and the same entitlements, check, zip, SHA-256) and `scripts/release.sh draft --adhoc`, which prints the SHA-256 in the log and puts the zip and its `.sha256` on a **draft** release titled "YT Player 1.2 (not notarised)", with notes on how to open the app. The tagged code runs with a write token as soon as the tag is pushed, so read the diff since the previous tag before tagging (`git diff <previous tag>..origin/main`; for the first release, everything on `main`), and check the draft before publishing. The job relies on the `v*` tag ruleset and immutable releases (One-time setup) and does not check them.
 
 **Developer ID (opt-in).** When the `release` environment and the secrets below exist: `gh variable set RELEASE_SIGNING --body developer-id` (turn it off with `gh variable delete RELEASE_SIGNING`). The build job then also stops unless the `release` environment is protected. After the owner approves the environment, the job imports the certificate into a temporary keychain, runs `scripts/release.sh sign --developer-id` (re-sign with a secure timestamp; notarise; staple; zip; SHA-256), deletes the keychain and runs `scripts/release.sh draft --developer-id` (draft titled "YT Player 1.2"). The package is kept for 30 days: approve within that time, otherwise tag a new version. A missing secret fails the job; it never falls back to ad hoc. When you switch, also reword "Install the app" in the README and record the change in an ADR.
 
-Before publishing (and, for Developer ID, before approving), read the whole diff since the previous tag (`git diff <previous tag>..<new tag>`; for the first release, everything on `main`). Check the draft (below), then `gh release edit v1.2 --draft=false`.
+For Developer ID, read the whole diff since the previous tag (`git diff <previous tag>..<new tag>`; for the first release, everything on `main`) before approving. In both modes, check the draft (below), then `gh release edit v1.2 --draft=false`.
 
 Re-running all jobs rebuilds and signs that rebuild; re-running only the failed second job signs the artifact of the latest attempt of `build`. Either way the draft's files are replaced. A draft made in the other mode is refused (its title differs): delete it with `gh release delete v1.2` and re-run. A published release is never changed: tag a new version.
 
 ### If a tag run fails
 
-While nothing is published, the tag can go: `gh release delete v1.2` (if a draft exists), `git push origin --delete v1.2`, `git tag -d v1.2`; fix it in a pull request and tag again from the new `main`. The tag ruleset lets admins delete `v*` tags, and immutable releases lock a tag only once its release is published. The tag name of a published release can never be used again, even after the release is deleted.
+While nothing is published, the tag can go: `gh release delete v1.2` (if a draft exists), `git push origin --delete v1.2`, `git tag -d v1.2`; fix it in a pull request and tag again from the new `main`. Do not re-run the old run once the tag exists again: it uses the old commit and would replace the new draft's files. The tag ruleset lets admins delete `v*` tags, and immutable releases lock a tag only once its release is published. The tag name of a published release can never be used again, even after the release is deleted.
 
 ### One-time setup
 
@@ -245,7 +245,7 @@ codesign --verify --deep --strict --verbose=2 YTPlayer.app
 codesign -dv --verbose=4 YTPlayer.app   # Identifier=pl.com.c1.ytplayer, Signature=adhoc, flags include runtime
 plutil -extract CFBundleURLTypes.0.CFBundleURLSchemes.0 raw YTPlayer.app/Contents/Info.plist   # aiytplayer
 plutil -extract CFBundleShortVersionString raw YTPlayer.app/Contents/Info.plist                 # 1.2
-spctl -a -vv -t exec YTPlayer.app      # rejected: expected for an ad hoc build
+spctl -a -vv -t exec YTPlayer.app      # rejected when Gatekeeper assessments are on (the default)
 ```
 
 To see what a user sees, download the zip through a browser into another macOS user account (so the built copy's queue and links stay out of it) and follow "Install the app" in the README. After publishing, `gh release verify v1.2` checks the release attestation (untried here).
