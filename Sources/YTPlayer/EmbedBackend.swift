@@ -9,7 +9,7 @@ final class EmbedBackend: NSObject, PlayerBackend, WKScriptMessageHandler, WKNav
     var onEvent: (@MainActor (PlayerEvent) -> Void)?
     var view: NSView { webView }
     private let webView: WKWebView
-    private let origin = "https://" + (Bundle.main.bundleIdentifier ?? "local.yt-player.YTPlayer").lowercased()
+    private let origin = "https://" + (Bundle.main.bundleIdentifier ?? "ytplayer").lowercased()
     /// The IFrame API may answer `getVolume()` with the old level right after `setVolume`, so a carried level wins over the one `ready` reports.
     private var carriedVolume: Double?
     private var iframeFact: (iframe: Bool, controls: String)?
