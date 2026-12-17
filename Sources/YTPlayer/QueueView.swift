@@ -7,6 +7,7 @@ struct QueueView: View {
 
     /// The width inside the padding from which the lists sit side by side; each column then keeps about 224 pt.
     static let twoColumnMinWidth: CGFloat = 460
+    static let closeWidth: CGFloat = 20
 
     @Environment(PlayerModel.self) private var model
     let placement: Placement
@@ -30,7 +31,7 @@ struct QueueView: View {
                     .keyboardShortcut(.return, modifiers: .command)
             }
             .frame(maxWidth: 560)
-            .padding(.trailing, placement == .panel ? 26 : 0)
+            .padding(.trailing, placement == .panel ? Self.closeWidth + 6 : 0)
             Text(parseError ?? error ?? " ")
                 .font(.caption)
                 .foregroundStyle(.red)
@@ -60,9 +61,9 @@ struct QueueView: View {
         .overlay(alignment: .topTrailing) {
             if placement == .panel {
                 // The hidden field gives the X the URL row's height, so both share a centre line.
-                TextField("", text: .constant("")).textFieldStyle(.roundedBorder).hidden().frame(width: 20)
+                TextField("", text: .constant("")).textFieldStyle(.roundedBorder).hidden().frame(width: Self.closeWidth)
                     .overlay {
-                        Button { model.panelOpen = false } label: { Image(systemName: "xmark").frame(width: 20) }
+                        Button { model.panelOpen = false } label: { Image(systemName: "xmark").frame(width: Self.closeWidth) }
                             .buttonStyle(.borderless)
                             .accessibilityLabel("Close")
                             .keyboardShortcut(model.clipboardOffer == nil ? .cancelAction : nil)
