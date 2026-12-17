@@ -307,6 +307,11 @@ final class RangeLoader: NSObject, AVAssetResourceLoaderDelegate {
         kept += Int64(body.count) - Int64(cache.updateValue(body, forKey: start)?.count ?? 0)
         let scanning = scan?.state == .scanning
         scan?.feed(body, at: start)
+        // A chunk the scan ignored while it was too far ahead stays cached; walk it once the frontier reaches it.
+        while let frontier = scanFrontier(), let held = cache[frontier] {
+            scan?.feed(held, at: frontier)
+            if scan?.frontier == frontier { break }
+        }
         if scanning, scan?.state == .failed, let total {
             Log.event("music boxes unreadable size=\(total)")
             // Such a track is kept whole, as before ADR-0008, which the 128 MiB cap allows only up to there.
