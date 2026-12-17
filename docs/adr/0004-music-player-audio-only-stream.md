@@ -36,3 +36,7 @@ The first point of the Decision says the library downloads YouTube's player scri
 ## Second correction (2026-12-16)
 
 The Decision says the view runs the FFT on the newest samples once per frame. The newest samples are decoded about 0.3 to 0.4 s ahead of the player's clock (measured on a local file: the median lead was 336 ms), so the bars led the sound. The tap now records each slice's position in the track (`SampleTimeline`), and the view analyses the samples around the item's timebase time, aimed at the frame's display time. No sound is drawn while the player is paused, or after a seek until the tap has delivered audio for the new position. Delay added by the output device (a receiver behind S/PDIF, say) is not visible to the app and is not corrected. The removal list gains `SampleTimeline` and its test, which `project.yml` lists as a test source. The tap never blocks, so it drops a slice when it finds the view reading; the gap is filled with silence and the bars dip briefly instead of falling until the next run.
+
+## Third correction (2026-12-17)
+
+The third point of the Decision (the whole track kept in memory, every chunk until teardown, a track over 128 MiB refused) and, in the Consequences, the 60-second load timeout, the claim that the player never touches the network once loaded, and the memory bound no longer hold for tracks over 128 MiB: see ADR-0008. The real streams do have an index, one `sidx` with one reference per fragment, and AVPlayer still walks every fragment before it is ready.

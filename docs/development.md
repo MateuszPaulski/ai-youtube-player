@@ -30,7 +30,7 @@ xcodegen generate
 xcodebuild -project YTPlayer.xcodeproj -scheme YTPlayerTests -destination 'platform=macOS,arch=arm64' -derivedDataPath build test
 ```
 
-The unit tests cover the pure parts: the URL parser, agent links, the queue, its next-row and auto-advance rules, History, the saved-lists file and its checks, title parsing, drag decisions, clipboard decisions, key commands, control-bar visibility, player kinds, playback rules, time formatting, stream-address helpers, byte ranges and the spectrum.
+The unit tests cover the pure parts: the URL parser, agent links, the queue, its next-row and auto-advance rules, History, the saved-lists file and its checks, title parsing, drag decisions, clipboard decisions, key commands, control-bar visibility, player kinds, playback rules, time formatting, stream-address helpers, byte ranges and chunk dropping, the box scan, fetch recovery and the spectrum.
 
 ## Launch arguments
 
@@ -97,13 +97,13 @@ The run reads the audio-only stream instead and logs, in place of the `embed con
 load id=… start=… player=music
 extract took=…s source=itag140
 state=BUFFERING
-music ready after=…s fetched=…/…MB chunks=… slowest=…s first=206 redirected=… open=…
+music ready after=…s fetched=…/…MB chunks=… slowest=…s first=206 redirected=… open=… budget=128MiB scan=… pinned=…MB kept=…MB dropped=… refetched=… ahead=… retries=… refreshed=…
 ready
 state=PLAYING
-music source=itag140 duration=… avDuration=… clock=1.00x rate=44100 taps=… peak=… bar=… bars=28 tallest=… time=…
+music source=itag140 duration=… avDuration=… clock=1.00x rate=44100 taps=… peak=… bar=… bars=28 tallest=… time=… fetched=… … refreshed=…
 ```
 
-It fails unless audio samples reached the tap (`taps`) and the audio at the playhead was drawn (`peak`), the bars were drawn above their 2 pt baseline (`tallest`, in points, from one frame of the same render step the display link runs), the player is playing and its clock runs at about real time. `chunks` in the `music ready` line counts the HTTP requests, each a 1 MiB range of the file (the whole track is downloaded: three chunks at a time in the background, plus any chunk the player is waiting for), and `open` the reads AVPlayer made to the end of the file. `avDuration` is what AVPlayer reports, `duration` what the app uses. Like a native run, it reads from YouTube, so keep such runs few.
+It fails unless audio samples reached the tap (`taps`) and the audio at the playhead was drawn (`peak`), the bars were drawn above their 2 pt baseline (`tallest`, in points, from one frame of the same render step the display link runs), the player is playing and its clock runs at about real time. `chunks` counts the HTTP requests, each a 1 MiB range of the file: the whole track is downloaded once before it plays, three chunks at a time plus any chunk the player is waiting for; `open` counts the reads AVPlayer made to the end of the file. A track within `budget` (128 MiB, about 2 hours) is kept whole and shows `scan=off`. A longer one shows `scan=done`, keeps its box headers (`pinned`) and at most `budget` of audio (`kept`); `dropped` counts chunks let go, `refetched` dropped chunks read again, `ahead` of those the ones fetched before a read asked for them, `retries` failed re-fetches tried again, `refreshed` stream addresses read again after a 403 (ADR-0008). `scan=failed` is a file whose boxes could not be read: kept whole, or refused over 128 MiB. The `music source=` line repeats the loader's fields at the end of the run. The load watchdog fails after 20 s with no progress (the address read, or a chunk arriving). `avDuration` is what AVPlayer reports, `duration` what the app uses. Like a native run, it reads from YouTube, so keep such runs few.
 
 </details>
 
@@ -111,14 +111,22 @@ It fails unless audio samples reached the tap (`taps`) and the audio at the play
 
 `-musicSource http://127.0.0.1:<port>/<file>?dur=<seconds>` (smoke runs only; the host must be `127.0.0.1` or `localhost`) plays a local file instead and never reads YouTube. It prints `extract skipped: -musicSource` and `source=local`, and anything else fails the run at once. `-url` is still needed but is not fetched.
 
-`scripts/range-server.py` serves the file on `127.0.0.1` and answers Range requests, which `python3 -m http.server` does not. Its other options are `--redirect-first`, `--redirect-to URL`, `--status-after N CODE`, `--bounded-rate` and `--open-rate`. It logs every request to stderr.
+`scripts/range-server.py` serves the file on `127.0.0.1` and answers Range requests, which `python3 -m http.server` does not. Its other options are `--redirect-first`, `--redirect-to URL`, `--status-after N CODE`, `--status-for K`, `--pad-free MIB`, `--hold N SECONDS`, `--bounded-rate` and `--open-rate`. It logs every request to stderr.
 
 ```sh
-ffmpeg -f lavfi -i "sine=frequency=1100:sample_rate=44100:duration=600" -c:a aac -b:a 128k -movflags +dash+global_sidx tone.m4a
+ffmpeg -f lavfi -i "sine=frequency=1100:sample_rate=44100:duration=600" -c:a aac -b:a 128k -movflags +dash+global_sidx+skip_trailer -frag_duration 10000000 tone.m4a
 python3 -I scripts/range-server.py --file tone.m4a --port 8765
 ```
 
-This file has an index, so AVPlayer is ready after two reads. The real streams have none, and AVPlayer reads them whole first; `-movflags +frag_keyframe+empty_moov+default_base_moof -frag_duration 5000000` (in place of `+dash+global_sidx`) reproduces that. `*.m4a` files are ignored by git.
+This file has the real streams' layout: one `sidx` after `moov` and a `moof`/`mdat` pair every 10 seconds, and AVPlayer walks every fragment before it is ready, as with the real streams. Without `-frag_duration` the file is one fragment and AVPlayer is ready after two reads; `-movflags +frag_keyframe+empty_moov+default_base_moof -frag_duration 10000000` makes fragments without an index, which the loader reads the same way. `*.m4a` files are ignored by git.
+
+`-musicBudget <MiB>` (smoke runs only; a whole number from 1 to 128) keeps that much audio instead of 128 MiB, so a short file is handled as a long track: headers kept, chunks dropped and fetched again. With the server above and `tone.m4a` (10 chunks):
+
+```sh
+YTPlayer.app/Contents/MacOS/YTPlayer -url "https://youtu.be/aqz-KE-bpKQ?t=300" -player music -musicSource "http://127.0.0.1:8765/tone.m4a?dur=600" -musicBudget 2 -smokeTest YES
+```
+
+It logs `music ready … budget=2MiB scan=done pinned=0.11MB kept=2.1MB dropped=8 refetched=1`, then `refetched=2 ahead=1` on the `music source=` line and `smoke ok`; the server sees 12 requests, the last two the chunk that holds the start position and the one after it. With the server started as `--status-after 10 403 --status-for 1` the first re-fetch is refused: `music range retry status=403 …`, `music address refreshed`, `retries=1 refreshed=1`, `smoke ok`; with `--status-for 2` the fresh address is refused too and the run fails with `failed: YouTube refused the stream; try again.`. `--status-after 10 503 --status-for 2` gives two retries a second apart and `smoke ok`; with `--status-after 10 503` alone the run fails after the third retry. `--pad-free 17` checks the fallback (`music boxes unreadable`, `scan=failed`, the file kept whole); `--pad-free 130` the refusal over 128 MiB, `--pad-free 1100` the one over 1 GiB. `--hold 10 2` makes request 11 wait 2 seconds and the run still ends in `smoke ok`, so AVPlayer waits for a pending read; with `--hold 10 10` the clock stands still too long for the run's rate check, which fails. `--bounded-rate 1000` stalls the load, and the run ends in `watchdog` after 20 seconds.
 
 `-openURL <aiytplayer://…>` (smoke runs only) runs a link through the same parser and model path as a link from another app, so a run checks the advance: an `add` link queues one item. With an 8-second tone (`duration=8` in the ffmpeg line above) served on port 8765, both videos play that one file:
 
