@@ -25,6 +25,8 @@ final class RangeLoader: NSObject, AVAssetResourceLoaderDelegate {
     private var tasks: [ObjectIdentifier: Task<Void, Never>] = [:]
     /// The chunk start each live loading request is waiting for; a re-fetch that gives up reports only if one waits for it.
     private var waiting: [ObjectIdentifier: Int64] = [:]
+    /// How many download workers wait for each chunk start; they count as waiting too.
+    private var downloadWaits: [Int64: Int] = [:]
     /// In-flight fetches by chunk start. They outlive the loading request that started them, which may be cancelled while another one waits on the same chunk.
     private var fetches: [Int64: Task<Data?, Never>] = [:]
     private var cache: [Int64: Data] = [:]
@@ -189,6 +191,15 @@ final class RangeLoader: NSObject, AVAssetResourceLoaderDelegate {
         downloads = (0..<Self.parallelFetches).map { _ in Task { await download() } }
     }
 
+    private func downloadChunk(_ range: ClosedRange<Int64>) async -> Data? {
+        downloadWaits[range.lowerBound, default: 0] += 1
+        defer {
+            downloadWaits[range.lowerBound, default: 1] -= 1
+            if downloadWaits[range.lowerBound] == 0 { downloadWaits[range.lowerBound] = nil }
+        }
+        return await chunk(range)
+    }
+
     private func scanFrontier() -> Int64? { scan?.state == .scanning ? scan?.frontier : nil }
 
     /// A refused chunk is logged by `fetch`; it ends this worker and, as the list empties, the others.
@@ -198,13 +209,13 @@ final class RangeLoader: NSObject, AVAssetResourceLoaderDelegate {
             if cache[range.lowerBound] != nil || fetches[range.lowerBound] != nil || dropped.contains(range.lowerBound) { continue }
             // The scan holds the pieces past its frontier, which `kept` does not count: a late chunk must not let the download run on without bound.
             while let frontier = scanFrontier(), range.lowerBound - frontier > Self.scanLead {
-                guard let behind = ByteRange.chunk(containing: frontier, total: total), await chunk(behind) != nil else {
+                guard let behind = ByteRange.chunk(containing: frontier, total: total), await downloadChunk(behind) != nil else {
                     pending = []
                     return
                 }
                 if scanFrontier() == frontier { break }
             }
-            if await chunk(range) == nil {
+            if await downloadChunk(range) == nil {
                 pending = []
                 return
             }
@@ -234,7 +245,7 @@ final class RangeLoader: NSObject, AVAssetResourceLoaderDelegate {
             let recovery = again ? PlaybackRules.fetchRecovery(status: status, failures: failures, staleAddress: generation != addressGeneration, sinceRefresh: lastRefresh.map { $0.duration(to: .now) }) : .fail
             guard recovery != .fail else {
                 // A give-up says nothing when it is a look-ahead's or no live read waits for the chunk: the chunk stays dropped and a later read fetches it again.
-                if !(again && (lookAhead.contains(range.lowerBound) || !waiting.values.contains(range.lowerBound))) {
+                if !(again && (lookAhead.contains(range.lowerBound) || !(waiting.values.contains(range.lowerBound) || downloadWaits[range.lowerBound] != nil))) {
                     refuse(status, at: range.lowerBound)
                     // The text a failure of that kind shows before ready; `MusicBackend.relay` swaps in the 403 message.
                     if again { report(refusedStatus ?? 0 == 0 ? PlaybackRules.playbackMessage(domain: NSURLErrorDomain, code: URLError.networkConnectionLost.rawValue, httpStatus: nil) : PlaybackRules.playbackMessage(domain: "AVFoundationErrorDomain", code: -11800, httpStatus: refusedStatus)) }
