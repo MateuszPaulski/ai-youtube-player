@@ -39,4 +39,4 @@ The Decision says the view runs the FFT on the newest samples once per frame. Th
 
 ## Third correction (2026-12-17)
 
-The third point of the Decision (the whole track kept in memory, every chunk until teardown, a track over 128 MiB refused) and, in the Consequences, the 60-second load timeout, the claim that the player never touches the network once loaded, and the memory bound no longer hold for tracks over 128 MiB: see ADR-0008. The real streams do have an index, one `sidx` with one reference per fragment, and AVPlayer still walks every fragment before it is ready.
+The third point of the Decision (the whole track kept in memory, every chunk until teardown, a track over 128 MiB refused) and, in the Consequences, the 60-second load timeout, the claim that the player never touches the network once loaded, and the memory bound no longer hold for tracks over 128 MiB: see ADR-0011. The real streams do have an index, one `sidx` with one reference per fragment, and AVPlayer still walks every fragment before it is ready.

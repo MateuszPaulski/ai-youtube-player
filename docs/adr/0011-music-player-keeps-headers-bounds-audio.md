@@ -1,4 +1,4 @@
-# ADR-0008 — Music player: box headers kept and audio bounded in memory, the network read during playback
+# ADR-0011 — Music player: box headers kept and audio bounded in memory, the network read during playback
 
 Date: 2026-12-17
 Status: proposed

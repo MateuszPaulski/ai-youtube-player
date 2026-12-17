@@ -1,6 +1,6 @@
 import Foundation
 
-/// Walks an MP4 file's top-level boxes as its bytes arrive and keeps for good every box but `mdat`, plus each `mdat` header: all AVPlayer reads before it is ready. Pieces may come in any order; the walk advances over contiguous bytes only. See ADR-0008.
+/// Walks an MP4 file's top-level boxes as its bytes arrive and keeps for good every box but `mdat`, plus each `mdat` header: all AVPlayer reads before it is ready. Pieces may come in any order; the walk advances over contiguous bytes only. See ADR-0011.
 struct BoxScan {
     enum State: Equatable { case scanning, done, failed }
     /// Measured on a real 3-hour stream: 1.96 MiB in 1,094 runs; 12 hours is about 8 MiB in 4,400.

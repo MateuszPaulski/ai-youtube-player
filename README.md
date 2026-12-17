@@ -11,7 +11,7 @@ A small macOS app that plays YouTube videos in a bare window, with a queue that 
 - Paste a YouTube link or a video id to play it.
 - Queue with Play, Add to Queue, Next and Clear; the next unplayed video starts when one ends; played rows stay in the queue, dimmed, and the queue is still there after you quit and reopen the app.
 - History list next to the queue with every video you started, kept between launches like the queue, and its own Clear.
-- Three players you can switch between: YouTube's embed (the default), a native player, and a music player with a live spectrum. The native and music players show the title of what is playing.
+- Three players you can switch between: YouTube's embed (the default), a native player, and a music player with a live spectrum. Every player shows the title of what is playing.
 - Clipboard offer (Watch Clipboard, on by default): copy a YouTube link and the app offers to play it or queue it.
 - Menu-bar icon with the same options as the menus.
 - Control from AI agents and scripts through `aiytplayer://` links; a ready-made agent skill is included.
@@ -19,7 +19,16 @@ A small macOS app that plays YouTube videos in a bare window, with a queue that 
 
 ## Install the app
 
-To build it you need a Mac with Apple silicon, Xcode 27 and [XcodeGen](https://github.com/yonaskolb/XcodeGen) (`brew install xcodegen`). The built app runs on macOS 14 or later. The first build needs network access to fetch one package.
+For a Mac with Apple silicon and macOS 14 or later:
+
+1. Download `YTPlayer-<version>.zip` from [Releases](https://github.com/MateuszPaulski/ai-youtube-player/releases) and unzip it.
+2. In the Finder, drag `YTPlayer.app` to Applications before you open it the first time.
+3. Open it. macOS refuses, because the app is signed ad hoc and not notarised: Apple has not checked it, and an ad hoc signature names no publisher. Close the alert without moving the app to the Trash.
+4. Within the hour, open System Settings, Privacy & Security, scroll to Security, click Open Anyway and confirm with your login password. Control-click and Open no longer does this since macOS 15.
+
+macOS then opens that copy without asking; a newer version you download may ask again.
+
+Or build it yourself: you need Xcode 27 and [XcodeGen](https://github.com/yonaskolb/XcodeGen) (`brew install xcodegen`); the first build needs network access to fetch one package.
 
 ```sh
 git clone https://github.com/MateuszPaulski/ai-youtube-player.git
@@ -28,11 +37,11 @@ scripts/build-app.sh   # prints the path of the built YTPlayer.app
 open build/Build/Products/Release/YTPlayer.app
 ```
 
-There is no notarised download. The app is signed ad hoc and is meant to be built and run on your own Mac.
+Builds from source are signed ad hoc as well. A built copy and a downloaded copy share the same queue and the same `aiytplayer://` links, so keep only one of them.
 
 ## Install the agent skill
 
-The app does no searching. Your agent finds the videos with its own tools and hands their ids to the app; the skill ([`SKILL.md`](plugin/skills/ai-youtube-player/SKILL.md)) tells it how. The app itself is built and installed separately (see above). In Claude Code:
+The app does no searching. Your agent finds the videos with its own tools and hands their ids to the app; the skill ([`SKILL.md`](plugin/skills/ai-youtube-player/SKILL.md)) tells it how. The app itself is installed separately (see above). In Claude Code:
 
 ```
 /plugin marketplace add MateuszPaulski/ai-youtube-player
@@ -54,7 +63,7 @@ open -g 'aiytplayer://play?url=ID1&url=ID2'   # play the first, queue the rest
 
 ## More
 
-The native and music players fetch streams directly, which goes against YouTube's Terms of Service and can break whenever YouTube changes; you are responsible for how you use them. The embed, the default, uses YouTube's official player, keeps YouTube's ads and cannot play videos whose owners disabled embedding.
+The native and music players fetch streams directly, which goes against YouTube's Terms of Service and can break whenever YouTube changes; you are responsible for how you use them. The embed, the default, uses YouTube's official player, keeps YouTube's ads and cannot play videos whose owners disabled embedding. It hides YouTube's title bar and the "More videos" button, "Watch on YouTube" logo and share button along the bottom, a change to YouTube's own player UI ([ADR-0010](docs/adr/0010-hide-embed-chrome.md)).
 
 No telemetry. The title of each queued or started video is looked up at `youtube.com/oembed`; the clipboard text is looked at only after the clipboard changes; while links are allowed, any app on your Mac, or a web page your browser lets open the link, can add or play videos. The queue and History are kept in a file in the app's container until you clear them. Building, testing and the rules for test builds are in [docs/development.md](docs/development.md); decisions are in [ADR.md](ADR.md).
 

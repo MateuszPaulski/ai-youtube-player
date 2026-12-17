@@ -1,6 +1,6 @@
 @preconcurrency import AVFoundation
 
-/// Serves AVPlayer's reads of one audio file from memory. The whole file is downloaded once, in 1 MiB ranges: three at a time in the background, plus any chunk a read is waiting for. A track over the budget keeps its box headers for good and only the audio chunks nearest the last read; a dropped chunk is fetched again when read (ADR-0008). Nothing is written to disk.
+/// Serves AVPlayer's reads of one audio file from memory. The whole file is downloaded once, in 1 MiB ranges: three at a time in the background, plus any chunk a read is waiting for. A track over the budget keeps its box headers for good and only the audio chunks nearest the last read; a dropped chunk is fetched again when read (ADR-0011). Nothing is written to disk.
 @MainActor
 final class RangeLoader: NSObject, AVAssetResourceLoaderDelegate {
     static let tooLongMessage = "This track is too long for the music player (over about 18 hours)."
@@ -224,7 +224,7 @@ final class RangeLoader: NSObject, AVAssetResourceLoaderDelegate {
         }
     }
 
-    /// A chunk's first fetch fails at once, as before ADR-0008; a re-fetch of a dropped one, made during playback, is tried again as `PlaybackRules.fetchRecovery` says.
+    /// A chunk's first fetch fails at once, as before ADR-0011; a re-fetch of a dropped one, made during playback, is tried again as `PlaybackRules.fetchRecovery` says.
     private func fetch(_ range: ClosedRange<Int64>) async -> Data? {
         defer {
             fetches[range.lowerBound] = nil
@@ -330,7 +330,7 @@ final class RangeLoader: NSObject, AVAssetResourceLoaderDelegate {
         }
         if scanning, scan?.state == .failed, let total {
             Log.event("music boxes unreadable size=\(total)")
-            // Such a track is kept whole, as before ADR-0008, which the 128 MiB cap allows only up to there.
+            // Such a track is kept whole, as before ADR-0011, which the 128 MiB cap allows only up to there.
             if total > ByteRange.memoryBudget {
                 refusal = Self.unreadableMessage
                 pending = []
