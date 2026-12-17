@@ -107,10 +107,10 @@ adhoc_notes() {
 **Not notarised.** This build is signed ad hoc, not with a Developer ID: Apple has not checked it, and macOS blocks it the first time. For Macs with Apple silicon and macOS 14 or later.
 
 1. Unzip $zip_name and drag YTPlayer.app to Applications in the Finder.
-2. Open it. macOS refuses: click Done, not Move to Trash.
+2. Open it. macOS refuses: close the alert without moving the app to the Trash.
 3. Within the hour, open System Settings, Privacy & Security, click Open Anyway under Security and confirm with your login password.
 
-\`shasum -a 256 -c $zip_name.sha256\` shows that the file matches this release. It does not say what the code does.
+\`shasum -a 256 -c $zip_name.sha256\` shows that the download is intact. The checksum comes from this same page, so it says nothing about who built the file or what the code does.
 EOF
 }
 
@@ -125,15 +125,23 @@ draft() {
   [ -f "$zip.sha256" ] || fail "$zip.sha256 is missing; run sign first"
   # In the run log, so a download can be checked against something other than the draft itself.
   cat "$zip.sha256"
-  if found=$(gh release view "$tag" --json isDraft,name --jq '"\(.isDraft) \(.name)"' 2>/dev/null); then
+  errs=$(mktemp)
+  trap 'rm -f "$errs"' EXIT
+  status=0
+  found=$(gh release view "$tag" --json isDraft,name --jq '"\(.isDraft) \(.name)"' 2>"$errs") || status=$?
+  if [ "$status" = 0 ]; then
     [ "${found%% *}" = true ] || fail "$tag is already published; tag a new version"
     # The title names the mode; a draft from the other mode would keep the wrong notes.
     [ "${found#* }" = "$title" ] || fail "the draft of $tag is titled \"${found#* }\", not \"$title\"; delete it (gh release delete $tag) and re-run"
     gh release upload "$tag" "$zip" "$zip.sha256" --clobber
-  elif [ "$1" = --adhoc ]; then
-    gh release create "$tag" "$zip" "$zip.sha256" --draft --verify-tag --title "$title" --notes "$(adhoc_notes)" --generate-notes
   else
-    gh release create "$tag" "$zip" "$zip.sha256" --draft --verify-tag --title "$title" --generate-notes
+    # Only gh's own "not found" means there is no release yet; a network or auth failure must not create a second draft.
+    grep -qx 'release not found' "$errs" || fail "gh release view $tag failed: $(cat "$errs")"
+    if [ "$1" = --adhoc ]; then
+      gh release create "$tag" "$zip" "$zip.sha256" --draft --verify-tag --title "$title" --notes "$(adhoc_notes)" --generate-notes
+    else
+      gh release create "$tag" "$zip" "$zip.sha256" --draft --verify-tag --title "$title" --generate-notes
+    fi
   fi
 }
 
