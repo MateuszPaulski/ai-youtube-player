@@ -19,12 +19,6 @@ struct QueueView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 6) {
-                if placement == .panel {
-                    Button { model.panelOpen = false } label: { Image(systemName: "chevron.backward").frame(width: 20) }
-                        .buttonStyle(.borderless)
-                        .accessibilityLabel("Back to Video")
-                        .keyboardShortcut(model.clipboardOffer == nil ? .cancelAction : nil)
-                }
                 TextField("Paste YouTube URL", text: $text)
                     .textFieldStyle(.roundedBorder)
                     .focused($focused)
@@ -36,6 +30,7 @@ struct QueueView: View {
                     .keyboardShortcut(.return, modifiers: .command)
             }
             .frame(maxWidth: 560)
+            .padding(.trailing, placement == .panel ? 26 : 0)
             Text(parseError ?? error ?? " ")
                 .font(.caption)
                 .foregroundStyle(.red)
@@ -62,6 +57,15 @@ struct QueueView: View {
         }
         .padding(12)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: hasRows ? .top : .center)
+        .overlay(alignment: .topTrailing) {
+            if placement == .panel {
+                Button { model.panelOpen = false } label: { Image(systemName: "xmark").frame(width: 20) }
+                    .buttonStyle(.borderless)
+                    .accessibilityLabel("Close")
+                    .keyboardShortcut(model.clipboardOffer == nil ? .cancelAction : nil)
+                    .padding(12)
+            }
+        }
         .background { if placement == .panel { Rectangle().fill(.regularMaterial).ignoresSafeArea() } }
         .contentShape(Rectangle())
         .onAppear { focused = true }
