@@ -135,7 +135,7 @@ YTPlayer.app/Contents/MacOS/YTPlayer -url "https://youtu.be/aqz-KE-bpKQ" -player
 YTPlayer.app/Contents/MacOS/YTPlayer -url "https://youtu.be/M7lc1UVf-VE" -player music -musicSource "http://127.0.0.1:8765/tone8.m4a?dur=8" -store rt-a -smokeTest YES
 ```
 
-The first run ends with `store saved queue=1 played=1 history=2`; the second starts with `store loaded queue=1 played=1 history=2 dropped=0`, logs one `load` and ends with `store saved queue=1 played=1 history=3`. `-smokeTitle <text>` (smoke runs only) gives the first video a title, so a run checks the label's placement: every player draws it, the embed too.
+The first run ends with `store saved queue=1 played=1 history=2`; the second starts with `store loaded queue=1 played=1 history=2 dropped=0`, logs one `load` and ends with `store saved queue=1 played=1 history=3`. `-smokeTitle <text>` (smoke runs only) gives the first video a title, so a run checks the label's placement in every player.
 
 ## Package pin
 

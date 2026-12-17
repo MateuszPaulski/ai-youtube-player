@@ -19,7 +19,7 @@ A `WKUserScript` is injected into every frame of the web view (`forMainFrameOnly
 
 The `player` script-message handler is registered in the page world, so it is reachable from page script in every frame, YouTube's and any ad frame included. The content world does not protect it. The only barrier is the main-frame guard in `userContentController(_:didReceive:)`, which ignores every message that does not come from the main frame, together with the navigation policy that keeps the main frame on the app's own page.
 
-The app's own title label, which the native and music players already drew, is now drawn for the embed too, so `PlayerKind.showsTitle` is gone. Its text comes from the History row that the oEmbed lookup fills, the same for every player; nothing about it depends on the embed.
+The app's own title label, which the native and music players already drew, is now drawn for the embed too, so `PlayerKind.showsTitle` is gone. Its text comes from the History row that the oEmbed lookup fills, the same for every player.
 
 The selectors were read from the live embed DOM (the current "modern" player with `ytm*` and `ytSpec*` classes), not taken from older player builds.
 

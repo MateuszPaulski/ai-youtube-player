@@ -11,7 +11,7 @@ A small macOS app that plays YouTube videos in a bare window, with a queue that 
 - Paste a YouTube link or a video id to play it.
 - Queue with Play, Add to Queue, Next and Clear; the next unplayed video starts when one ends; played rows stay in the queue, dimmed, and the queue is still there after you quit and reopen the app.
 - History list next to the queue with every video you started, kept between launches like the queue, and its own Clear.
-- Three players you can switch between: YouTube's embed (the default), a native player, and a music player with a live spectrum. Every player shows the title of what is playing in the app's own label; the embed hides YouTube's own title bar for it.
+- Three players you can switch between: YouTube's embed (the default), a native player, and a music player with a live spectrum. Every player shows the title of what is playing.
 - Clipboard offer (Watch Clipboard, on by default): copy a YouTube link and the app offers to play it or queue it.
 - Menu-bar icon with the same options as the menus.
 - Control from AI agents and scripts through `aiytplayer://` links; a ready-made agent skill is included.
@@ -54,7 +54,7 @@ open -g 'aiytplayer://play?url=ID1&url=ID2'   # play the first, queue the rest
 
 ## More
 
-The native and music players fetch streams directly, which goes against YouTube's Terms of Service and can break whenever YouTube changes; you are responsible for how you use them. The embed, the default, uses YouTube's official player, keeps YouTube's ads but hides the "More videos" button, the "Watch on YouTube" logo and the share button along the bottom of the video and its title bar (a change to YouTube's own player UI, [ADR-0010](docs/adr/0010-hide-embed-chrome.md)) and cannot play videos whose owners disabled embedding.
+The native and music players fetch streams directly, which goes against YouTube's Terms of Service and can break whenever YouTube changes; you are responsible for how you use them. The embed, the default, uses YouTube's official player, keeps YouTube's ads and cannot play videos whose owners disabled embedding. It hides YouTube's title bar and the "More videos" button, "Watch on YouTube" logo and share button along the bottom, a change to YouTube's own player UI ([ADR-0010](docs/adr/0010-hide-embed-chrome.md)).
 
 No telemetry. The title of each queued or started video is looked up at `youtube.com/oembed`; the clipboard text is looked at only after the clipboard changes; while links are allowed, any app on your Mac, or a web page your browser lets open the link, can add or play videos. The queue and History are kept in a file in the app's container until you clear them. Building, testing and the rules for test builds are in [docs/development.md](docs/development.md); decisions are in [ADR.md](ADR.md).
 
