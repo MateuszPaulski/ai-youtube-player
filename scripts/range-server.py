@@ -111,6 +111,8 @@ def main():
     parser.add_argument("--pad-free", type=int, default=0, metavar="MIB", help="serve the file followed by a free box of MIB MiB (under 4096), made up on the fly")
     parser.add_argument("--hold", nargs=2, type=int, metavar=("N", "SECONDS"), help="request N+1 waits SECONDS before it is answered")
     args = parser.parse_args()
+    if not 0 <= args.pad_free < 4096:
+        parser.error("--pad-free must be from 0 to 4095 MiB")
     pad = args.pad_free << 20
     with open(args.file, "rb") as f:
         data = f.read()
