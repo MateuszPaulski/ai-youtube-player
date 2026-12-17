@@ -59,10 +59,14 @@ struct QueueView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: hasRows ? .top : .center)
         .overlay(alignment: .topTrailing) {
             if placement == .panel {
-                Button { model.panelOpen = false } label: { Image(systemName: "xmark").frame(width: 20) }
-                    .buttonStyle(.borderless)
-                    .accessibilityLabel("Close")
-                    .keyboardShortcut(model.clipboardOffer == nil ? .cancelAction : nil)
+                // The hidden field gives the X the URL row's height, so both share a centre line.
+                TextField("", text: .constant("")).textFieldStyle(.roundedBorder).hidden().frame(width: 20)
+                    .overlay {
+                        Button { model.panelOpen = false } label: { Image(systemName: "xmark").frame(width: 20) }
+                            .buttonStyle(.borderless)
+                            .accessibilityLabel("Close")
+                            .keyboardShortcut(model.clipboardOffer == nil ? .cancelAction : nil)
+                    }
                     .padding(12)
             }
         }
