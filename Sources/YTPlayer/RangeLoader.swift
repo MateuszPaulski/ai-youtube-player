@@ -35,6 +35,9 @@ final class RangeLoader: NSObject, AVAssetResourceLoaderDelegate {
     private var drops = 0
     private var refetches = 0
     var onProgress: (@MainActor () -> Void)?
+    /// Called once with `refusalMessage`: AVPlayer does not fail on a refused read once it is ready, it plays on in silence, so the backend has to say so.
+    var onRefusal: (@MainActor (String) -> Void)?
+    private var reported = false
     /// Reads a fresh address for the stream after a 403; for `-musicSource` it is the same URL.
     private let refresh: @MainActor () async -> URL?
     private var refreshing: Task<URL?, Never>?
@@ -218,6 +221,7 @@ final class RangeLoader: NSObject, AVAssetResourceLoaderDelegate {
         guard !ByteRange.isTooLong(total: reply.total) else {
             Log.event("music track too long size=\(reply.total)")
             refusal = Self.tooLongMessage
+            reportRefusal()
             return (nil, 0)
         }
         if total == nil {
@@ -256,6 +260,7 @@ final class RangeLoader: NSObject, AVAssetResourceLoaderDelegate {
             if total > ByteRange.memoryBudget {
                 refusal = Self.unreadableMessage
                 pending = []
+                reportRefusal()
             }
         }
         evict()
@@ -274,6 +279,13 @@ final class RangeLoader: NSObject, AVAssetResourceLoaderDelegate {
     private func refuse(_ status: Int, at offset: Int64) {
         if refusedStatus == nil { Log.event("music range status=\(status) offset=\(offset)") }
         if refusedStatus ?? 0 == 0 { refusedStatus = status }
+        reportRefusal()
+    }
+
+    private func reportRefusal() {
+        guard !reported, let message = refusalMessage else { return }
+        reported = true
+        onRefusal?(message)
     }
 }
 

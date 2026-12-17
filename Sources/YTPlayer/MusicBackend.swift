@@ -71,6 +71,7 @@ final class MusicBackend: PlayerBackend {
             return try? await StreamExtractor.extract(id: id, audioOnly: true).url
         }
         loader.onProgress = { [weak self] in self?.relay(.progress) }
+        loader.onRefusal = { [weak self] in self?.relay(.failed($0)) }
         self.loader = loader
         loadStarted = .now
         relay(.progress)
