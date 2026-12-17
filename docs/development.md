@@ -155,7 +155,7 @@ git tag -a v1.2 -m "YT Player 1.2" && git push origin v1.2
 
 [`release.yml`](../.github/workflows/release.yml) checks that the tag is `vX.Y` or `vX.Y.Z`, is on `main` and equals `MARKETING_VERSION`, and that the `release` environment is protected (below). A job without secrets runs the unit tests and `scripts/release.sh package` (ad hoc Release build, package pin checked, `CURRENT_PROJECT_VERSION` = commit count, zip). After the owner approves the `release` environment, a second job on a fresh machine imports the certificate into a temporary keychain, runs `scripts/release.sh sign --developer-id` (re-sign with hardened runtime, a secure timestamp and the same entitlements; notarise; staple; zip; SHA-256), deletes the keychain and uploads the zip and its `.sha256` to a **draft** release. Download the draft, check it (below), then `gh release edit v1.2 --draft=false`. Re-running all jobs rebuilds and signs that rebuild; re-running only the failed `release` job signs the artifact of the latest attempt of `build`. Either way the draft's files are replaced; a published release is never changed: tag a new version. The package is kept for 30 days: approve within that time, otherwise tag a new version.
 
-Before approving a release, read the whole diff since the previous tag (`git diff <previous tag>..<new tag>`).
+Before approving a release, read the whole diff since the previous tag (`git diff <previous tag>..<new tag>`; for the first release, everything on `main`).
 
 ### One-time setup
 
@@ -195,7 +195,7 @@ The `main` ruleset has no bypass, so it holds for the owner too; switch it off i
 
 ```sh
 gh api 'repos/{owner}/{repo}/environments/release' --jq '(.protection_rules | any(.type == "required_reviewers")) and (.deployment_branch_policy.custom_branch_policies == true)'
-gh api 'repos/{owner}/{repo}/environments/release/deployment-branch-policies' --jq '(.branch_policies | length > 0) and (.branch_policies | all(.type == "tag" and .name == "v*"))'
+gh api 'repos/{owner}/{repo}/environments/release/deployment-branch-policies' --jq '(.branch_policies | length > 0) and (.total_count == (.branch_policies | length)) and (.branch_policies | all(.type == "tag" and .name == "v*"))'
 ```
 
 ### Secrets

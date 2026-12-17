@@ -83,15 +83,17 @@ sign() {
     xcrun stapler staple "$app"
     xcrun stapler validate "$app"
     # With assessments off, spctl -a reports override=security disabled instead of the source.
-    if status=$(spctl --status 2>&1); then
-      echo "$status"
-      # The origin= line names the certificate holder and the Actions log is public.
-      gatekeeper=$(spctl -a -vv -t exec "$app" 2>&1) && grep -qx 'source=Notarized Developer ID' <<<"$gatekeeper" \
-        || { grep -v '^origin=' <<<"$gatekeeper" >&2 || true; fail "Gatekeeper does not accept the app as a notarised Developer ID app"; }
-    else
-      echo "$status"
-      echo "release: Gatekeeper assessment skipped: assessments are off on this machine"
-    fi
+    status=$(spctl --status 2>&1) || true
+    echo "$status"
+    case "$status" in
+      "assessments enabled")
+        # The origin= line names the certificate holder and the Actions log is public.
+        gatekeeper=$(spctl -a -vv -t exec "$app" 2>&1) && grep -qx 'source=Notarized Developer ID' <<<"$gatekeeper" \
+          || { grep -v '^origin=' <<<"$gatekeeper" >&2 || true; fail "Gatekeeper does not accept the app as a notarised Developer ID app"; } ;;
+      "assessments disabled")
+        echo "release: Gatekeeper assessment skipped: assessments are off on this machine" ;;
+      *) fail "unexpected spctl --status: $status" ;;
+    esac
   fi
   zip_app "$app" "$zip"
   (cd dist && shasum -a 256 "$zip_name" > "$zip_name.sha256")
