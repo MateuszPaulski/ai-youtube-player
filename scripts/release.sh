@@ -135,7 +135,7 @@ draft() {
     [ "${found#* }" = "$title" ] || fail "the draft of $tag is titled \"${found#* }\", not \"$title\"; delete it (gh release delete $tag) and re-run"
     gh release upload "$tag" "$zip" "$zip.sha256" --clobber
   else
-    # Only gh's own "not found" means there is no release yet; a network or auth failure must not create a second draft.
+    # A failure of the whole lookup (network, auth) must not create a second draft; only gh's "release not found" goes on to create one.
     grep -qx 'release not found' "$errs" || fail "gh release view $tag failed: $(cat "$errs")"
     if [ "$1" = --adhoc ]; then
       gh release create "$tag" "$zip" "$zip.sha256" --draft --verify-tag --title "$title" --notes "$(adhoc_notes)" --generate-notes

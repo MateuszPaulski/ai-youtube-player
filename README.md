@@ -23,7 +23,7 @@ For a Mac with Apple silicon and macOS 14 or later:
 
 1. Download `YTPlayer-<version>.zip` from [Releases](https://github.com/MateuszPaulski/ai-youtube-player/releases) and unzip it.
 2. In the Finder, drag `YTPlayer.app` to Applications before you open it the first time.
-3. Open it. macOS refuses, because the app is signed ad hoc and not notarised: Apple has not checked it, and an ad hoc signature names no publisher: nothing identifies who built the download beyond this repository. Close the alert without moving the app to the Trash.
+3. Open it. macOS refuses, because the app is signed ad hoc and not notarised: Apple has not checked it, and an ad hoc signature names no publisher. Close the alert without moving the app to the Trash.
 4. Within the hour, open System Settings, Privacy & Security, scroll to Security, click Open Anyway and confirm with your login password. Control-click and Open no longer does this since macOS 15.
 
 macOS then opens that copy without asking; a newer version you download may ask again.
