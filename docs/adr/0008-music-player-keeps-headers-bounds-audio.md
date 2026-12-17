@@ -28,7 +28,7 @@ ADR-0004's loader keeps the whole audio file in memory and refuses a track over 
 - The music player's load watchdog is restarted by progress (the stream address read, each chunk that arrives) and fails after 20 s without any, instead of after 60 s for the whole load. Embed and native keep their fixed timeouts; the smoke run's 30 s deadline stays.
 - Smoke runs only: `-musicBudget <MiB>` (1 to 128) sets the budget, so a 10-minute file exercises dropping and re-fetching offline. `scripts/range-server.py` gains `--status-for K`, `--pad-free MIB` and `--hold N SECONDS`.
 
-Rejected: raising the cap (about 2.1 times the file in memory); `isEntireLengthAvailableOnDemand = false`, another content type, or plain HTTP (AVPlayer reads the whole file itself); HLS (no tap); small per-fragment requests (a new request pattern towards YouTube); relying on the `sidx` (the box walk needs nothing from it and also reads unindexed files).
+Rejected: raising the cap (the whole file stays in memory, which grows with the length: measured at about 2.1 times the file before each chunk was held once); `isEntireLengthAvailableOnDemand = false`, another content type, or plain HTTP (AVPlayer reads the whole file itself); HLS (no tap); small per-fragment requests (a new request pattern towards YouTube); relying on the `sidx` (the box walk needs nothing from it and also reads unindexed files).
 
 ## Consequences
 
