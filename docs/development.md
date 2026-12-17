@@ -19,9 +19,9 @@ open build/Build/Products/Release/YTPlayer.app
 
 The app ends up at `build/Build/Products/Release/YTPlayer.app`. The Xcode project is generated and is not checked in.
 
-The app is signed ad hoc (`CODE_SIGN_IDENTITY: "-"`, no team) and is not notarised. It is meant to be built and run on your own Mac. Hardened runtime and the sandbox are on.
+A build from source is signed ad hoc (`CODE_SIGN_IDENTITY: "-"`, no team) and is not notarised; releases are re-signed and notarised in CI (see Releasing). Hardened runtime and the sandbox are on.
 
-A plain `scripts/build-app.sh` builds an app that claims the `aiytplayer` scheme. Build a throwaway or test copy only with `scripts/build-app.sh YTP_URL_SCHEME=aiytplayer-dbg PRODUCT_BUNDLE_IDENTIFIER=local.yt-player.YTPlayer.dbg`, and in a separate checkout or worktree: the script always writes to `build/Build/Products/Release/YTPlayer.app`, so a test build there replaces the app that answers real links. The script prints the scheme the built app claims, so a wrong build is visible.
+A plain `scripts/build-app.sh` builds an app that claims the `aiytplayer` scheme. Build a throwaway or test copy only with `scripts/build-app.sh YTP_URL_SCHEME=aiytplayer-dbg PRODUCT_BUNDLE_IDENTIFIER=pl.com.c1.ytplayer.dbg`, and in a separate checkout or worktree: the script always writes to `build/Build/Products/Release/YTPlayer.app`, so a test build there replaces the app that answers real links. The script prints the scheme the built app claims, so a wrong build is visible.
 
 ## Tests
 
@@ -42,7 +42,7 @@ The unit tests cover the pure parts: the URL parser, agent links, the queue, its
 
 ## Saved queue and History
 
-The queue and History are kept in one file in the app's container: `~/Library/Containers/local.yt-player.YTPlayer/Data/Library/Application Support/local.yt-player.YTPlayer/lists.json` (a build with another bundle id uses its own folder). It looks like `{"version":1,"queue":[{"id","start","played","title","author","untitled"}],"history":[…]}`; `played` is in queue rows only, and `title` and `author` only for a title that was found. `untitled: true` is written only for a definite answer: status 400, 401, 404 or 410, or a JSON reply from youtube.com that is too big, unreadable or has no title to show; the row is not looked up again at later launches, and a title in the same row wins over it. Everything else (no answer, a 403, 407, 408 or other status, a 200 of the wrong type, a 429) is stored with no title and looked up again at the next launch, as before. A new row for the same video (a later add) is still looked up once. Row ids are not stored.
+The queue and History are kept in one file in the app's container: `~/Library/Containers/pl.com.c1.ytplayer/Data/Library/Application Support/pl.com.c1.ytplayer/lists.json` (a build with another bundle id uses its own folder). It looks like `{"version":1,"queue":[{"id","start","played","title","author","untitled"}],"history":[…]}`; `played` is in queue rows only, and `title` and `author` only for a title that was found. `untitled: true` is written only for a definite answer: status 400, 401, 404 or 410, or a JSON reply from youtube.com that is too big, unreadable or has no title to show; the row is not looked up again at later launches, and a title in the same row wins over it. Everything else (no answer, a 403, 407, 408 or other status, a 200 of the wrong type, a 429) is stored with no title and looked up again at the next launch, as before. A new row for the same video (a later add) is still looked up once. Row ids are not stored.
 
 - The app reads it once at launch and writes it whole and atomically, at most once a second after a change and on quit, so a crash loses at most the last second. A smoke run that passes also writes before it exits. Clear Queue and Clear History write at once. A write that fails logs `store save failed` and is tried again at the next change or on quit, not on a timer.
 - The file is input, and `SavedLists.decode` checks every row as a pasted link is checked: the video id, a start time outside the allowed range becomes 0, titles are cleaned as a looked-up title is (a title and channel over 16,384 bytes together, more than one lookup can return, count as no title), at most 100 rows are kept per list, and History duplicates collapse to the newest. A bad row is dropped and counted. A file that is not JSON, has a missing list, a wrong type or a `version` other than 1, or is over 4 MiB is ignored whole; it is overwritten at the next change, not moved aside, so that Clear leaves no second copy.
@@ -143,7 +143,98 @@ YouTubeKit is pinned by commit (the 0.4.12 tag) in `project.yml`. `scripts/check
 
 ## CI
 
-[`.github/workflows/ci.yml`](../.github/workflows/ci.yml) runs on pushes to `main` and on pull requests. On a hosted macOS runner with Xcode 27.2 it installs XcodeGen, generates the project, runs the unit tests and builds the app with `scripts/build-app.sh`.
+[`.github/workflows/ci.yml`](../.github/workflows/ci.yml) runs on pushes to `main` and on pull requests. On a hosted macOS runner with Xcode 27.2 it installs XcodeGen (a pinned release zip checked against its SHA-256 in `scripts/install-xcodegen.sh`), generates the project, runs the unit tests and packages the app with `scripts/release.sh package` (which runs `scripts/build-app.sh`), passes the zip through the artifact upload and download actions, and re-signs it with `sign --adhoc`. `release.yml` runs only for version tags (see Releasing).
+
+## Releasing
+
+A release is a version tag on `main`; once the tag ruleset below exists, only the owner can create `v*` tags. Do the one-time setup below first. Raise `MARKETING_VERSION` in `project.yml` in a pull request, merge it, then:
+
+```sh
+git tag -a v1.2 -m "YT Player 1.2" && git push origin v1.2
+```
+
+[`release.yml`](../.github/workflows/release.yml) checks that the tag is `vX.Y` or `vX.Y.Z`, is on `main` and equals `MARKETING_VERSION`, and that the `release` environment is protected (below). A job without secrets runs the unit tests and `scripts/release.sh package` (ad hoc Release build, package pin checked, `CURRENT_PROJECT_VERSION` = commit count, zip). After the owner approves the `release` environment, a second job on a fresh machine imports the certificate into a temporary keychain, runs `scripts/release.sh sign --developer-id` (re-sign with hardened runtime, a secure timestamp and the same entitlements; notarise; staple; zip; SHA-256), deletes the keychain and uploads the zip and its `.sha256` to a **draft** release. Download the draft, check it (below), then `gh release edit v1.2 --draft=false`. Re-running all jobs rebuilds and signs that rebuild; re-running only the failed `release` job signs the artifact of the latest attempt of `build`. Either way the draft's files are replaced; a published release is never changed: tag a new version. The package is kept for 30 days: approve within that time, otherwise tag a new version.
+
+Before approving a release, read the whole diff since the previous tag (`git diff <previous tag>..<new tag>`; for the first release, everything on `main`).
+
+### One-time setup
+
+Do this before the first tag and before any `gh secret set`: a workflow that names a missing environment creates it unprotected, and the `build` job stops unless the `release` environment has a required-reviewers rule and a custom deployment policy. Run the commands in a clone of the repository (`gh` fills in `{owner}` and `{repo}`).
+
+The `release` environment, with yourself as the required reviewer and only `v*` tags allowed to deploy:
+
+```sh
+id=$(gh api user --jq .id)
+gh api -X PUT 'repos/{owner}/{repo}/environments/release' --input - <<EOF
+{"prevent_self_review": false, "reviewers": [{"type": "User", "id": $id}],
+ "deployment_branch_policy": {"protected_branches": false, "custom_branch_policies": true}}
+EOF
+gh api -X POST 'repos/{owner}/{repo}/environments/release/deployment-branch-policies' -f name='v*' -f type=tag
+```
+
+Or in the web UI: Settings, Environments, New environment `release`, Required reviewers: yourself (leave "Prevent self-review" off), Deployment branches and tags: Selected, Add rule, Ref type Tag, `v*`.
+
+A ruleset that keeps `v*` tags to repository admins, a ruleset that keeps `main` from being force-pushed or deleted (the build number and the "tag is on `main`" check rely on that), and immutable releases, so a published release and its tag can no longer change:
+
+```sh
+gh api -X POST 'repos/{owner}/{repo}/rulesets' --input - <<'EOF'
+{"name":"release tags","target":"tag","enforcement":"active",
+ "conditions":{"ref_name":{"include":["refs/tags/v*"],"exclude":[]}},
+ "rules":[{"type":"creation"},{"type":"update"},{"type":"deletion"},{"type":"non_fast_forward"}],
+ "bypass_actors":[{"actor_id":5,"actor_type":"RepositoryRole","bypass_mode":"always"}]}
+EOF
+gh api -X POST 'repos/{owner}/{repo}/rulesets' --input - <<'EOF'
+{"name":"main","target":"branch","enforcement":"active",
+ "conditions":{"ref_name":{"include":["~DEFAULT_BRANCH"],"exclude":[]}},
+ "rules":[{"type":"deletion"},{"type":"non_fast_forward"}]}
+EOF
+gh api -X PUT 'repos/{owner}/{repo}/immutable-releases'
+```
+
+The `main` ruleset has no bypass, so it holds for the owner too; switch it off in the repository settings if that is ever needed. To check the setup, run both commands; each must print `true`:
+
+```sh
+gh api 'repos/{owner}/{repo}/environments/release' --jq '(.protection_rules | any(.type == "required_reviewers")) and (.deployment_branch_policy.custom_branch_policies == true)'
+gh api 'repos/{owner}/{repo}/environments/release/deployment-branch-policies' --jq '(.branch_policies | length > 0) and (.total_count == (.branch_policies | length)) and (.branch_policies | all(.type == "tag" and .name == "v*"))'
+```
+
+### Secrets
+
+Set them after the setup above, in the `release` environment only (never repository secrets):
+
+| Secret | What |
+| --- | --- |
+| `DEVELOPER_ID_P12_BASE64` | Developer ID Application certificate and key, `.p12`, base64 |
+| `DEVELOPER_ID_P12_PASSWORD` | its export password |
+| `APPLE_TEAM_ID` | the team the certificate must belong to |
+| `NOTARY_KEY_ID`, `NOTARY_ISSUER_ID` | App Store Connect team API key id and issuer id |
+| `NOTARY_KEY_P8_BASE64` | that key's `.p8`, base64 |
+
+```sh
+base64 -i DeveloperID.p12 | gh secret set DEVELOPER_ID_P12_BASE64 --env release
+gh secret set DEVELOPER_ID_P12_PASSWORD --env release
+gh secret set APPLE_TEAM_ID --env release
+gh secret set NOTARY_KEY_ID --env release
+gh secret set NOTARY_ISSUER_ID --env release
+base64 -i AuthKey_XXXXXXXXXX.p8 | gh secret set NOTARY_KEY_P8_BASE64 --env release
+```
+
+The four bare commands prompt for the value. Never pass a value with `--body`: it would land in your shell history. Then delete the loose `.p12` and `.p8` files from disk.
+
+Rotate by creating the new certificate or key and setting the secret again (`base64 -i new.p12 | gh secret set DEVELOPER_ID_P12_BASE64 --env release`). Then revoke the old App Store Connect API key. Leave the old certificate to expire and revoke it only if its key leaked, because revoking it can stop copies that are already distributed from opening. Pull requests and pushes never see these secrets: they live only in the `release` environment, which admits only `v*` tags and needs the owner's approval before a job reads them.
+
+### Checking a download
+
+Check a download: `spctl -a -vv -t exec YTPlayer.app` (accepted, `source=Notarized Developer ID`), `codesign -dv --verbose=4 YTPlayer.app` (`Identifier=pl.com.c1.ytplayer`, the expected `TeamIdentifier`), `xcrun stapler validate YTPlayer.app`.
+
+### Packaging without a certificate
+
+In a separate worktree, with the test-build overrides:
+
+```sh
+scripts/release.sh package YTP_URL_SCHEME=aiytplayer-dbg PRODUCT_BUNDLE_IDENTIFIER=pl.com.c1.ytplayer.dbg
+scripts/release.sh sign --adhoc
+```
 
 ## Contributing
 

@@ -19,3 +19,5 @@ Rejected: extracting stream URLs (yt-dlp style) and playing them in `AVPlayer`. 
 - Videos whose owner disabled embedding cannot play; the app reports this and returns to the URL field.
 - Playback needs the network; there is no offline mode.
 - The app sandbox needs the `network.client` entitlement, otherwise the web view stays blank.
+
+**Correction (2026-12-17).** The bundle id is now `pl.com.c1.ytplayer` (ADR-0007), so the base URL, `origin` and `widget_referrer` are `https://pl.com.c1.ytplayer/`.

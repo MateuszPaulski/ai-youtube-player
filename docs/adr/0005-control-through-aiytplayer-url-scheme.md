@@ -42,3 +42,5 @@ Rejected:
 - Removing it means deleting `LinkCommand`, `PlayPacing`, `Info.plist` and its settings, `application(_:open:)`, the menu switch, the `Window` modifier above, the skill and its plugin and marketplace manifests, and the README section.
 
 **Correction (2026-12-16).** Title lookups are now shared by the queue and History (none for a video already titled in either list), every started video gets at most one lookup for its History row, and a `play` link's replaced video stays in History. A link sender can now also push rows out: a full queue drops its oldest played rows on an add, and History keeps the newest 100; and each honoured `play` link costs one title lookup.
+
+**Correction (2026-12-17).** The bundle id is now `pl.com.c1.ytplayer` (ADR-0007); a test build uses `PRODUCT_BUNDLE_IDENTIFIER=pl.com.c1.ytplayer.dbg`.
