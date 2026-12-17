@@ -29,6 +29,7 @@ struct ContentView: View {
             if !queueShowing, model.clipboardOffer != nil { banner }
         }
         .background(WindowAccessor(model: model, layout: layout, alwaysOnTop: alwaysOnTop))
+        .fullScreenEnabled()
         .onChange(of: watchClipboard, initial: true) { _, on in model.setClipboardWatching(on) }
     }
 
@@ -47,6 +48,13 @@ struct ContentView: View {
         .padding(8)
         .background(.regularMaterial, in: Capsule())
         .padding(queueShowing ? .bottom : .top, 8)
+    }
+}
+
+private extension View {
+    /// SwiftUI takes full screen away from a window above the normal level (Always on Top) and rewrites `collectionBehavior` on every update, so only its own modifier can keep it.
+    @ViewBuilder func fullScreenEnabled() -> some View {
+        if #available(macOS 15.0, *) { windowFullScreenBehavior(.enabled) } else { self }
     }
 }
 
