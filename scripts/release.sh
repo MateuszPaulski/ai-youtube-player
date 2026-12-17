@@ -8,8 +8,10 @@ cd "$(dirname "$0")/.."
 
 entitlements=Sources/YTPlayer/YTPlayer.entitlements
 version=$(sed -n 's/^ *MARKETING_VERSION: *"\(.*\)"$/\1/p' project.yml)
-zip="dist/YTPlayer-$version.zip"
+zip_name="YTPlayer-$version.zip"
+zip="dist/$zip_name"
 
+usage="usage: scripts/release.sh package [setting=value …] | sign --adhoc | sign --developer-id"
 fail() { echo "release: $*" >&2; exit 1; }
 # ditto keeps the bundle's symlinks, modes and extended attributes.
 zip_app() { rm -f "$2"; ditto -c -k --keepParent "$1" "$2"; }
@@ -64,7 +66,7 @@ sign() {
         || fail "YTP_KEYCHAIN must hold exactly one Developer ID Application identity of team APPLE_TEAM_ID"
       codesign --force --sign "$identity" --keychain "$YTP_KEYCHAIN" --timestamp --options runtime \
         --entitlements "$entitlements" "$app" ;;
-    *) fail "usage: scripts/release.sh package [setting=value …] | sign --adhoc | sign --developer-id" ;;
+    *) fail "$usage" ;;
   esac
   check "$app"
   if [ "$1" = --developer-id ]; then
@@ -77,12 +79,12 @@ sign() {
     spctl -a -vv -t exec "$app"
   fi
   zip_app "$app" "$zip"
-  (cd dist && shasum -a 256 "$(basename "$zip")" > "$(basename "$zip").sha256")
+  (cd dist && shasum -a 256 "$zip_name" > "$zip_name.sha256")
   echo "$zip"
 }
 
 case "${1:-}" in
   package) shift; package "$@" ;;
   sign) sign "${2:-}" ;;
-  *) fail "usage: scripts/release.sh package [setting=value …] | sign --adhoc | sign --developer-id" ;;
+  *) fail "$usage" ;;
 esac
