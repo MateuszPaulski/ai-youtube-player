@@ -23,7 +23,6 @@ jobs:
       actions: read
       contents: read
     outputs:
-      version: ${{ steps.tag.outputs.version }}
       sha: ${{ steps.tag.outputs.sha }}
       signing: ${{ steps.mode.outputs.signing }}
       artifact-id: ${{ steps.package.outputs.artifact-id }}
