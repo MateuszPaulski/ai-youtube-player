@@ -9,6 +9,7 @@ final class PlayerSession {
     @ObservationIgnored var inputMonitorInstalled = false
     @ObservationIgnored private var model: PlayerModel?
     @ObservationIgnored private var watchdog: Task<Void, Never>?
+    @ObservationIgnored private var loadTimeout = Duration.zero
     @ObservationIgnored private var hideTask: Task<Void, Never>?
     @ObservationIgnored private var smokeStarted = false
     @ObservationIgnored private var loaded: Play?
@@ -41,17 +42,29 @@ final class PlayerSession {
         Log.event("load id=\(request.id) start=\(request.start) player=\(kind.rawValue)")
         startedWith = (carried.volume, smoke || carried.muted)
         backend.load(PlayerStart(request: request, position: position, volume: carried.volume, muted: smoke || carried.muted))
+        loadTimeout = kind.loadTimeout
+        armWatchdog()
+    }
+
+    /// Restarted by `.progress`, so for the music player it times a stall rather than the whole download.
+    private func armWatchdog() {
+        watchdog?.cancel()
+        let timeout = loadTimeout
         watchdog = Task { [weak self] in
-            try? await Task.sleep(for: kind.loadTimeout)
+            try? await Task.sleep(for: timeout)
             guard !Task.isCancelled else { return }
             Log.event("watchdog")
             self?.model?.fail("Player failed to load (check network).")
         }
     }
 
-    func tearDown() {
+    private func stopWatchdog() {
         watchdog?.cancel()
         watchdog = nil
+    }
+
+    func tearDown() {
+        stopWatchdog()
         hideTask?.cancel()
         hideTask = nil
         controlsVisible = false
@@ -107,7 +120,7 @@ final class PlayerSession {
         case .ready:
             Log.event("ready")
             // Once the player is up, a live premiere, consent prompt or pre-roll ad may legitimately delay PLAYING.
-            if !smoke { watchdog?.cancel() }
+            if !smoke { stopWatchdog() }
         case .state(let name):
             Log.event("state=\(name)")
             if name == "PLAYING" {
@@ -118,13 +131,15 @@ final class PlayerSession {
                 model?.playerEnded(loaded, time: state.currentTime, duration: state.duration)
             }
         case .failed(let message):
-            watchdog?.cancel()
+            stopWatchdog()
             model?.fail(message)
+        case .progress:
+            if watchdog != nil { armWatchdog() }
         }
     }
 
     private func didStartPlaying() {
-        watchdog?.cancel()
+        stopWatchdog()
         guard smoke, !smokeStarted, let backend else { return }
         // A smoke run ends on the first start that leaves no unplayed row, so every unplayed row, from `-openURL` or a restored `-store` file, plays first.
         guard model?.queue.next(after: nil) == nil else { return Log.event("smoke waits for the queue") }

@@ -34,6 +34,7 @@ final class RangeLoader: NSObject, AVAssetResourceLoaderDelegate {
     private var dropped: Set<Int64> = []
     private var drops = 0
     private var refetches = 0
+    var onProgress: (@MainActor () -> Void)?
     /// Reads a fresh address for the stream after a 403; for `-musicSource` it is the same URL.
     private let refresh: @MainActor () async -> URL?
     private var refreshing: Task<URL?, Never>?
@@ -258,6 +259,7 @@ final class RangeLoader: NSObject, AVAssetResourceLoaderDelegate {
             }
         }
         evict()
+        onProgress?()
     }
 
     private func evict() {

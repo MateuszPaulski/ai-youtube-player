@@ -70,8 +70,10 @@ final class MusicBackend: PlayerBackend {
             if source == "local" { return url }
             return try? await StreamExtractor.extract(id: id, audioOnly: true).url
         }
+        loader.onProgress = { [weak self] in self?.relay(.progress) }
         self.loader = loader
         loadStarted = .now
+        relay(.progress)
         return loader
     }
 

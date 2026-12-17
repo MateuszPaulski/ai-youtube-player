@@ -29,6 +29,6 @@ final class PlayerKindTests: XCTestCase {
     func testLoadTimeouts() {
         XCTAssertEqual(PlayerKind.embed.loadTimeout, .seconds(15))
         XCTAssertEqual(PlayerKind.native.loadTimeout, .seconds(20))
-        XCTAssertEqual(PlayerKind.music.loadTimeout, .seconds(60))
+        XCTAssertEqual(PlayerKind.music.loadTimeout, .seconds(20))
     }
 }
