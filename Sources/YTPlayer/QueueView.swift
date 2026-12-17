@@ -7,6 +7,7 @@ struct QueueView: View {
 
     /// The width inside the padding from which the lists sit side by side; each column then keeps about 224 pt.
     static let twoColumnMinWidth: CGFloat = 460
+    static let closeWidth: CGFloat = 20
 
     @Environment(PlayerModel.self) private var model
     let placement: Placement
@@ -19,12 +20,6 @@ struct QueueView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 6) {
-                if placement == .panel {
-                    Button { model.panelOpen = false } label: { Image(systemName: "chevron.backward").frame(width: 20) }
-                        .buttonStyle(.borderless)
-                        .accessibilityLabel("Back to Video")
-                        .keyboardShortcut(model.clipboardOffer == nil ? .cancelAction : nil)
-                }
                 TextField("Paste YouTube URL", text: $text)
                     .textFieldStyle(.roundedBorder)
                     .focused($focused)
@@ -36,6 +31,7 @@ struct QueueView: View {
                     .keyboardShortcut(.return, modifiers: .command)
             }
             .frame(maxWidth: 560)
+            .padding(.trailing, placement == .panel ? Self.closeWidth + 6 : 0)
             Text(parseError ?? error ?? " ")
                 .font(.caption)
                 .foregroundStyle(.red)
@@ -62,6 +58,19 @@ struct QueueView: View {
         }
         .padding(12)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: hasRows ? .top : .center)
+        .overlay(alignment: .topTrailing) {
+            if placement == .panel {
+                // The hidden field gives the X the URL row's height, so both share a centre line.
+                TextField("", text: .constant("")).textFieldStyle(.roundedBorder).hidden().frame(width: Self.closeWidth)
+                    .overlay {
+                        Button { model.panelOpen = false } label: { Image(systemName: "xmark").frame(width: Self.closeWidth) }
+                            .buttonStyle(.borderless)
+                            .accessibilityLabel("Close")
+                            .keyboardShortcut(model.clipboardOffer == nil ? .cancelAction : nil)
+                    }
+                    .padding(12)
+            }
+        }
         .background { if placement == .panel { Rectangle().fill(.regularMaterial).ignoresSafeArea() } }
         .contentShape(Rectangle())
         .onAppear { focused = true }

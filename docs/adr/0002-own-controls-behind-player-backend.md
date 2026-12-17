@@ -23,3 +23,5 @@ This amends the first consequence of ADR-0001: YouTube's control bar no longer s
 - The embed's state is polled through the IFrame API: time and duration four times a second, about once a second when the page is hidden.
 - Each backend must honour the quiet smoke mode.
 - Native playback through stream extraction is a separate decision, to be recorded in a later ADR.
+
+**Amended (2026-12-17).** The sentence that YouTube's overlays stay no longer holds for the bottom row and the title bar: see ADR-0010.
