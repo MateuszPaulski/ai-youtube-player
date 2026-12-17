@@ -27,6 +27,7 @@ final class EmbedBackend: NSObject, PlayerBackend, WKScriptMessageHandler, WKNav
         webView.underPageBackgroundColor = .black
         super.init()
         config.userContentController.add(self, name: "player")
+        config.userContentController.addUserScript(WKUserScript(source: Self.hideEmbedChrome, injectionTime: .atDocumentStart, forMainFrameOnly: false, in: .defaultClient))
         webView.navigationDelegate = self
         webView.uiDelegate = self
     }
@@ -163,6 +164,12 @@ final class EmbedBackend: NSObject, PlayerBackend, WKScriptMessageHandler, WKNav
         guard let scheme = url.scheme?.lowercased(), scheme == "http" || scheme == "https" else { return }
         NSWorkspace.shared.open(url)
     }
+
+    /// No player parameter removes the bottom row ("More videos", its shelf, the "Watch on YouTube" logo, share) or the title bar (title, channel, avatar); YouTube's current selectors in a client-world user script do.
+    private static let hideEmbedChrome = """
+    if(location.hostname==='www.youtube.com'&&location.pathname.startsWith('/embed/'))
+      document.documentElement.appendChild(Object.assign(document.createElement('style'),{textContent:'.fullscreen-watch-next-entrypoint-wrapper,.watch-on-youtube-button-wrapper,.ytFullscreenVideoRecommendationsHost,.action-menu-engagement-buttons-wrapper,.ytmVideoInfoHost{display:none!important}'}))
+    """
 
     private static func html(for start: PlayerStart, origin: String) -> String {
         """
