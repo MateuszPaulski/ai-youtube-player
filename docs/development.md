@@ -19,7 +19,7 @@ open build/Build/Products/Release/YTPlayer.app
 
 The app ends up at `build/Build/Products/Release/YTPlayer.app`. The Xcode project is generated and is not checked in.
 
-A build from source is signed ad hoc (`CODE_SIGN_IDENTITY: "-"`, no team) and is not notarised; releases are re-signed and notarised in CI (see Releasing). Hardened runtime and the sandbox are on.
+A build from source is signed ad hoc (`CODE_SIGN_IDENTITY: "-"`, no team) and is not notarised, and so are releases until a Developer ID exists (see Releasing). Hardened runtime and the sandbox are on. A downloaded release has the same bundle id and scheme as a plain build: keep only one of them on a Mac.
 
 A plain `scripts/build-app.sh` builds an app that claims the `aiytplayer` scheme. Build a throwaway or test copy only with `scripts/build-app.sh YTP_URL_SCHEME=aiytplayer-dbg PRODUCT_BUNDLE_IDENTIFIER=pl.com.c1.ytplayer.dbg`, and in a separate checkout or worktree: the script always writes to `build/Build/Products/Release/YTPlayer.app`, so a test build there replaces the app that answers real links. The script prints the scheme the built app claims, so a wrong build is visible.
 
@@ -147,19 +147,30 @@ YouTubeKit is pinned by commit (the 0.4.12 tag) in `project.yml`. `scripts/check
 
 ## Releasing
 
-A release is a version tag on `main`; once the tag ruleset below exists, only the owner can create `v*` tags. Do the one-time setup below first. Raise `MARKETING_VERSION` in `project.yml` in a pull request, merge it, then:
+A release is a version tag on `main`; only repository admins can create `v*` tags (ruleset below). Do the one-time setup first. Raise `MARKETING_VERSION` in `project.yml` in a pull request, merge it, then:
 
 ```sh
+git switch main && git pull --ff-only
 git tag -a v1.2 -m "YT Player 1.2" && git push origin v1.2
 ```
 
-[`release.yml`](../.github/workflows/release.yml) checks that the tag is `vX.Y` or `vX.Y.Z`, is on `main` and equals `MARKETING_VERSION`, and that the `release` environment is protected (below). A job without secrets runs the unit tests and `scripts/release.sh package` (ad hoc Release build, package pin checked, `CURRENT_PROJECT_VERSION` = commit count, zip). After the owner approves the `release` environment, a second job on a fresh machine imports the certificate into a temporary keychain, runs `scripts/release.sh sign --developer-id` (re-sign with hardened runtime, a secure timestamp and the same entitlements; notarise; staple; zip; SHA-256), deletes the keychain and uploads the zip and its `.sha256` to a **draft** release. Download the draft, check it (below), then `gh release edit v1.2 --draft=false`. Re-running all jobs rebuilds and signs that rebuild; re-running only the failed `release` job signs the artifact of the latest attempt of `build`. Either way the draft's files are replaced; a published release is never changed: tag a new version. The package is kept for 30 days: approve within that time, otherwise tag a new version.
+[`release.yml`](../.github/workflows/release.yml) reads the repository variable `RELEASE_SIGNING` (unset or `adhoc`: ad hoc; `developer-id`: Developer ID; anything else stops the run) and checks that the tag is `vX.Y` or `vX.Y.Z`, is on `main` and equals `MARKETING_VERSION`. A job without secrets runs the unit tests and `scripts/release.sh package` (ad hoc Release build, package pin checked, `CURRENT_PROJECT_VERSION` = commit count, zip). Then one of two jobs runs on a fresh machine.
 
-Before approving a release, read the whole diff since the previous tag (`git diff <previous tag>..<new tag>`; for the first release, everything on `main`).
+**Ad hoc (the default while there is no Developer ID).** No environment, no secrets, no approval. The job downloads the zip, runs `scripts/release.sh sign --adhoc` (re-sign ad hoc with hardened runtime and the same entitlements, check, zip, SHA-256) and `scripts/release.sh draft --adhoc`, which prints the SHA-256 in the log and puts the zip and its `.sha256` on a **draft** release titled "YT Player 1.2 (not notarised)", with notes on how to open the app. Pushing the tag is the only step before the draft; publishing it is yours.
+
+**Developer ID (opt-in).** When the `release` environment and the secrets below exist: `gh variable set RELEASE_SIGNING --body developer-id` (turn it off with `gh variable delete RELEASE_SIGNING`). The build job then also stops unless the `release` environment is protected. After the owner approves the environment, the job imports the certificate into a temporary keychain, runs `scripts/release.sh sign --developer-id` (re-sign with a secure timestamp; notarise; staple; zip; SHA-256), deletes the keychain and runs `scripts/release.sh draft --developer-id` (draft titled "YT Player 1.2"). The package is kept for 30 days: approve within that time, otherwise tag a new version. A missing secret fails the job; it never falls back to ad hoc. When you switch, also reword "Install the app" in the README and record the change in an ADR.
+
+Before publishing (and, for Developer ID, before approving), read the whole diff since the previous tag (`git diff <previous tag>..<new tag>`; for the first release, everything on `main`). Check the draft (below), then `gh release edit v1.2 --draft=false`.
+
+Re-running all jobs rebuilds and signs that rebuild; re-running only the failed second job signs the artifact of the latest attempt of `build`. Either way the draft's files are replaced. A draft made in the other mode is refused (its title differs): delete it with `gh release delete v1.2` and re-run. A published release is never changed: tag a new version.
+
+### If a tag run fails
+
+While nothing is published, the tag can go: `gh release delete v1.2` (if a draft exists), `git push origin --delete v1.2`, `git tag -d v1.2`; fix it in a pull request and tag again from the new `main`. The tag ruleset lets admins delete `v*` tags, and immutable releases lock a tag only once its release is published. The tag name of a published release can never be used again, even after the release is deleted.
 
 ### One-time setup
 
-Do this before the first tag and before any `gh secret set`: a workflow that names a missing environment creates it unprotected, and the `build` job stops unless the `release` environment has a required-reviewers rule and a custom deployment policy. Run the commands in a clone of the repository (`gh` fills in `{owner}` and `{repo}`).
+The tag ruleset, the `main` ruleset and immutable releases matter in both modes; create them before the first tag. The `release` environment matters only for Developer ID, but create it before any `gh secret set`: a workflow that names a missing environment creates it unprotected. Run the commands in a clone of the repository (`gh` fills in `{owner}` and `{repo}`).
 
 The `release` environment, with yourself as the required reviewer and only `v*` tags allowed to deploy:
 
@@ -191,14 +202,14 @@ EOF
 gh api -X PUT 'repos/{owner}/{repo}/immutable-releases'
 ```
 
-The `main` ruleset has no bypass, so it holds for the owner too; switch it off in the repository settings if that is ever needed. To check the setup, run both commands; each must print `true`:
+The `main` ruleset has no bypass, so it holds for the owner too; switch it off in the repository settings if that is ever needed. To check the setup, run both commands; each must print `true` (Developer ID only):
 
 ```sh
 gh api 'repos/{owner}/{repo}/environments/release' --jq '(.protection_rules | any(.type == "required_reviewers")) and (.deployment_branch_policy.custom_branch_policies == true)'
 gh api 'repos/{owner}/{repo}/environments/release/deployment-branch-policies' --jq '(.branch_policies | length > 0) and (.total_count == (.branch_policies | length)) and (.branch_policies | all(.type == "tag" and .name == "v*"))'
 ```
 
-### Secrets
+### Secrets (Developer ID only)
 
 Set them after the setup above, in the `release` environment only (never repository secrets):
 
@@ -225,7 +236,21 @@ Rotate by creating the new certificate or key and setting the secret again (`bas
 
 ### Checking a download
 
-Check a download: `spctl -a -vv -t exec YTPlayer.app` (accepted, `source=Notarized Developer ID`), `codesign -dv --verbose=4 YTPlayer.app` (`Identifier=pl.com.c1.ytplayer`, the expected `TeamIdentifier`), `xcrun stapler validate YTPlayer.app`.
+Ad hoc draft, in an empty folder (`gh release download v1.2` works on drafts for you):
+
+```sh
+shasum -a 256 YTPlayer-1.2.zip     # equals the line in the run log, not only the .sha256 next to it
+ditto -x -k YTPlayer-1.2.zip .
+codesign --verify --deep --strict --verbose=2 YTPlayer.app
+codesign -dv --verbose=4 YTPlayer.app   # Identifier=pl.com.c1.ytplayer, Signature=adhoc, flags include runtime
+plutil -extract CFBundleURLTypes.0.CFBundleURLSchemes.0 raw YTPlayer.app/Contents/Info.plist   # aiytplayer
+plutil -extract CFBundleShortVersionString raw YTPlayer.app/Contents/Info.plist                 # 1.2
+spctl -a -vv -t exec YTPlayer.app      # rejected: expected for an ad hoc build
+```
+
+To see what a user sees, download the zip through a browser into another macOS user account (so the built copy's queue and links stay out of it) and follow "Install the app" in the README. After publishing, `gh release verify v1.2` checks the release attestation (untried here).
+
+Developer ID: `spctl -a -vv -t exec YTPlayer.app` (accepted, `source=Notarized Developer ID`), `codesign -dv --verbose=4 YTPlayer.app` (`Identifier=pl.com.c1.ytplayer`, the expected `TeamIdentifier`), `xcrun stapler validate YTPlayer.app`.
 
 ### Packaging without a certificate
 

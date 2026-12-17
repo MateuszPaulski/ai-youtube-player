@@ -11,3 +11,4 @@ Hard-to-reverse decisions, one record per file in `docs/adr/`.
 | [ADR-0005](docs/adr/0005-control-through-aiytplayer-url-scheme.md) | 2026-12-16 | proposed | Control from scripts and AI agents through an aiytplayer:// URL scheme |
 | [ADR-0006](docs/adr/0006-queue-and-history-kept-in-a-json-file.md) | 2026-12-16 | proposed | Queue and History are kept in a JSON file in the app's container |
 | [ADR-0007](docs/adr/0007-developer-id-releases-from-ci.md) | 2026-12-17 | proposed | Releases signed with the owner's Developer ID and notarised in CI on a version tag |
+| [ADR-0008](docs/adr/0008-ad-hoc-releases-until-developer-id.md) | 2026-12-17 | proposed | Releases signed ad hoc until a Developer ID exists; a repository variable switches on ADR-0007 |

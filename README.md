@@ -19,7 +19,16 @@ A small macOS app that plays YouTube videos in a bare window, with a queue that 
 
 ## Install the app
 
-To build it you need a Mac with Apple silicon, Xcode 27 and [XcodeGen](https://github.com/yonaskolb/XcodeGen) (`brew install xcodegen`). The built app runs on macOS 14 or later. The first build needs network access to fetch one package.
+For a Mac with Apple silicon and macOS 14 or later:
+
+1. Download `YTPlayer-<version>.zip` from [Releases](https://github.com/MateuszPaulski/ai-youtube-player/releases) and unzip it.
+2. In the Finder, drag `YTPlayer.app` to Applications before you open it the first time.
+3. Open it. macOS refuses, because the app is signed ad hoc and not notarised: Apple has not checked it. Click Done, not Move to Trash.
+4. Within the hour, open System Settings, Privacy & Security, scroll to Security, click Open Anyway and confirm with your login password. Control-click and Open no longer does this since macOS 15.
+
+macOS then opens that copy without asking; a newer version you download may ask again.
+
+Or build it yourself: you need Xcode 27 and [XcodeGen](https://github.com/yonaskolb/XcodeGen) (`brew install xcodegen`); the first build needs network access to fetch one package.
 
 ```sh
 git clone https://github.com/MateuszPaulski/ai-youtube-player.git
@@ -28,11 +37,11 @@ scripts/build-app.sh   # prints the path of the built YTPlayer.app
 open build/Build/Products/Release/YTPlayer.app
 ```
 
-There is no notarised download. The app is signed ad hoc and is meant to be built and run on your own Mac.
+Builds from source are signed ad hoc as well. A built copy and a downloaded copy share the same queue and the same `aiytplayer://` links, so keep only one of them.
 
 ## Install the agent skill
 
-The app does no searching. Your agent finds the videos with its own tools and hands their ids to the app; the skill ([`SKILL.md`](plugin/skills/ai-youtube-player/SKILL.md)) tells it how. The app itself is built and installed separately (see above). In Claude Code:
+The app does no searching. Your agent finds the videos with its own tools and hands their ids to the app; the skill ([`SKILL.md`](plugin/skills/ai-youtube-player/SKILL.md)) tells it how. The app itself is installed separately (see above). In Claude Code:
 
 ```
 /plugin marketplace add MateuszPaulski/ai-youtube-player
