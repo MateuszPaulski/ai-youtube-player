@@ -23,6 +23,8 @@ final class RangeLoader: NSObject, AVAssetResourceLoaderDelegate {
     /// Set first thing in `cancelAll`: stops new fetches and refusals once the player is torn down.
     private var closed = false
     private var tasks: [ObjectIdentifier: Task<Void, Never>] = [:]
+    /// The chunk start each live loading request is waiting for; a re-fetch that gives up reports only if one waits for it.
+    private var waiting: [ObjectIdentifier: Int64] = [:]
     /// In-flight fetches by chunk start. They outlive the loading request that started them, which may be cancelled while another one waits on the same chunk.
     private var fetches: [Int64: Task<Data?, Never>] = [:]
     private var cache: [Int64: Data] = [:]
@@ -42,7 +44,7 @@ final class RangeLoader: NSObject, AVAssetResourceLoaderDelegate {
     /// Set by the first failure reported, so no second one follows.
     private var reported = false
     private var ahead = 0
-    /// Chunks whose fetch was started ahead of a read: if one gives up it says nothing, and the read that needs it fetches it again.
+    /// Chunks whose fetch was started ahead of a read: if one gives up it says nothing, and a read waiting for it fetches it again.
     private var lookAhead: Set<Int64> = []
     /// Reads a fresh address for the stream after a 403; for `-musicSource` it is the same URL.
     private let refresh: @MainActor () async -> URL?
@@ -91,6 +93,7 @@ final class RangeLoader: NSObject, AVAssetResourceLoaderDelegate {
         refreshing?.cancel()
         pending = []
         tasks = [:]
+        waiting = [:]
         fetches = [:]
     }
 
@@ -106,11 +109,17 @@ final class RangeLoader: NSObject, AVAssetResourceLoaderDelegate {
     }
 
     nonisolated func resourceLoader(_ resourceLoader: AVAssetResourceLoader, didCancel loadingRequest: AVAssetResourceLoadingRequest) {
-        MainActor.assumeIsolated { tasks.removeValue(forKey: ObjectIdentifier(loadingRequest))?.cancel() }
+        MainActor.assumeIsolated {
+            tasks.removeValue(forKey: ObjectIdentifier(loadingRequest))?.cancel()
+            waiting[ObjectIdentifier(loadingRequest)] = nil
+        }
     }
 
     private func serve(_ request: AVAssetResourceLoadingRequest) async {
-        defer { tasks[ObjectIdentifier(request)] = nil }
+        defer {
+            tasks[ObjectIdentifier(request)] = nil
+            waiting[ObjectIdentifier(request)] = nil
+        }
         let data = request.dataRequest
         var offset = data?.currentOffset ?? 0
         // Without a data request only the file's size and type are wanted, which the first bytes give.
@@ -123,7 +132,9 @@ final class RangeLoader: NSObject, AVAssetResourceLoaderDelegate {
             } else {
                 // Once the walk is done every read that is not pinned wants audio; set before the fetch so that storing the chunk drops the ones far from this read, not from the old one.
                 if scan?.state == .done { lastRead = offset }
+                waiting[ObjectIdentifier(request)] = range.lowerBound
                 let body = await chunk(range)
+                waiting[ObjectIdentifier(request)] = nil
                 guard !request.isCancelled, !request.isFinished else { return }
                 guard !Task.isCancelled else { return request.finishLoading(with: URLError(.cancelled)) }
                 guard let body, let part = ByteRange.slice(offset: offset, end: end, chunkStart: range.lowerBound, length: body.count) else {
@@ -203,7 +214,6 @@ final class RangeLoader: NSObject, AVAssetResourceLoaderDelegate {
             fetches[range.lowerBound] = nil
             lookAhead.remove(range.lowerBound)
         }
-        let quiet = lookAhead.contains(range.lowerBound)
         let again = dropped.contains(range.lowerBound)
         if again { refetches += 1 }
         var failures = 0
@@ -220,7 +230,8 @@ final class RangeLoader: NSObject, AVAssetResourceLoaderDelegate {
             guard !Task.isCancelled, !closed, refusal == nil else { return nil }
             let recovery = again ? PlaybackRules.fetchRecovery(status: status, failures: failures, staleAddress: generation != addressGeneration, sinceRefresh: lastRefresh.map { $0.duration(to: .now) }) : .fail
             guard recovery != .fail else {
-                if !quiet {
+                // A give-up says nothing when it is a look-ahead's or no live read waits for the chunk: the chunk stays dropped and a later read fetches it again.
+                if !(again && (lookAhead.contains(range.lowerBound) || !waiting.values.contains(range.lowerBound))) {
                     refuse(status, at: range.lowerBound)
                     // The text a failure of that kind shows before ready; `MusicBackend.relay` swaps in the 403 message.
                     if again { report(refusedStatus ?? 0 == 0 ? PlaybackRules.playbackMessage(domain: NSURLErrorDomain, code: URLError.networkConnectionLost.rawValue, httpStatus: nil) : PlaybackRules.playbackMessage(domain: "AVFoundationErrorDomain", code: -11800, httpStatus: refusedStatus)) }
