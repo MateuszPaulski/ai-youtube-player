@@ -68,7 +68,7 @@ teardown ok
 smoke ok
 ```
 
-A smoke run neither reads nor writes the saved lists unless `-store` is given; `store off` says so. `teardown ok` comes after the player has been torn down as it is when you switch players, followed by a 300 ms wait for cancellations and callbacks to land; a crash there fails the run. `embed controls=0 iframe=true` is read back from the embedded player's own address, so a build that failed to hide YouTube's bar fails the run. `hitContent` says a click at the centre of the video would reach the player, `hitControls` that a click on the control bar (forced visible in a smoke run) would not; `hitBack` that a click on the back button's spot would not either; `hitTitle` that a click on the spot of the title label (native and music players) still reaches the player, because the label lets clicks through; `title=known` or `none` says whether the video on screen has a title, and the text is never logged; the run fails if any of the four checks is wrong.
+A smoke run neither reads nor writes the saved lists unless `-store` is given; `store off` says so. `teardown ok` comes after the player has been torn down as it is when you switch players, followed by a 300 ms wait for cancellations and callbacks to land; a crash there fails the run. `embed controls=0 iframe=true` is read back from the embedded player's own address, so a build that failed to hide YouTube's bar fails the run. `hitContent` says a click at the centre of the video would reach the player, `hitControls` that a click on the control bar (forced visible in a smoke run) would not; `hitBack` that a click on the back button's spot would not either; `hitTitle` that a click on the spot of the title label still reaches the player, because the label lets clicks through; `title=known` or `none` says whether the video on screen has a title, and the text is never logged; the run fails if any of the four checks is wrong.
 
 <details>
 <summary>Native run (<code>-player native</code>)</summary>
@@ -135,7 +135,7 @@ YTPlayer.app/Contents/MacOS/YTPlayer -url "https://youtu.be/aqz-KE-bpKQ" -player
 YTPlayer.app/Contents/MacOS/YTPlayer -url "https://youtu.be/M7lc1UVf-VE" -player music -musicSource "http://127.0.0.1:8765/tone8.m4a?dur=8" -store rt-a -smokeTest YES
 ```
 
-The first run ends with `store saved queue=1 played=1 history=2`; the second starts with `store loaded queue=1 played=1 history=2 dropped=0`, logs one `load` and ends with `store saved queue=1 played=1 history=3`. `-smokeTitle <text>` (smoke runs only) gives the first video a title, so a run checks the label's placement: the music and native players draw it, the embed never does.
+The first run ends with `store saved queue=1 played=1 history=2`; the second starts with `store loaded queue=1 played=1 history=2 dropped=0`, logs one `load` and ends with `store saved queue=1 played=1 history=3`. `-smokeTitle <text>` (smoke runs only) gives the first video a title, so a run checks the label's placement: every player draws it, the embed too.
 
 ## Package pin
 

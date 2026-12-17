@@ -24,4 +24,4 @@ This amends the first consequence of ADR-0001: YouTube's control bar no longer s
 - Each backend must honour the quiet smoke mode.
 - Native playback through stream extraction is a separate decision, to be recorded in a later ADR.
 
-**Amended (2026-12-17).** The sentence that YouTube's overlays stay no longer holds for the bottom edge: see ADR-0010.
+**Amended (2026-12-17).** The sentence that YouTube's overlays stay no longer holds for the bottom row and the title bar: see ADR-0010.

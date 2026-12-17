@@ -11,4 +11,4 @@ Hard-to-reverse decisions, one record per file in `docs/adr/`.
 | [ADR-0005](docs/adr/0005-control-through-aiytplayer-url-scheme.md) | 2026-12-16 | proposed | Control from scripts and AI agents through an aiytplayer:// URL scheme |
 | [ADR-0006](docs/adr/0006-queue-and-history-kept-in-a-json-file.md) | 2026-12-16 | proposed | Queue and History are kept in a JSON file in the app's container |
 | [ADR-0007](docs/adr/0007-developer-id-releases-from-ci.md) | 2026-12-17 | proposed | Releases signed with the owner's Developer ID and notarised in CI on a version tag |
-| [ADR-0010](docs/adr/0010-hide-embed-bottom-overlays.md) | 2026-12-17 | proposed | Hide the embed's bottom row ("More videos", "Watch on YouTube", share) with a stylesheet injected into the embed frame |
+| [ADR-0010](docs/adr/0010-hide-embed-bottom-overlays.md) | 2026-12-17 | proposed | Hide the embed's bottom row and title bar with a stylesheet injected into the embed frame, and draw the title ourselves |

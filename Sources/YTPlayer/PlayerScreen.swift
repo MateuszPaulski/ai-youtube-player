@@ -24,7 +24,7 @@ struct PlayerScreen: View {
             if let state = session.backend?.state { backButton(state).frame(maxHeight: .infinity).ignoresSafeArea(edges: .top) }
         }
         .overlay(alignment: .topLeading) {
-            if let state = session.backend?.state, kind.showsTitle, let title = model.nowPlayingTitle {
+            if let state = session.backend?.state, let title = model.nowPlayingTitle {
                 titleLabel(title, visible: chromeVisible(state)).ignoresSafeArea(edges: .top)
             }
         }
