@@ -132,7 +132,7 @@ Area: Music player · Added: 2026-12-17 · Status: dropped
 
 **Known:** A real 3-hour track played with the cap lifted, ready after 26 s. The memory footprint was about 2.1 times the file (about 365 MiB for 3 hours, about 710 MiB for 6), partly a second copy of each chunk that IDEA-0005 found and [pull request #21](https://github.com/MateuszPaulski/ai-youtube-player/pull/21) removes; the whole track would still be held.
 
-**Dropped because:** The memory cost. Keeping only the fragment headers and a bounded amount of audio removes the limit without that cost. [pull request #21](https://github.com/MateuszPaulski/ai-youtube-player/pull/21) raises the limit to about 18 hours (1 GiB) by keeping the headers and a bounded amount of audio.
+**Dropped because:** The memory cost. Keeping only the fragment headers and a bounded amount of audio removes the limit without that cost. [Pull request #21](https://github.com/MateuszPaulski/ai-youtube-player/pull/21) raises the limit to about 18 hours (1 GiB) by keeping the headers and a bounded amount of audio.
 
 ## IDEA-0009 — Playlists
 
