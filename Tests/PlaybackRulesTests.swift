@@ -30,4 +30,32 @@ final class PlaybackRulesTests: XCTestCase {
         XCTAssertTrue(PlaybackRules.reachedEnd(time: 99.8, duration: 100))
         XCTAssertFalse(PlaybackRules.reachedEnd(time: 99, duration: 100))
     }
+
+    func testANoReplyOrAServerErrorIsTriedAgainAfterGrowingPauses() {
+        for status in [0, 500, 503] {
+            XCTAssertEqual(PlaybackRules.fetchRecovery(status: status, failures: 0, staleAddress: false, sinceRefresh: nil), .retry(after: .seconds(1)), "\(status)")
+            XCTAssertEqual(PlaybackRules.fetchRecovery(status: status, failures: 1, staleAddress: false, sinceRefresh: nil), .retry(after: .seconds(2)), "\(status)")
+            XCTAssertEqual(PlaybackRules.fetchRecovery(status: status, failures: 2, staleAddress: false, sinceRefresh: nil), .retry(after: .seconds(4)), "\(status)")
+            XCTAssertEqual(PlaybackRules.fetchRecovery(status: status, failures: 3, staleAddress: false, sinceRefresh: nil), .fail, "\(status)")
+        }
+    }
+
+    func testARefusedAddressIsReadAgainAtMostOnceInTenMinutes() {
+        XCTAssertEqual(PlaybackRules.fetchRecovery(status: 403, failures: 0, staleAddress: false, sinceRefresh: nil), .refresh)
+        XCTAssertEqual(PlaybackRules.fetchRecovery(status: 403, failures: 0, staleAddress: false, sinceRefresh: .seconds(600)), .refresh)
+        XCTAssertEqual(PlaybackRules.fetchRecovery(status: 403, failures: 0, staleAddress: false, sinceRefresh: .seconds(599)), .fail)
+        XCTAssertEqual(PlaybackRules.fetchRecovery(status: 403, failures: 3, staleAddress: false, sinceRefresh: nil), .fail)
+    }
+
+    func testAFetchThatUsedAReplacedAddressTriesAgainAtOnce() {
+        XCTAssertEqual(PlaybackRules.fetchRecovery(status: 403, failures: 1, staleAddress: true, sinceRefresh: .seconds(1)), .retry(after: .zero))
+        XCTAssertEqual(PlaybackRules.fetchRecovery(status: 0, failures: 0, staleAddress: true, sinceRefresh: nil), .retry(after: .zero))
+        XCTAssertEqual(PlaybackRules.fetchRecovery(status: 403, failures: 3, staleAddress: true, sinceRefresh: nil), .fail)
+    }
+
+    func testOtherRepliesFailAtOnce() {
+        for status in [206, 404, 416] {
+            XCTAssertEqual(PlaybackRules.fetchRecovery(status: status, failures: 0, staleAddress: false, sinceRefresh: nil), .fail, "\(status)")
+        }
+    }
 }
