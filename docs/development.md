@@ -19,7 +19,7 @@ open build/Build/Products/Release/YTPlayer.app
 
 The app ends up at `build/Build/Products/Release/YTPlayer.app`. The Xcode project is generated and is not checked in.
 
-The app is signed ad hoc (`CODE_SIGN_IDENTITY: "-"`, no team) and is not notarised. It is meant to be built and run on your own Mac. Hardened runtime and the sandbox are on.
+A build from source is signed ad hoc (`CODE_SIGN_IDENTITY: "-"`, no team) and is not notarised; releases are re-signed and notarised in CI (see Releasing). Hardened runtime and the sandbox are on.
 
 A plain `scripts/build-app.sh` builds an app that claims the `aiytplayer` scheme. Build a throwaway or test copy only with `scripts/build-app.sh YTP_URL_SCHEME=aiytplayer-dbg PRODUCT_BUNDLE_IDENTIFIER=pl.com.c1.ytplayer.dbg`, and in a separate checkout or worktree: the script always writes to `build/Build/Products/Release/YTPlayer.app`, so a test build there replaces the app that answers real links. The script prints the scheme the built app claims, so a wrong build is visible.
 
@@ -143,7 +143,38 @@ YouTubeKit is pinned by commit (the 0.4.12 tag) in `project.yml`. `scripts/check
 
 ## CI
 
-[`.github/workflows/ci.yml`](../.github/workflows/ci.yml) runs on pushes to `main` and on pull requests. On a hosted macOS runner with Xcode 27.2 it installs XcodeGen, generates the project, runs the unit tests and builds the app with `scripts/build-app.sh`.
+[`.github/workflows/ci.yml`](../.github/workflows/ci.yml) runs on pushes to `main` and on pull requests. On a hosted macOS runner with Xcode 27.2 it installs XcodeGen, generates the project, runs the unit tests and packages the app with `scripts/release.sh package` (which runs `scripts/build-app.sh`), passes the zip through the artifact upload and download actions, and re-signs it with `sign --adhoc`. `release.yml` runs only for version tags (see Releasing).
+
+## Releasing
+
+A release is a version tag on `main`; only the owner can create `v*` tags. Raise `MARKETING_VERSION` in `project.yml` in a pull request, merge it, then:
+
+```sh
+git tag -a v1.2 -m "YT Player 1.2" && git push origin v1.2
+```
+
+[`release.yml`](../.github/workflows/release.yml) checks that the tag is `vX.Y` or `vX.Y.Z`, is on `main` and equals `MARKETING_VERSION`. A job without secrets runs the unit tests and `scripts/release.sh package` (ad hoc Release build, package pin checked, `CURRENT_PROJECT_VERSION` = commit count, zip). After the owner approves the `release` environment, a second job on a fresh machine imports the certificate into a temporary keychain, runs `scripts/release.sh sign --developer-id` (re-sign with hardened runtime, a secure timestamp and the same entitlements; notarise; staple; zip; SHA-256), deletes the keychain and uploads the zip and its `.sha256` to a **draft** release. Download the draft, check it (below), then `gh release edit v1.2 --draft=false`. Re-running a failed run replaces the draft's files; a published release is never changed: tag a new version.
+
+Secrets, in the `release` environment only (never repository secrets):
+
+| Secret | What |
+| --- | --- |
+| `DEVELOPER_ID_P12_BASE64` | Developer ID Application certificate and key, `.p12`, base64 |
+| `DEVELOPER_ID_P12_PASSWORD` | its export password |
+| `APPLE_TEAM_ID` | the team the certificate must belong to |
+| `NOTARY_KEY_ID`, `NOTARY_ISSUER_ID` | App Store Connect team API key id and issuer id |
+| `NOTARY_KEY_P8_BASE64` | that key's `.p8`, base64 |
+
+Rotate by creating the new certificate or key, setting the secret again (`base64 -i new.p12 | gh secret set DEVELOPER_ID_P12_BASE64 --env release`), and then revoking the old one. Pull requests and pushes never see these secrets: `ci.yml` uses no environment, and `release.yml` runs only for `v*` tags.
+
+Check a download: `spctl -a -vv -t exec YTPlayer.app` (accepted, `source=Notarized Developer ID`), `codesign -dv --verbose=4 YTPlayer.app` (`Identifier=pl.com.c1.ytplayer`, the expected `TeamIdentifier`), `xcrun stapler validate YTPlayer.app`.
+
+Packaging without a certificate, in a separate worktree, with the test-build overrides:
+
+```sh
+scripts/release.sh package YTP_URL_SCHEME=aiytplayer-dbg PRODUCT_BUNDLE_IDENTIFIER=pl.com.c1.ytplayer.dbg
+scripts/release.sh sign --adhoc
+```
 
 ## Contributing
 
