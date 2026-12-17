@@ -34,6 +34,30 @@ final class ByteRangeTests: XCTestCase {
         XCTAssertEqual(ByteRange.chunks(total: .max).last, (127 * mebi)...(128 * mebi - 1))
     }
 
+    func testNothingIsDroppedWithinTheBudget() {
+        XCTAssertEqual(ByteRange.evictions(sizes: [0: mebi, mebi: mebi, 2 * mebi: mebi], budget: 3 * mebi, anchor: 0), [])
+        XCTAssertEqual(ByteRange.evictions(sizes: [:], budget: 0, anchor: 0), [])
+    }
+
+    func testTheChunksFarthestFromTheLastReadGoFirst() {
+        let sizes = Dictionary(uniqueKeysWithValues: (0..<10).map { (Int64($0) * mebi, mebi) })
+        XCTAssertEqual(ByteRange.evictions(sizes: sizes, budget: 4 * mebi, anchor: 5 * mebi + 100), [0, mebi, 9 * mebi, 2 * mebi, 8 * mebi, 3 * mebi])
+    }
+
+    func testATieDropsTheChunkBehindTheRead() {
+        XCTAssertEqual(ByteRange.evictions(sizes: [0: mebi, 2 * mebi: mebi, 4 * mebi: mebi], budget: 2 * mebi, anchor: 2 * mebi + 5), [0])
+    }
+
+    func testTheShortLastChunkCountsItsOwnSize() {
+        XCTAssertEqual(ByteRange.evictions(sizes: [0: mebi, mebi: 10], budget: mebi, anchor: 0), [mebi])
+        XCTAssertEqual(ByteRange.evictions(sizes: [0: mebi, mebi: 10], budget: mebi + 10, anchor: 0), [])
+    }
+
+    func testAReadPastTheCachedChunksDropsTheLowestFirst() {
+        let sizes = Dictionary(uniqueKeysWithValues: (0..<4).map { (Int64($0) * mebi, mebi) })
+        XCTAssertEqual(ByteRange.evictions(sizes: sizes, budget: 2 * mebi, anchor: 100 * mebi), [0, mebi])
+    }
+
     func testChunkNeverOverflows() {
         XCTAssertNotNil(ByteRange.chunk(containing: .max, total: nil))
         XCTAssertEqual(ByteRange.chunk(containing: .max - 1, total: nil)?.upperBound, .max - 1)

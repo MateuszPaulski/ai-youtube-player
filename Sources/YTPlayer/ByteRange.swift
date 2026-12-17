@@ -33,6 +33,18 @@ enum ByteRange {
         return lo < hi ? lo..<hi : nil
     }
 
+    /// The cached chunks to drop, farthest from the chunk holding `anchor` first, until the rest fit in `budget` bytes. Of two as far, the one before `anchor` goes first: playback moves forward.
+    static func evictions(sizes: [Int64: Int64], budget: Int64, anchor: Int64) -> [Int64] {
+        let center = anchor / chunkSize * chunkSize
+        var excess = sizes.values.reduce(0, +) - budget
+        var drops: [Int64] = []
+        for start in sizes.keys.sorted(by: { abs($0 - center) != abs($1 - center) ? abs($0 - center) > abs($1 - center) : $0 < $1 }) where excess > 0 {
+            drops.append(start)
+            excess -= sizes[start] ?? 0
+        }
+        return drops
+    }
+
     /// `bytes 0-1023/21700000`; nil for `bytes */100`, garbage, no header, or numbers that don't fit (`first <= last < total`).
     static func parse(contentRange: String?) -> Reply? {
         guard let match = contentRange?.wholeMatch(of: /bytes (\d+)-(\d+)\/(\d+)/),
