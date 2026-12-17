@@ -29,9 +29,9 @@ final class ByteRangeTests: XCTestCase {
     }
 
     func testChunkListNeverOutgrowsTheLimit() {
-        XCTAssertEqual(ByteRange.chunks(total: ByteRange.maxTotal).count, 128)
-        XCTAssertEqual(ByteRange.chunks(total: .max).count, 128)
-        XCTAssertEqual(ByteRange.chunks(total: .max).last, (127 * mebi)...(128 * mebi - 1))
+        XCTAssertEqual(ByteRange.chunks(total: ByteRange.maxTotal).count, 1024)
+        XCTAssertEqual(ByteRange.chunks(total: .max).count, 1024)
+        XCTAssertEqual(ByteRange.chunks(total: .max).last, (1023 * mebi)...(1024 * mebi - 1))
     }
 
     func testNothingIsDroppedWithinTheBudget() {
@@ -93,6 +93,12 @@ final class ByteRangeTests: XCTestCase {
         XCTAssertFalse(ByteRange.isTooLong(total: ByteRange.maxTotal))
         XCTAssertTrue(ByteRange.isTooLong(total: ByteRange.maxTotal + 1))
         XCTAssertFalse(ByteRange.isTooLong(total: 9_806_435))
+        XCTAssertFalse(ByteRange.isTooLong(total: 700_000_000))
+    }
+
+    func testThreeHoursIsOverTheBudgetButNotTooLong() {
+        XCTAssertGreaterThan(176_488_952, ByteRange.memoryBudget)
+        XCTAssertFalse(ByteRange.isTooLong(total: 176_488_952))
     }
 
     func testContentRangeParses() {

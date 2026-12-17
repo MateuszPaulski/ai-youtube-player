@@ -1,7 +1,9 @@
 enum ByteRange {
     static let chunkSize: Int64 = 1 << 20
-    /// The longest track the player takes, all of it held in memory: 128 MiB is about 2 hours of audio.
-    static let maxTotal: Int64 = 128 << 20
+    /// Audio kept in memory: 128 MiB is about 2 hours. A track within it is kept whole; a longer one keeps its box headers and the chunks nearest the last read (ADR-0008).
+    static let memoryBudget: Int64 = 128 << 20
+    /// The longest track the player takes: 1 GiB is about 18 hours at 128 kbit/s; YouTube's longest videos (12 hours) are about 700 MB.
+    static let maxTotal: Int64 = 1 << 30
 
     /// A parsed `Content-Range` header: bytes `first...last` of `total`.
     struct Reply: Equatable {

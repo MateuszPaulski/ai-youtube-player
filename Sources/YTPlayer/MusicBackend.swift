@@ -40,9 +40,10 @@ final class MusicBackend: PlayerBackend {
         state.isPlaying = true
         loadTask = Task { [weak self] in
             do {
+                let budget = try Self.audioBudget()
                 let (url, source) = try await Self.source(id: id)
                 // A switch or a failed run can tear this backend down while the address was still being read.
-                guard !Task.isCancelled, let loader = self?.startLoader(url: url, source: source) else { return }
+                guard !Task.isCancelled, let loader = self?.startLoader(url: url, source: source, budget: budget) else { return }
                 // Only the loader is held across the wait, so a backend torn down meanwhile can be freed.
                 let track = try await loader.asset.loadTracks(withMediaType: .audio).first
                 guard !Task.isCancelled, let self else { return }
@@ -62,9 +63,9 @@ final class MusicBackend: PlayerBackend {
         }
     }
 
-    private func startLoader(url: URL, source: String) -> RangeLoader {
+    private func startLoader(url: URL, source: String, budget: Int64) -> RangeLoader {
         self.source = source
-        let loader = RangeLoader(source: url, loopbackOnly: source == "local")
+        let loader = RangeLoader(source: url, loopbackOnly: source == "local", budget: budget)
         self.loader = loader
         loadStarted = .now
         return loader
@@ -109,7 +110,7 @@ final class MusicBackend: PlayerBackend {
             if measured && (peak > 0.01 || elapsed >= 5) { break }
         }
         let avDuration = player.currentItem?.duration.seconds ?? 0
-        let line = String(format: "music source=%@ duration=%.1f avDuration=%.1f clock=%.2fx rate=%d taps=%d peak=%.2f bar=%d bars=%d tallest=%.0f time=%.1f", source, state.duration, avDuration, clock, Int(last.sampleRate), last.calls, peak, bar, last.bars, tallest, time)
+        let line = String(format: "music source=%@ duration=%.1f avDuration=%.1f clock=%.2fx rate=%d taps=%d peak=%.2f bar=%d bars=%d tallest=%.0f time=%.1f %@", source, state.duration, avDuration, clock, Int(last.sampleRate), last.calls, peak, bar, last.bars, tallest, time, loader?.stats ?? "")
         return ([line], last.calls > 0 && peak > 0.01 && driver.isPlaying && (0.9...1.1).contains(clock) && tallest > SpectrumView.baseline)
     }
 
@@ -122,6 +123,13 @@ final class MusicBackend: PlayerBackend {
         driver.player.currentItem?.audioMix = nil
         driver.tearDown()
         loader?.cancelAll()
+    }
+
+    /// Smoke runs only: `-musicBudget <MiB>` keeps that much audio instead of 128 MiB, so a short file is handled as a long track is.
+    private static func audioBudget() throws(ExtractError) -> Int64 {
+        guard PlayerModel.smokeTestRequested, let value = UserDefaults.standard.volatileDomain(forName: UserDefaults.argumentDomain)["musicBudget"] as? String else { return ByteRange.memoryBudget }
+        guard let mib = Int64(value), (1...128).contains(mib) else { throw ExtractError(message: "-musicBudget must be a whole number of MiB from 1 to 128.") }
+        return mib << 20
     }
 
     /// Smoke runs only: `-musicSource <url>` plays a loopback file instead of reading YouTube, and never falls back to reading YouTube.
