@@ -27,6 +27,7 @@ struct PlayerScreen: View {
                     backButton(state)
                     if kind.showsTitle, let title = model.nowPlayingTitle { titleLabel(title, visible: chromeVisible(state)) }
                 }
+                .ignoresSafeArea(edges: .top)
             }
         }
         .task(id: [String(play.serial), kind.rawValue]) {
