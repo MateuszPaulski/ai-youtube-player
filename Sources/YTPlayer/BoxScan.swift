@@ -98,7 +98,7 @@ struct BoxScan {
 
     private mutating func pin(_ bytes: Data, at offset: Int64) {
         pinnedBytes += Int64(bytes.count)
-        if let last = runs.last, last.start + Int64(last.bytes.count) == offset {
+        if runs.last.map({ $0.start + Int64($0.bytes.count) }) == offset {
             runs[runs.count - 1].bytes.append(bytes)
         } else if runs.count < Self.maxRuns {
             // Copied into its own buffer: a slice would keep its whole 1 MiB chunk alive.

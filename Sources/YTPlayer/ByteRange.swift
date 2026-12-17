@@ -40,9 +40,9 @@ enum ByteRange {
         let center = anchor / chunkSize * chunkSize
         var excess = sizes.values.reduce(0, +) - budget
         var drops: [Int64] = []
-        for start in sizes.keys.sorted(by: { abs($0 - center) != abs($1 - center) ? abs($0 - center) > abs($1 - center) : $0 < $1 }) where excess > 0 {
+        for (start, size) in sizes.sorted(by: { (abs($0.key - center), $1.key) > (abs($1.key - center), $0.key) }) where excess > 0 {
             drops.append(start)
-            excess -= sizes[start] ?? 0
+            excess -= size
         }
         return drops
     }

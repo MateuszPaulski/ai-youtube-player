@@ -71,12 +71,7 @@ final class MusicBackend: PlayerBackend {
             return try? await StreamExtractor.extract(id: id, audioOnly: true).url
         }
         loader.onProgress = { [weak self] in self?.relay(.progress) }
-        loader.onRefusal = { [weak self] in self?.relay(.failed($0)) }
-        loader.onGiveUp = { [weak self, weak loader] in
-            // The text a failure of that kind shows before ready; `relay` swaps in the 403 message.
-            let status = loader?.refusedStatus ?? 0
-            self?.relay(.failed(status == 0 ? PlaybackRules.playbackMessage(domain: NSURLErrorDomain, code: URLError.networkConnectionLost.rawValue, httpStatus: nil) : PlaybackRules.playbackMessage(domain: "AVFoundationErrorDomain", code: -11800, httpStatus: status)))
-        }
+        loader.onFailure = { [weak self] in self?.relay(.failed($0)) }
         self.loader = loader
         loadStarted = .now
         relay(.progress)

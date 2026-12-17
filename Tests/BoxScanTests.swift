@@ -67,9 +67,7 @@ final class BoxScanTests: XCTestCase {
 
     func testWaitsForTheMissingPiece() {
         let file = file
-        let count = (file.count + 99) / 100
-        var scan = BoxScan(total: Int64(file.count))
-        for index in 1..<count { scan.feed(file.subdata(in: index * 100..<min(file.count, (index + 1) * 100)), at: Int64(index * 100)) }
+        var scan = scanned(file, piece: 100, order: Array(1..<(file.count + 99) / 100))
         XCTAssertEqual(scan.state, .scanning)
         XCTAssertEqual(scan.pinnedBytes, 0)
         XCTAssertNil(scan.pinned(from: 0, through: nil))
@@ -79,10 +77,8 @@ final class BoxScanTests: XCTestCase {
 
     func testAPieceFedAgainIsIgnored() {
         let file = file
-        var scan = BoxScan(total: Int64(file.count))
-        for _ in 0..<2 {
-            for index in 0..<(file.count + 99) / 100 { scan.feed(file.subdata(in: index * 100..<min(file.count, (index + 1) * 100)), at: Int64(index * 100)) }
-        }
+        let count = (file.count + 99) / 100
+        let scan = scanned(file, piece: 100, order: Array(0..<count) + Array(0..<count))
         XCTAssertEqual(scan.state, .done)
         XCTAssertEqual(scan.pinnedBytes, 378)
     }
