@@ -13,3 +13,4 @@ Hard-to-reverse decisions, one record per file in `docs/adr/`.
 | [ADR-0007](docs/adr/0007-developer-id-releases-from-ci.md) | 2026-12-17 | proposed | Releases signed with the owner's Developer ID and notarised in CI on a version tag |
 | [ADR-0008](docs/adr/0008-ad-hoc-releases-until-developer-id.md) | 2026-12-17 | proposed | Releases are signed ad hoc until a Developer ID exists |
 | [ADR-0010](docs/adr/0010-hide-embed-chrome.md) | 2026-12-17 | proposed | Hide the embed's bottom row and title bar with a stylesheet, and draw the title ourselves |
+| [ADR-0011](docs/adr/0011-music-player-keeps-headers-bounds-audio.md) | 2026-12-17 | proposed | Music player: box headers kept and audio bounded in memory, the network read during playback |

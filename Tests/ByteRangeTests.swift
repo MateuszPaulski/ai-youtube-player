@@ -29,9 +29,33 @@ final class ByteRangeTests: XCTestCase {
     }
 
     func testChunkListNeverOutgrowsTheLimit() {
-        XCTAssertEqual(ByteRange.chunks(total: ByteRange.maxTotal).count, 128)
-        XCTAssertEqual(ByteRange.chunks(total: .max).count, 128)
-        XCTAssertEqual(ByteRange.chunks(total: .max).last, (127 * mebi)...(128 * mebi - 1))
+        XCTAssertEqual(ByteRange.chunks(total: ByteRange.maxTotal).count, 1024)
+        XCTAssertEqual(ByteRange.chunks(total: .max).count, 1024)
+        XCTAssertEqual(ByteRange.chunks(total: .max).last, (1023 * mebi)...(1024 * mebi - 1))
+    }
+
+    func testNothingIsDroppedWithinTheBudget() {
+        XCTAssertEqual(ByteRange.evictions(sizes: [0: mebi, mebi: mebi, 2 * mebi: mebi], budget: 3 * mebi, anchor: 0), [])
+        XCTAssertEqual(ByteRange.evictions(sizes: [:], budget: 0, anchor: 0), [])
+    }
+
+    func testTheChunksFarthestFromTheLastReadGoFirst() {
+        let sizes = Dictionary(uniqueKeysWithValues: (0..<10).map { (Int64($0) * mebi, mebi) })
+        XCTAssertEqual(ByteRange.evictions(sizes: sizes, budget: 4 * mebi, anchor: 5 * mebi + 100), [0, mebi, 9 * mebi, 2 * mebi, 8 * mebi, 3 * mebi])
+    }
+
+    func testATieDropsTheChunkBehindTheRead() {
+        XCTAssertEqual(ByteRange.evictions(sizes: [0: mebi, 2 * mebi: mebi, 4 * mebi: mebi], budget: 2 * mebi, anchor: 2 * mebi + 5), [0])
+    }
+
+    func testTheShortLastChunkCountsItsOwnSize() {
+        XCTAssertEqual(ByteRange.evictions(sizes: [0: mebi, mebi: 10], budget: mebi, anchor: 0), [mebi])
+        XCTAssertEqual(ByteRange.evictions(sizes: [0: mebi, mebi: 10], budget: mebi + 10, anchor: 0), [])
+    }
+
+    func testAReadPastTheCachedChunksDropsTheLowestFirst() {
+        let sizes = Dictionary(uniqueKeysWithValues: (0..<4).map { (Int64($0) * mebi, mebi) })
+        XCTAssertEqual(ByteRange.evictions(sizes: sizes, budget: 2 * mebi, anchor: 100 * mebi), [0, mebi])
     }
 
     func testChunkNeverOverflows() {
@@ -69,6 +93,12 @@ final class ByteRangeTests: XCTestCase {
         XCTAssertFalse(ByteRange.isTooLong(total: ByteRange.maxTotal))
         XCTAssertTrue(ByteRange.isTooLong(total: ByteRange.maxTotal + 1))
         XCTAssertFalse(ByteRange.isTooLong(total: 9_806_435))
+        XCTAssertFalse(ByteRange.isTooLong(total: 700_000_000))
+    }
+
+    func testThreeHoursIsOverTheBudgetButNotTooLong() {
+        XCTAssertGreaterThan(176_488_952, ByteRange.memoryBudget)
+        XCTAssertFalse(ByteRange.isTooLong(total: 176_488_952))
     }
 
     func testContentRangeParses() {

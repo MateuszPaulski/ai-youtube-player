@@ -56,6 +56,7 @@ targets:
       - Sources/YTPlayer/Spectrum.swift
       - Sources/YTPlayer/SampleTimeline.swift
       - Sources/YTPlayer/ByteRange.swift
+      - Sources/YTPlayer/BoxScan.swift
       - Sources/YTPlayer/TitleLookup.swift
       - Sources/YTPlayer/PlayQueue.swift
       - Sources/YTPlayer/PlayHistory.swift

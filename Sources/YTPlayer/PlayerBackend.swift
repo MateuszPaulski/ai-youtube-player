@@ -20,6 +20,8 @@ enum PlayerEvent: Sendable {
     /// "PLAYING", "PAUSED", "BUFFERING", "ENDED" ...
     case state(String)
     case failed(String)
+    /// Something new arrived while loading; restarts the load watchdog (music only).
+    case progress
 }
 
 struct PlayerStart: Sendable {
