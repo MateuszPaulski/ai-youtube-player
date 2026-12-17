@@ -143,19 +143,58 @@ YouTubeKit is pinned by commit (the 0.4.12 tag) in `project.yml`. `scripts/check
 
 ## CI
 
-[`.github/workflows/ci.yml`](../.github/workflows/ci.yml) runs on pushes to `main` and on pull requests. On a hosted macOS runner with Xcode 27.2 it installs XcodeGen, generates the project, runs the unit tests and packages the app with `scripts/release.sh package` (which runs `scripts/build-app.sh`), passes the zip through the artifact upload and download actions, and re-signs it with `sign --adhoc`. `release.yml` runs only for version tags (see Releasing).
+[`.github/workflows/ci.yml`](../.github/workflows/ci.yml) runs on pushes to `main` and on pull requests. On a hosted macOS runner with Xcode 27.2 it installs XcodeGen (a pinned release zip checked against its SHA-256 in `scripts/install-xcodegen.sh`), generates the project, runs the unit tests and packages the app with `scripts/release.sh package` (which runs `scripts/build-app.sh`), passes the zip through the artifact upload and download actions, and re-signs it with `sign --adhoc`. `release.yml` runs only for version tags (see Releasing).
 
 ## Releasing
 
-A release is a version tag on `main`; only the owner can create `v*` tags. Raise `MARKETING_VERSION` in `project.yml` in a pull request, merge it, then:
+A release is a version tag on `main`; once the tag ruleset below exists, only the owner can create `v*` tags. Do the one-time setup below first. Raise `MARKETING_VERSION` in `project.yml` in a pull request, merge it, then:
 
 ```sh
 git tag -a v1.2 -m "YT Player 1.2" && git push origin v1.2
 ```
 
-[`release.yml`](../.github/workflows/release.yml) checks that the tag is `vX.Y` or `vX.Y.Z`, is on `main` and equals `MARKETING_VERSION`. A job without secrets runs the unit tests and `scripts/release.sh package` (ad hoc Release build, package pin checked, `CURRENT_PROJECT_VERSION` = commit count, zip). After the owner approves the `release` environment, a second job on a fresh machine imports the certificate into a temporary keychain, runs `scripts/release.sh sign --developer-id` (re-sign with hardened runtime, a secure timestamp and the same entitlements; notarise; staple; zip; SHA-256), deletes the keychain and uploads the zip and its `.sha256` to a **draft** release. Download the draft, check it (below), then `gh release edit v1.2 --draft=false`. Re-running a failed run replaces the draft's files; a published release is never changed: tag a new version.
+[`release.yml`](../.github/workflows/release.yml) checks that the tag is `vX.Y` or `vX.Y.Z`, is on `main` and equals `MARKETING_VERSION`, and that the `release` environment is protected (below). A job without secrets runs the unit tests and `scripts/release.sh package` (ad hoc Release build, package pin checked, `CURRENT_PROJECT_VERSION` = commit count, zip). After the owner approves the `release` environment, a second job on a fresh machine imports the certificate into a temporary keychain, runs `scripts/release.sh sign --developer-id` (re-sign with hardened runtime, a secure timestamp and the same entitlements; notarise; staple; zip; SHA-256), deletes the keychain and uploads the zip and its `.sha256` to a **draft** release. Download the draft, check it (below), then `gh release edit v1.2 --draft=false`. Re-running a failed run replaces the draft's files; a published release is never changed: tag a new version. The package is kept for 30 days: approve within that time, otherwise tag a new version.
 
-Secrets, in the `release` environment only (never repository secrets):
+Before approving a release, look at what changed in `.github/workflows/release.yml`, `scripts/release.sh` and `Sources/YTPlayer/YTPlayer.entitlements` since the previous tag.
+
+### One-time setup
+
+Do this before the first tag and before any `gh secret set`: a workflow that names a missing environment creates it unprotected, and the `build` job stops unless the `release` environment has a required-reviewers rule and a custom deployment policy. Run the commands in a clone of the repository (`gh` fills in `{owner}` and `{repo}`).
+
+The `release` environment, with yourself as the required reviewer and only `v*` tags allowed to deploy:
+
+```sh
+id=$(gh api user --jq .id)
+gh api -X PUT 'repos/{owner}/{repo}/environments/release' --input - <<EOF
+{"prevent_self_review": false, "reviewers": [{"type": "User", "id": $id}],
+ "deployment_branch_policy": {"protected_branches": false, "custom_branch_policies": true}}
+EOF
+gh api -X POST 'repos/{owner}/{repo}/environments/release/deployment-branch-policies' -f name='v*' -f type=tag
+```
+
+Or in the web UI: Settings, Environments, New environment `release`, Required reviewers: yourself (leave "Prevent self-review" off), Deployment branches and tags: Selected, Add rule, Ref type Tag, `v*`.
+
+A ruleset that keeps `v*` tags to repository admins, a ruleset that keeps `main` from being force-pushed or deleted (the build number and the "tag is on `main`" check rely on that), and immutable releases, so a published release and its tag can no longer change:
+
+```sh
+gh api -X POST 'repos/{owner}/{repo}/rulesets' --input - <<'EOF'
+{"name":"release tags","target":"tag","enforcement":"active",
+ "conditions":{"ref_name":{"include":["refs/tags/v*"],"exclude":[]}},
+ "rules":[{"type":"creation"},{"type":"update"},{"type":"deletion"},{"type":"non_fast_forward"}],
+ "bypass_actors":[{"actor_id":5,"actor_type":"RepositoryRole","bypass_mode":"always"}]}
+EOF
+gh api -X POST 'repos/{owner}/{repo}/rulesets' --input - <<'EOF'
+{"name":"main","target":"branch","enforcement":"active",
+ "conditions":{"ref_name":{"include":["~DEFAULT_BRANCH"],"exclude":[]}},
+ "rules":[{"type":"deletion"},{"type":"non_fast_forward"}],
+ "bypass_actors":[{"actor_id":5,"actor_type":"RepositoryRole","bypass_mode":"always"}]}
+EOF
+gh api -X PUT 'repos/{owner}/{repo}/immutable-releases'
+```
+
+### Secrets
+
+Set them after the setup above, in the `release` environment only (never repository secrets):
 
 | Secret | What |
 | --- | --- |
@@ -165,11 +204,15 @@ Secrets, in the `release` environment only (never repository secrets):
 | `NOTARY_KEY_ID`, `NOTARY_ISSUER_ID` | App Store Connect team API key id and issuer id |
 | `NOTARY_KEY_P8_BASE64` | that key's `.p8`, base64 |
 
-Rotate by creating the new certificate or key, setting the secret again (`base64 -i new.p12 | gh secret set DEVELOPER_ID_P12_BASE64 --env release`), and then revoking the old one. Pull requests and pushes never see these secrets: `ci.yml` uses no environment, and `release.yml` runs only for `v*` tags.
+Rotate by creating the new certificate or key and setting the secret again (`base64 -i new.p12 | gh secret set DEVELOPER_ID_P12_BASE64 --env release`). Then revoke the old App Store Connect API key. Leave the old certificate to expire and revoke it only if its key leaked, because revoking it can stop copies that are already distributed from opening. Pull requests and pushes never see these secrets: they live only in the `release` environment, which admits only `v*` tags and needs the owner's approval before a job reads them.
+
+### Checking a download
 
 Check a download: `spctl -a -vv -t exec YTPlayer.app` (accepted, `source=Notarized Developer ID`), `codesign -dv --verbose=4 YTPlayer.app` (`Identifier=pl.com.c1.ytplayer`, the expected `TeamIdentifier`), `xcrun stapler validate YTPlayer.app`.
 
-Packaging without a certificate, in a separate worktree, with the test-build overrides:
+### Packaging without a certificate
+
+In a separate worktree, with the test-build overrides:
 
 ```sh
 scripts/release.sh package YTP_URL_SCHEME=aiytplayer-dbg PRODUCT_BUNDLE_IDENTIFIER=pl.com.c1.ytplayer.dbg

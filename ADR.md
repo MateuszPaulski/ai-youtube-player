@@ -10,4 +10,4 @@ Hard-to-reverse decisions, one record per file in `docs/adr/`.
 | [ADR-0004](docs/adr/0004-music-player-audio-only-stream.md) | 2026-12-15 | proposed | Music player: audio-only stream through the slow extraction path, as a trial |
 | [ADR-0005](docs/adr/0005-control-through-aiytplayer-url-scheme.md) | 2026-12-16 | proposed | Control from scripts and AI agents through an aiytplayer:// URL scheme |
 | [ADR-0006](docs/adr/0006-queue-and-history-kept-in-a-json-file.md) | 2026-12-16 | proposed | Queue and History are kept in a JSON file in the app's container |
-| [ADR-0007](docs/adr/0007-developer-id-releases-from-ci.md) | 2026-12-17 | proposed | Releases signed with the owner's Developer ID and notarised in CI on a version tag; bundle id pl.com.c1.ytplayer |
+| [ADR-0007](docs/adr/0007-developer-id-releases-from-ci.md) | 2026-12-17 | proposed | Releases signed with the owner's Developer ID and notarised in CI on a version tag |
