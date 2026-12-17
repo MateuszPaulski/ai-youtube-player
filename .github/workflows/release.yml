@@ -16,17 +16,31 @@ defaults:
 
 jobs:
   build:
-    # No secrets in this job: it runs XcodeGen and the build tools. Signing happens on a fresh machine in `release`.
+    # No secrets in this job: it runs XcodeGen and the build tools. Signing happens on a fresh machine in a later job.
     runs-on: xcode-27
     timeout-minutes: 30
     permissions:
       actions: read
       contents: read
     outputs:
-      version: ${{ steps.tag.outputs.version }}
       sha: ${{ steps.tag.outputs.sha }}
+      signing: ${{ steps.mode.outputs.signing }}
       artifact-id: ${{ steps.package.outputs.artifact-id }}
     steps:
+      # Read once here, so both later jobs follow the same value. Expressions compare strings ignoring case; bash does not.
+      - name: Read the signing mode
+        id: mode
+        env:
+          RELEASE_SIGNING: ${{ vars.RELEASE_SIGNING }}
+        run: |
+          case "$RELEASE_SIGNING" in
+            '' | adhoc) signing=adhoc ;;
+            developer-id) signing=developer-id ;;
+            *) echo "::error::the repository variable RELEASE_SIGNING must be unset, adhoc or developer-id"; exit 1 ;;
+          esac
+          echo "signing: $signing"
+          echo "signing=$signing" >> "$GITHUB_OUTPUT"
+
       # Full commit SHA of v7.0.1.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -45,6 +59,7 @@ jobs:
           echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
 
       - name: Refuse unless the release environment is protected
+        if: steps.mode.outputs.signing == 'developer-id'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -78,15 +93,45 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
-  release:
+  release-adhoc:
+    # The default while there is no Developer ID: no environment, no secrets, no approval. Runs no build tools.
     needs: build
+    if: needs.build.outputs.signing == 'adhoc'
+    runs-on: xcode-27
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ needs.build.outputs.sha }}
+          persist-credentials: false
+
+      # Full commit SHA of v8.0.2; checks the artifact's digest. By id, so never an earlier attempt's artifact. A .zip file is otherwise unpacked on download.
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          artifact-ids: ${{ needs.build.outputs.artifact-id }}
+          path: dist
+          skip-decompress: true
+
+      - name: Re-sign ad hoc and check
+        run: scripts/release.sh sign --adhoc
+
+      - name: Upload to a draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: scripts/release.sh draft --adhoc "$GITHUB_REF_NAME"
+
+  release:
+    # Developer ID: only when the repository variable RELEASE_SIGNING is developer-id (docs/development.md, Releasing).
+    needs: build
+    if: needs.build.outputs.signing == 'developer-id'
     runs-on: xcode-27
     timeout-minutes: 90
     environment: release
     permissions:
       contents: write
-    env:
-      VERSION: ${{ needs.build.outputs.version }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -144,11 +189,4 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-        run: |
-          zip="dist/YTPlayer-$VERSION.zip"
-          if draft=$(gh release view "$GITHUB_REF_NAME" --json isDraft --jq .isDraft 2>/dev/null); then
-            [ "$draft" = true ] || { echo "::error::$GITHUB_REF_NAME is already published; tag a new version"; exit 1; }
-            gh release upload "$GITHUB_REF_NAME" "$zip" "$zip.sha256" --clobber
-          else
-            gh release create "$GITHUB_REF_NAME" "$zip" "$zip.sha256" --draft --verify-tag --title "YT Player $VERSION" --generate-notes
-          fi
+        run: scripts/release.sh draft --developer-id "$GITHUB_REF_NAME"
