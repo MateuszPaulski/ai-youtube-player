@@ -221,7 +221,7 @@ final class RangeLoader: NSObject, AVAssetResourceLoaderDelegate {
             if let refreshing { _ = await refreshing.value }
             guard !closed, refusal == nil else { return nil }
             let generation = addressGeneration
-            let (body, status) = await get(range)
+            let (body, status) = await get(range, hurry: again)
             if let body {
                 dropped.remove(range.lowerBound)
                 store(body, at: range.lowerBound)
@@ -245,11 +245,13 @@ final class RangeLoader: NSObject, AVAssetResourceLoaderDelegate {
         }
     }
 
-    /// One request for `range`: the body if the reply is exactly that range, else nil and the HTTP status (0: no HTTP reply).
-    private func get(_ range: ClosedRange<Int64>) async -> (body: Data?, status: Int) {
+    /// One request for `range` (`hurry`: a re-fetch, which gives up sooner): the body if the reply is exactly that range, else nil and the HTTP status (0: no HTTP reply).
+    private func get(_ range: ClosedRange<Int64>, hurry: Bool) async -> (body: Data?, status: Int) {
         guard !closed else { return (nil, 0) }
         var urlRequest = URLRequest(url: source)
         urlRequest.setValue("bytes=\(range.lowerBound)-\(range.upperBound)", forHTTPHeaderField: "Range")
+        // A re-fetch is made during playback, where AVPlayer has about 11 s in hand: seconds without data before it counts as failed.
+        if hurry { urlRequest.timeoutInterval = 10 }
         let started = ContinuousClock.now
         requests += 1
         let body: Data
