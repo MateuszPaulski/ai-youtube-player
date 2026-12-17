@@ -34,6 +34,14 @@ final class RangeLoader: NSObject, AVAssetResourceLoaderDelegate {
     private var dropped: Set<Int64> = []
     private var drops = 0
     private var refetches = 0
+    /// Reads a fresh address for the stream after a 403; for `-musicSource` it is the same URL.
+    private let refresh: @MainActor () async -> URL?
+    private var refreshing: Task<URL?, Never>?
+    private var lastRefresh: ContinuousClock.Instant?
+    /// Bumped when a refresh starts, so a fetch can tell its failure came from an address already being replaced.
+    private var addressGeneration = 0
+    private var retries = 0
+    private var refreshes = 0
     private var total: Int64?
     private var fetched: Int64 = 0
     private var requests = 0
@@ -47,13 +55,14 @@ final class RangeLoader: NSObject, AVAssetResourceLoaderDelegate {
 
     /// `chunks` counts the HTTP requests made; `open` the loading requests that asked for the rest of the file; `scan` is `off` for a track within the budget.
     var stats: String {
-        String(format: "fetched=%.1f/%.1fMB chunks=%d slowest=%.2fs first=%d redirected=%@ open=%d budget=%dMiB scan=%@ pinned=%.2fMB kept=%.1fMB dropped=%d refetched=%d", Double(fetched) / 1e6, Double(total ?? 0) / 1e6, requests, slowest, firstStatus ?? 0, redirected ? "true" : "false", openReads, Int(budget >> 20), scan.map { "\($0.state)" } ?? "off", Double(scan?.pinnedBytes ?? 0) / 1e6, Double(kept) / 1e6, drops, refetches)
+        String(format: "fetched=%.1f/%.1fMB chunks=%d slowest=%.2fs first=%d redirected=%@ open=%d budget=%dMiB scan=%@ pinned=%.2fMB kept=%.1fMB dropped=%d refetched=%d retries=%d refreshed=%d", Double(fetched) / 1e6, Double(total ?? 0) / 1e6, requests, slowest, firstStatus ?? 0, redirected ? "true" : "false", openReads, Int(budget >> 20), scan.map { "\($0.state)" } ?? "off", Double(scan?.pinnedBytes ?? 0) / 1e6, Double(kept) / 1e6, drops, refetches, retries, refreshes)
     }
 
     /// With `loopbackOnly`, a redirect may not leave the loopback host.
-    init(source: URL, loopbackOnly: Bool, budget: Int64) {
+    init(source: URL, loopbackOnly: Bool, budget: Int64, refresh: @escaping @MainActor () async -> URL?) {
         self.source = source
         self.budget = budget
+        self.refresh = refresh
         let configuration = URLSessionConfiguration.ephemeral
         // One request must not keep growing forever; the per-chunk timeout does not bound a slow trickle.
         configuration.timeoutIntervalForResource = 60
@@ -70,6 +79,7 @@ final class RangeLoader: NSObject, AVAssetResourceLoaderDelegate {
         tasks.values.forEach { $0.cancel() }
         fetches.values.forEach { $0.cancel() }
         downloads.forEach { $0.cancel() }
+        refreshing?.cancel()
         pending = []
         tasks = [:]
         fetches = [:]
@@ -153,10 +163,38 @@ final class RangeLoader: NSObject, AVAssetResourceLoaderDelegate {
         }
     }
 
+    /// A chunk's first fetch fails at once, as before ADR-0008; a re-fetch of a dropped one, made during playback, is tried again as `PlaybackRules.fetchRecovery` says.
     private func fetch(_ range: ClosedRange<Int64>) async -> Data? {
         defer { fetches[range.lowerBound] = nil }
-        if dropped.contains(range.lowerBound) { refetches += 1 }
-        guard !closed else { return nil }
+        let again = dropped.contains(range.lowerBound)
+        if again { refetches += 1 }
+        var failures = 0
+        while true {
+            if let refreshing { _ = await refreshing.value }
+            guard !closed, refusal == nil else { return nil }
+            let generation = addressGeneration
+            let (body, status) = await get(range)
+            if let body {
+                dropped.remove(range.lowerBound)
+                store(body, at: range.lowerBound)
+                return body
+            }
+            guard !Task.isCancelled, !closed, refusal == nil else { return nil }
+            let recovery = again ? PlaybackRules.fetchRecovery(status: status, failures: failures, staleAddress: generation != addressGeneration, sinceRefresh: lastRefresh.map { $0.duration(to: .now) }) : .fail
+            guard recovery != .fail else {
+                refuse(status, at: range.lowerBound)
+                return nil
+            }
+            failures += 1
+            retries += 1
+            Log.event("music range retry status=\(status) offset=\(range.lowerBound)")
+            if case .retry(let pause) = recovery { try? await Task.sleep(for: pause) } else { startRefresh() }
+        }
+    }
+
+    /// One request for `range`: the body if the reply is exactly that range, else nil and the HTTP status (0: no HTTP reply).
+    private func get(_ range: ClosedRange<Int64>) async -> (body: Data?, status: Int) {
+        guard !closed else { return (nil, 0) }
         var urlRequest = URLRequest(url: source)
         urlRequest.setValue("bytes=\(range.lowerBound)-\(range.upperBound)", forHTTPHeaderField: "Range")
         let started = ContinuousClock.now
@@ -166,34 +204,45 @@ final class RangeLoader: NSObject, AVAssetResourceLoaderDelegate {
         do {
             (body, response) = try await session.data(for: urlRequest)
         } catch {
-            if !Task.isCancelled, !closed { refuse(0, at: range.lowerBound) }
-            return nil
+            return (nil, 0)
         }
-        guard !Task.isCancelled else { return nil }
+        guard !Task.isCancelled else { return (nil, 0) }
         let http = response as? HTTPURLResponse
         firstStatus = firstStatus ?? http?.statusCode
         // A reply is taken only if it is the range asked for, of the one size the first reply gave: a longer body would also break the memory bound.
         guard http?.statusCode == 206, let reply = ByteRange.parse(contentRange: http?.value(forHTTPHeaderField: "Content-Range")), total == nil || total == reply.total,
               reply.first == range.lowerBound, reply.last == min(range.upperBound, reply.total - 1), Int64(body.count) == reply.last - reply.first + 1 else {
-            refuse(http?.statusCode ?? 0, at: range.lowerBound)
-            return nil
+            return (nil, http?.statusCode ?? 0)
         }
         guard !ByteRange.isTooLong(total: reply.total) else {
             Log.event("music track too long size=\(reply.total)")
             refusal = Self.tooLongMessage
-            return nil
+            return (nil, 0)
         }
         if total == nil {
             total = reply.total
             startDownload(reply.total)
         }
         if response.url != urlRequest.url { redirected = true }
-        source = response.url ?? source
+        // A reply to an address replaced meanwhile must not bring it back.
+        if urlRequest.url == source, let url = response.url { source = url }
         fetched += Int64(body.count)
         slowest = max(slowest, started.duration(to: .now) / .seconds(1))
-        dropped.remove(range.lowerBound)
-        store(body, at: range.lowerBound)
-        return body
+        return (body, 206)
+    }
+
+    private func startRefresh() {
+        guard refreshing == nil else { return }
+        addressGeneration += 1
+        lastRefresh = .now
+        refreshes += 1
+        refreshing = Task {
+            let url = await refresh()
+            refreshing = nil
+            if let url, !closed { source = url }
+            Log.event(url == nil ? "music address refresh failed" : "music address refreshed")
+            return url
+        }
     }
 
     private func store(_ body: Data, at start: Int64) {

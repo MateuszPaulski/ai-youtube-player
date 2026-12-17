@@ -43,7 +43,7 @@ final class MusicBackend: PlayerBackend {
                 let budget = try Self.audioBudget()
                 let (url, source) = try await Self.source(id: id)
                 // A switch or a failed run can tear this backend down while the address was still being read.
-                guard !Task.isCancelled, let loader = self?.startLoader(url: url, source: source, budget: budget) else { return }
+                guard !Task.isCancelled, let loader = self?.startLoader(url: url, source: source, id: id, budget: budget) else { return }
                 // Only the loader is held across the wait, so a backend torn down meanwhile can be freed.
                 let track = try await loader.asset.loadTracks(withMediaType: .audio).first
                 guard !Task.isCancelled, let self else { return }
@@ -63,9 +63,13 @@ final class MusicBackend: PlayerBackend {
         }
     }
 
-    private func startLoader(url: URL, source: String, budget: Int64) -> RangeLoader {
+    private func startLoader(url: URL, source: String, id: String, budget: Int64) -> RangeLoader {
         self.source = source
-        let loader = RangeLoader(source: url, loopbackOnly: source == "local", budget: budget)
+        let loader = RangeLoader(source: url, loopbackOnly: source == "local", budget: budget) {
+            // The loopback file has no address to renew.
+            if source == "local" { return url }
+            return try? await StreamExtractor.extract(id: id, audioOnly: true).url
+        }
         self.loader = loader
         loadStarted = .now
         return loader
