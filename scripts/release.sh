@@ -46,7 +46,7 @@ entitlement_keys() {
 
 # One codesign --force on the bundle leaves other code with its old signature, so the code is an exact list.
 check() {
-  local app=$1 mode=$2 filled status info found expected unexpected missing app_keys path key
+  local app=$1 mode=$2 filled status info note found expected unexpected missing app_keys path key
   case "$mode" in
     --adhoc) ;;
     --developer-id) [ -n "${APPLE_TEAM_ID:-}" ] || fail "APPLE_TEAM_ID is not set" ;;
@@ -64,10 +64,21 @@ check() {
   rm -f "$filled"
   [ "$status" = 0 ] || fail "entitlements differ from $entitlements with the bundle id filled in"
 
-  found=$(cd "$app" && find . -type f -exec file {} + | grep -v 'for architecture' | sed -n 's/: .*Mach-O.*$//p' | sed 's|^\./||' | sort)
+  # Each path comes from find and is classified alone: file's combined output cannot be parsed for paths. file -b puts "setuid" before the type, so match anywhere.
+  note="(only the app's executable and Sparkle's five files may be code)"
+  found=
+  while IFS= read -r -d '' path; do
+    case "$(file -b -- "$app/$path")" in
+      *Mach-O*)
+        path=${path#./}
+        case "$path" in *$'\n'*) fail "unexpected code in the bundle: $path $note" ;; esac
+        found+="$path"$'\n' ;;
+    esac
+  done < <(cd "$app" && find . -type f -print0)
+  found=$(printf '%s' "$found" | sort)
   expected=$(printf '%s\n' Contents/MacOS/YTPlayer "${sparkle_code[@]}" | sort)
   unexpected=$(comm -13 <(printf '%s\n' "$expected") <(printf '%s\n' "$found") | grep . | sed -n 1p || true)
-  [ -z "$unexpected" ] || fail "unexpected code in the bundle: $unexpected (only the app's executable and Sparkle's five files may be code)"
+  [ -z "$unexpected" ] || fail "unexpected code in the bundle: $unexpected $note"
   missing=$(comm -23 <(printf '%s\n' "$expected") <(printf '%s\n' "$found") | grep . | sed -n 1p || true)
   [ -z "$missing" ] || fail "missing code in the bundle: $missing (Sparkle's five files must all be there)"
 
