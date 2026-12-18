@@ -156,7 +156,7 @@ final class PlayerSession {
         let frame = backend.view.convert(backend.view.bounds, to: nil)
         let hitContent = backend.view.receivesClick(at: NSPoint(x: frame.midX, y: frame.midY))
         let hitControls = backend.view.receivesClick(at: NSPoint(x: frame.midX, y: frame.minY + PlayerControls.height / 2))
-        let back = NSPoint(x: frame.minX + PlayerScreen.backButtonInset + PlayerScreen.backButtonSize / 2, y: frame.maxY - PlayerScreen.backButtonInset - PlayerScreen.backButtonSize / 2)
+        let back = NSPoint(x: frame.minX + PlayerScreen.roundButtonInset + PlayerScreen.roundButtonSize / 2, y: frame.maxY - PlayerScreen.roundButtonInset - PlayerScreen.roundButtonSize / 2)
         let hitBack = backend.view.receivesClick(at: back)
         let hitTitle = backend.view.receivesClick(at: NSPoint(x: frame.minX + PlayerScreen.titleLeading + 24, y: back.y))
         dump(window, muted: backend.state.isMuted, hitContent: hitContent, hitControls: hitControls, hitBack: hitBack, hitTitle: hitTitle)
