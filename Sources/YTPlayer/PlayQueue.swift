@@ -69,6 +69,12 @@ struct PlayQueue: Equatable {
         return items[start...].first(where: { !$0.played }) ?? items[..<start].first(where: { !$0.played })
     }
 
+    /// The row directly above `current`, played or not; nil when `current` is nil, no longer in the queue, or the first row.
+    func previous(before current: QueueItem.ID?) -> QueueItem? {
+        guard let index = items.firstIndex(where: { $0.id == current }), index > 0 else { return nil }
+        return items[index - 1]
+    }
+
     /// The first found title of that video.
     func title(for videoID: String) -> VideoTitle? {
         items.lazy.compactMap { $0.request.id == videoID ? $0.title.found : nil }.first

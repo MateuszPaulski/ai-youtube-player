@@ -191,6 +191,8 @@ final class PlayerModel {
 
     func playNext() { playItem(queue.next(after: currentItem), reason: "next") }
 
+    func playPrevious() { playItem(queue.previous(before: currentItem), reason: "previous") }
+
     func removeQueued(_ id: QueueItem.ID) {
         if queue.remove(id) != nil { dropUnneededLookup() }
     }

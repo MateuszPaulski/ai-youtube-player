@@ -1,8 +1,9 @@
 import SwiftUI
 
 struct PlayerScreen: View {
-    static let backButtonSize: CGFloat = 28
-    static let backButtonInset: CGFloat = 8
+    static let roundButtonSize: CGFloat = 28
+    static let roundButtonInset: CGFloat = 8
+    static let titleLeading = roundButtonInset * 2 + roundButtonSize
 
     let play: Play
     let kind: PlayerKind
@@ -17,15 +18,26 @@ struct PlayerScreen: View {
                 if state.isLoading {
                     ProgressView().frame(maxHeight: .infinity).allowsHitTesting(false)
                 }
-                PlayerControls(state: state, session: session, next: model.queue.next(after: model.currentItem) == nil ? nil : { model.playNext() })
+                PlayerControls(state: state, session: session, next: hasNext ? { model.playNext() } : nil)
+            }
+        }
+        .overlay(alignment: .topLeading) {
+            if let state = session.backend?.state {
+                ZStack(alignment: .topLeading) {
+                    roundButton("chevron.backward", "Show URL and Queue", state) { model.panelOpen = true }
+                    if let title = model.nowPlayingTitle { titleLabel(title, visible: chromeVisible(state)) }
+                }
+                .ignoresSafeArea(edges: .top)
             }
         }
         .overlay(alignment: .leading) {
-            if let state = session.backend?.state { backButton(state).frame(maxHeight: .infinity).ignoresSafeArea(edges: .top) }
+            if let state = session.backend?.state, hasPrevious {
+                edgeButton("backward.end.fill", "Play Previous", state) { model.playPrevious() }
+            }
         }
-        .overlay(alignment: .topLeading) {
-            if let state = session.backend?.state, let title = model.nowPlayingTitle {
-                titleLabel(title, visible: chromeVisible(state)).ignoresSafeArea(edges: .top)
+        .overlay(alignment: .trailing) {
+            if let state = session.backend?.state, hasNext {
+                edgeButton("forward.end.fill", "Play Next", state) { model.playNext() }
             }
         }
         .task(id: [String(play.serial), kind.rawValue]) {
@@ -33,6 +45,10 @@ struct PlayerScreen: View {
         }
         .onDisappear { session.tearDown() }
     }
+
+    private var hasNext: Bool { model.queue.next(after: model.currentItem) != nil }
+
+    private var hasPrevious: Bool { model.queue.previous(before: model.currentItem) != nil }
 
     private func chromeVisible(_ state: PlaybackState) -> Bool {
         ControlsVisibility.isVisible(isPaused: state.isPaused, pointerRecent: session.controlsVisible, dragging: false, smoke: session.smoke)
@@ -45,29 +61,36 @@ struct PlayerScreen: View {
         }
         .font(.callout)
         .padding(.horizontal, 10)
-        .frame(height: Self.backButtonSize)
+        .frame(height: Self.roundButtonSize)
         .background(.ultraThinMaterial, in: Capsule())
         .environment(\.colorScheme, .dark)
         .accessibilityElement(children: .combine)
         .accessibilityHidden(!visible)
-        .padding([.top, .horizontal], Self.backButtonInset)
+        .padding(.leading, Self.titleLeading)
+        .padding([.top, .trailing], Self.roundButtonInset)
         .opacity(visible ? 1 : 0)
         .allowsHitTesting(false)
         .animation(.easeInOut(duration: 0.2), value: visible)
     }
 
-    private func backButton(_ state: PlaybackState) -> some View {
-        let visible = chromeVisible(state)
-        return Button { model.panelOpen = true } label: { Image(systemName: "chevron.backward").frame(width: 20, height: 20) }
+    private func roundButton(_ icon: String, _ label: String, _ state: PlaybackState, action: @escaping () -> Void) -> some View {
+        let visible = chromeVisible(state) && !model.panelOpen
+        return Button(action: action) { Image(systemName: icon).frame(width: 20, height: 20) }
             .buttonStyle(.borderless)
-            .frame(width: Self.backButtonSize, height: Self.backButtonSize)
+            .frame(width: Self.roundButtonSize, height: Self.roundButtonSize)
             .background(.ultraThinMaterial, in: Circle())
             .environment(\.colorScheme, .dark)
-            .padding(Self.backButtonInset)
+            .padding(Self.roundButtonInset)
             .opacity(visible ? 1 : 0)
             .allowsHitTesting(visible)
             .accessibilityHidden(!visible)
             .animation(.easeInOut(duration: 0.2), value: visible)
-            .accessibilityLabel("Show URL and Queue")
+            .accessibilityLabel(label)
+    }
+
+    private func edgeButton(_ icon: String, _ label: String, _ state: PlaybackState, action: @escaping () -> Void) -> some View {
+        roundButton(icon, label, state, action: action)
+            .frame(maxHeight: .infinity)
+            .ignoresSafeArea(edges: .top)
     }
 }
