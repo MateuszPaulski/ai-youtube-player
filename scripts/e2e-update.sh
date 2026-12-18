@@ -52,8 +52,12 @@ no_app() { [ -z "$(app_pids)" ]; }
 
 cleanup() {
   local status=$? pid
-  trap - EXIT INT TERM
+  trap - EXIT
+  trap '' INT TERM
   set +e
+  # Autoupdate is a launchd job of the test id, not a child of the app, and its argv does not hold the install path.
+  launchctl remove "$bundle_id-sparkle-updater" 2>/dev/null
+  launchctl remove "$bundle_id-sparkle-progress" 2>/dev/null
   if [ -n "$install" ]; then
     for pid in $(pgrep -f "$install/"); do kill -TERM "$pid" 2>/dev/null; done
     sleep 1
@@ -66,7 +70,7 @@ cleanup() {
     git worktree prune
   fi
   [ -z "$work" ] || rm -rf "$work"
-  [ "$status" = 0 ] || echo "e2e: ~/Library/Containers/$bundle_id is left in place" >&2
+  [ "$status" = 0 ] || echo "e2e: ~/Library/Containers/$bundle_id and ~/Library/Caches/$bundle_id are left in place" >&2
   exit "$status"
 }
 trap cleanup EXIT
@@ -107,8 +111,8 @@ app_pid() { app_pids | sed -n 1p; }
 build_is_1002() { [ "$(installed_build)" = 1002 ]; }
 installed_build() { plutil -extract CFBundleVersion raw "$app/Contents/Info.plist" 2>/dev/null || true; }
 
-# counts of the last "store saved|loaded" line on standard input.
-store_counts() { sed -n -E 's/^store (saved|loaded) (queue=[0-9]+ played=[0-9]+ history=[0-9]+).*/\2/p' | tail -n 1; }
+# store_counts saved|loaded: the counts of the last such "store" line on standard input.
+store_counts() { sed -n -E "s/^store $1 (queue=[0-9]+ played=[0-9]+ history=[0-9]+).*/\1/p" | tail -n 1; }
 
 server_requests() { grep -c "$1" "$work/server.log" || true; }
 
@@ -263,7 +267,7 @@ grep -qx 'Signature=adhoc' <<< "$signature" || fail "E" "the signature is not ad
 echo "e2e: E ok"
 
 # ---- F and G: the new build, launched without an argument ----
-saved=$(cat "$work"/S1.log "$work"/S2.log "$work"/S3.log "$work"/S4.log | store_counts)
+saved=$(cat "$work"/S1.log "$work"/S2.log "$work"/S3.log "$work"/S4.log | store_counts saved)
 [ -n "$saved" ] && [ "$saved" != "queue=0 played=0 history=0" ] || fail "G" "build 1001 saved no queue (\"$saved\")"
 log="$work/F.log"
 launch "$log"
@@ -275,10 +279,10 @@ exe=$(lsof -a -p "$pid" -d txt -Fn 2> /dev/null | sed -n 's/^n//p' | sed -n 1p)
 echo "e2e: F ok"
 
 wait_until 20 log_has "$log" '^store loaded ' || fail "G" "no store loaded line"
-loaded=$(store_counts < "$log")
+loaded=$(store_counts loaded < "$log")
 [ "$loaded" = "$saved" ] || fail "G" "1001 saved \"$saved\", 1002 loaded \"$loaded\""
 echo "e2e: G ok"
 stop_app
 
-echo "e2e: ~/Library/Containers/$bundle_id is left in place"
+echo "e2e: ~/Library/Containers/$bundle_id and ~/Library/Caches/$bundle_id are left in place"
 echo "e2e: all checks passed"
