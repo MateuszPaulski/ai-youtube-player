@@ -17,7 +17,7 @@ struct ContentView: View {
             switch model.phase {
             case .playing(let play):
                 PlayerScreen(play: play, kind: kind, model: model)
-                    .overlay { if model.panelOpen { QueueView(placement: .panel) } }
+                    .overlay { if model.panelOpen { QueueView(placement: .panel).ignoresSafeArea(edges: .top) } }
             case .input(let error):
                 QueueView(placement: .window, error: error)
             }
