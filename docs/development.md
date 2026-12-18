@@ -30,7 +30,20 @@ xcodegen generate
 xcodebuild -project YTPlayer.xcodeproj -scheme YTPlayerTests -destination 'platform=macOS,arch=arm64' -derivedDataPath build test
 ```
 
-The unit tests cover the pure parts: the URL parser, agent links, the queue, its next-row and auto-advance rules, History, the saved-lists file and its checks, title parsing, drag decisions, clipboard decisions, key commands, control-bar visibility, player kinds, playback rules, time formatting, stream-address helpers, byte ranges and chunk dropping, the box scan, fetch recovery and the spectrum.
+The unit tests cover the pure parts: the URL parser, agent links, the queue, its next-row and auto-advance rules, History, the saved-lists file and its checks, title parsing, drag decisions, clipboard decisions, key commands, control-bar visibility, player kinds, playback rules, the updater's start decision, log lines and window-level rule, time formatting, stream-address helpers, byte ranges and chunk dropping, the box scan, fetch recovery and the spectrum.
+
+## Updates
+
+The app updates itself through [Sparkle](https://sparkle-project.org)'s standard windows. The updater exists only when both hold: the run is not a smoke run, and the built app's `SUFeedURL` is not blank. The feed address is the build setting `YTP_FEED_URL`, empty in `project.yml`, and only a build that is given one has an updater. A plain `scripts/build-app.sh` build, an Xcode run and a test copy have none, so they never replace themselves with a release. Otherwise no updater is made and "Check for Updates…" is absent from both menus.
+
+With an updater, "Check for Updates…" is in the app menu after "About YT Player" and in the menu-bar icon's menu, disabled while Sparkle cannot check. The first launch checks at once; after that a check is due 24 hours after the last one, at launch if it is overdue, otherwise while the app runs. While Sparkle shows an update or an alert, an Always on Top player window stops floating so the update window stays reachable.
+
+Log lines, codes and short reasons only:
+
+- `updater started`; `updater skipped reason=smoke|nofeed`; `updater start failed error=<domain>:<code> <reason>` (the menu items are then absent).
+- At the end of each check: `update check done` (no error), `update none` (nothing newer), `update cancelled` (the user cancelled the install), or `update failed error=<domain>:<code>`, with ` underlying=<domain>:<code>` when the error has an underlying one.
+
+To see a started updater on a test copy, build it with `YTP_FEED_URL=https://127.0.0.1:9/appcast.xml` and a throwaway `YTP_ED_PUBLIC_KEY=…` on the build line, and launch it with `-SULastCheckTime none` to force a check. Nothing listens on port 9, so the log ends in `updater started`, then `update failed error=SUSparkleErrorDomain:…`.
 
 ## Launch arguments
 
@@ -56,6 +69,7 @@ The queue and History are kept in one file in the app's container: `~/Library/Co
 ```
 store off
 history add id=… count=1
+updater skipped reason=smoke
 clipboard watch=off
 load id=… start=… player=embed
 ready

@@ -28,6 +28,8 @@ For a Mac with Apple silicon and macOS 14 or later:
 
 macOS then opens that copy without asking; a newer version you download may ask again.
 
+From the first version with the updater, new versions are offered in the app (YT Player menu, Check for Updates…) and install in place. Keep the app in Applications or another folder you can write to. Copies of 1.1 have no updater and need one more manual download.
+
 Or build it yourself: you need Xcode 27 and [XcodeGen](https://github.com/yonaskolb/XcodeGen) (`brew install xcodegen`); the first build needs network access to fetch two packages.
 
 ```sh
@@ -65,6 +67,6 @@ open -g 'aiytplayer://play?url=ID1&url=ID2'   # play the first, queue the rest
 
 The native and music players fetch streams directly, which goes against YouTube's Terms of Service and can break whenever YouTube changes; you are responsible for how you use them. The embed, the default, uses YouTube's official player, keeps YouTube's ads and cannot play videos whose owners disabled embedding. It hides YouTube's title bar and the "More videos" button, "Watch on YouTube" logo and share button along the bottom, a change to YouTube's own player UI ([ADR-0010](docs/adr/0010-hide-embed-chrome.md)).
 
-No telemetry. The title of each queued or started video is looked up at `youtube.com/oembed`; the clipboard text is looked at only after the clipboard changes; while links are allowed, any app on your Mac, or a web page your browser lets open the link, can add or play videos. The queue and History are kept in a file in the app's container until you clear them. Building, testing and the rules for test builds are in [docs/development.md](docs/development.md); decisions are in [ADR.md](ADR.md).
+No telemetry. From the first version with the updater, the app fetches the update feed from github.com at launch when a day has passed since the last check, and once a day while it runs: one request with no parameters or identifiers beyond the app's and Sparkle's names and versions. The update itself is downloaded only when you choose to install it. The title of each queued or started video is looked up at `youtube.com/oembed`; the clipboard text is looked at only after the clipboard changes; while links are allowed, any app on your Mac, or a web page your browser lets open the link, can add or play videos. The queue and History are kept in a file in the app's container until you clear them. Building, testing and the rules for test builds are in [docs/development.md](docs/development.md); decisions are in [ADR.md](ADR.md).
 
 MIT. See [LICENSE](LICENSE); third-party licences are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). This project is not affiliated with, endorsed by or sponsored by YouTube or Google.

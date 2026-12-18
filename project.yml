@@ -69,3 +69,4 @@ targets:
       - Sources/YTPlayer/PlayHistory.swift
       - Sources/YTPlayer/SavedLists.swift
       - Sources/YTPlayer/LinkCommand.swift
+      - Sources/YTPlayer/UpdaterRules.swift

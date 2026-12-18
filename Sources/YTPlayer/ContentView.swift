@@ -28,7 +28,7 @@ struct ContentView: View {
         .overlay(alignment: .top) {
             if !queueShowing, model.clipboardOffer != nil { banner }
         }
-        .background(WindowAccessor(model: model, layout: layout, alwaysOnTop: alwaysOnTop))
+        .background(WindowAccessor(model: model, layout: layout, alwaysOnTop: UpdaterRules.windowFloats(alwaysOnTop: alwaysOnTop, sparkleWindowShown: model.sparkleWindowShown)))
         .fullScreenEnabled()
         .onChange(of: watchClipboard, initial: true) { _, on in model.setClipboardWatching(on) }
     }
