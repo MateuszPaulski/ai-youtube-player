@@ -1,7 +1,7 @@
 # Autoupdater: updates through Sparkle, signed in CI — design
 
 Date: 2026-12-18
-Status: awaiting owner's approval (revised: CI signs)
+Status: approved by the owner on 2026-12-18
 
 Choices made by the orchestrator, not asked for by the owner, are marked **Call:**. Each one is listed at the end with its alternative, so the owner can overrule it.
 
