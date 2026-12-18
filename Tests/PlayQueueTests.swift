@@ -109,6 +109,23 @@ final class PlayQueueTests: XCTestCase {
         XCTAssertEqual(queue.next(after: ids[1])?.id, ids[2])
     }
 
+    func testPreviousIsRowAboveCurrentPlayedOrNot() {
+        var queue = PlayQueue()
+        let ids = fill(&queue, [a, b, a])
+        XCTAssertEqual(queue.previous(before: ids[1])?.id, ids[0])
+        queue.markPlayed(ids[1])
+        XCTAssertEqual(queue.previous(before: ids[2])?.id, ids[1])
+    }
+
+    func testPreviousIsNilForFirstRowNilOrRemovedCurrent() {
+        var queue = PlayQueue()
+        let ids = fill(&queue, [a, b, a])
+        XCTAssertNil(queue.previous(before: ids[0]))
+        XCTAssertNil(queue.previous(before: nil))
+        _ = queue.remove(ids[1])
+        XCTAssertNil(queue.previous(before: ids[1]))
+    }
+
     func testNextIsNilWhenEmptyOrAllPlayed() {
         var queue = PlayQueue()
         XCTAssertNil(queue.next(after: nil))

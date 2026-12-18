@@ -7,7 +7,7 @@ A small macOS app that plays YouTube videos in a bare window, with a queue that 
 
 ## Features
 
-- Bare window with no title bar, optionally always on top, with its own control bar that hides when you are not using it.
+- Bare window with no title bar, optionally always on top, with its own control bar and previous/next buttons on the window edges that hide when you are not using them.
 - Paste a YouTube link or a video id to play it.
 - Queue with Play, Add to Queue, Next and Clear; the next unplayed video starts when one ends; played rows stay in the queue, dimmed, and the queue is still there after you quit and reopen the app.
 - History list next to the queue with every video you started, kept between launches like the queue, and its own Clear.

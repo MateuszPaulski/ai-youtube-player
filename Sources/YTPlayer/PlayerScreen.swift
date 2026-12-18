@@ -24,10 +24,24 @@ struct PlayerScreen: View {
         .overlay(alignment: .topLeading) {
             if let state = session.backend?.state {
                 ZStack(alignment: .topLeading) {
-                    backButton(state)
+                    roundButton("chevron.backward", "Show URL and Queue", state) { model.panelOpen = true }
                     if let title = model.nowPlayingTitle { titleLabel(title, visible: chromeVisible(state)) }
                 }
                 .ignoresSafeArea(edges: .top)
+            }
+        }
+        .overlay(alignment: .leading) {
+            if let state = session.backend?.state, model.queue.previous(before: model.currentItem) != nil {
+                roundButton("backward.end.fill", "Play Previous", state) { model.playPrevious() }
+                    .frame(maxHeight: .infinity)
+                    .ignoresSafeArea(edges: .top)
+            }
+        }
+        .overlay(alignment: .trailing) {
+            if let state = session.backend?.state, model.queue.next(after: model.currentItem) != nil {
+                roundButton("forward.end.fill", "Play Next", state) { model.playNext() }
+                    .frame(maxHeight: .infinity)
+                    .ignoresSafeArea(edges: .top)
             }
         }
         .task(id: [String(play.serial), kind.rawValue]) {
@@ -59,9 +73,9 @@ struct PlayerScreen: View {
         .animation(.easeInOut(duration: 0.2), value: visible)
     }
 
-    private func backButton(_ state: PlaybackState) -> some View {
+    private func roundButton(_ icon: String, _ label: String, _ state: PlaybackState, action: @escaping () -> Void) -> some View {
         let visible = chromeVisible(state)
-        return Button { model.panelOpen = true } label: { Image(systemName: "chevron.backward").frame(width: 20, height: 20) }
+        return Button(action: action) { Image(systemName: icon).frame(width: 20, height: 20) }
             .buttonStyle(.borderless)
             .frame(width: Self.backButtonSize, height: Self.backButtonSize)
             .background(.ultraThinMaterial, in: Circle())
@@ -71,6 +85,6 @@ struct PlayerScreen: View {
             .allowsHitTesting(visible)
             .accessibilityHidden(!visible)
             .animation(.easeInOut(duration: 0.2), value: visible)
-            .accessibilityLabel("Show URL and Queue")
+            .accessibilityLabel(label)
     }
 }
