@@ -72,7 +72,7 @@ struct YTPlayerApp: App {
     @AppStorage("player") private var playerRaw = PlayerKind.embed.rawValue
 
     var body: some Scene {
-        Window("YT Player", id: "main") {
+        Window("AI YouTube Player", id: "main") {
             ContentView().environment(delegate.model)
         }
         .windowStyle(.hiddenTitleBar)
@@ -97,7 +97,7 @@ struct YTPlayerApp: App {
                 playerPicker
             }
         }
-        MenuBarExtra("YT Player", systemImage: "play.rectangle", isInserted: .constant(!PlayerModel.smokeTestRequested)) {
+        MenuBarExtra("AI YouTube Player", systemImage: "play.rectangle", isInserted: .constant(!PlayerModel.smokeTestRequested)) {
             Button("Open URL…") { delegate.model.showURLField() }
             Toggle("Always on Top", isOn: $alwaysOnTop)
             playerPicker
@@ -105,7 +105,7 @@ struct YTPlayerApp: App {
             Toggle("Allow Links from Other Apps", isOn: $allowLinks)
             CheckForUpdatesItem(updater: delegate.updater)
             Divider()
-            Button("Quit YT Player") { NSApp.terminate(nil) }
+            Button("Quit AI YouTube Player") { NSApp.terminate(nil) }
         }
         .menuBarExtraStyle(.menu)
     }

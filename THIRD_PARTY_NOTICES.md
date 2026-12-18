@@ -1,6 +1,6 @@
 # Third-party software
 
-YT Player links two packages and ships three JavaScript files that one of them, YouTubeKit, bundles. The licence texts below are copied unchanged from the sources named in each heading.
+AI YouTube Player links two packages and ships three JavaScript files that one of them, YouTubeKit, bundles. The licence texts below are copied unchanged from the sources named in each heading.
 
 ## YouTubeKit 0.4.12
 

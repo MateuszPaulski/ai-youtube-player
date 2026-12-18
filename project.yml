@@ -40,7 +40,7 @@ targets:
         YTP_URL_SCHEME: aiytplayer
         YTP_FEED_URL: ""
         YTP_ED_PUBLIC_KEY: "Ko5KBTvJx7G7dyc3GyRUtSC5MSZfxvesyh0e54O4a7Y="
-        INFOPLIST_KEY_CFBundleDisplayName: YT Player
+        INFOPLIST_KEY_CFBundleDisplayName: "AI YouTube Player"
         INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.video
         ENABLE_HARDENED_RUNTIME: YES
         CODE_SIGN_INJECT_BASE_ENTITLEMENTS: NO

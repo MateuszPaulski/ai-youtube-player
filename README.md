@@ -3,7 +3,7 @@
 [![CI](https://github.com/MateuszPaulski/ai-youtube-player/actions/workflows/ci.yml/badge.svg)](https://github.com/MateuszPaulski/ai-youtube-player/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-A small macOS app that plays YouTube videos in a bare window, with a queue that AI agents and scripts can fill. Paste a link and you get only the video, without the watch page around it. The app is called "YT Player" on your Mac; this repository is called AI YouTube Player.
+A small macOS app that plays YouTube videos in a bare window, with a queue that AI agents and scripts can fill. Paste a link and you get only the video, without the watch page around it. The installed app is `YTPlayer.app`.
 
 ## Features
 
@@ -28,7 +28,7 @@ For a Mac with Apple silicon and macOS 14 or later:
 
 macOS then opens that copy without asking; a newer version you download may ask again.
 
-From the first version with the updater, new versions are offered in the app (YT Player menu, Check for Updates…) and install in place. Keep the app in Applications or another folder you can write to. Copies of 1.1 have no updater and need one more manual download.
+From the first version with the updater, new versions are offered in the app (the app menu, Check for Updates…) and install in place. Keep the app in Applications or another folder you can write to. Copies of 1.1 have no updater and need one more manual download.
 
 Or build it yourself: you need Xcode 27 and [XcodeGen](https://github.com/yonaskolb/XcodeGen) (`brew install xcodegen`); the first build needs network access to fetch two packages.
 
@@ -54,7 +54,7 @@ Update later with `claude plugin marketplace update ai-youtube-player` and `clau
 
 Or by hand, from the clone: `mkdir -p ~/.claude/skills && cp -R plugin/skills/ai-youtube-player ~/.claude/skills/`.
 
-Then ask: "queue five videos about sourdough in YT Player". The agent searches with its own tools, takes the video ids, runs one `open -g` command and reports what it sent. You can also call the skill as `/ai-youtube-player:ai-youtube-player`.
+Then ask: "queue five videos about sourdough in AI YouTube Player". The agent searches with its own tools, takes the video ids, runs one `open -g` command and reports what it sent. You can also call the skill as `/ai-youtube-player:ai-youtube-player`.
 
 Scripts and other agents can run the commands directly (single-quote the address):
 
