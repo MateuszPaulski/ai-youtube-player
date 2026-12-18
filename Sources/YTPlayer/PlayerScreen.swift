@@ -74,7 +74,7 @@ struct PlayerScreen: View {
     }
 
     private func roundButton(_ icon: String, _ label: String, _ state: PlaybackState, action: @escaping () -> Void) -> some View {
-        let visible = chromeVisible(state)
+        let visible = chromeVisible(state) && !model.panelOpen
         return Button(action: action) { Image(systemName: icon).frame(width: 20, height: 20) }
             .buttonStyle(.borderless)
             .frame(width: Self.backButtonSize, height: Self.backButtonSize)
