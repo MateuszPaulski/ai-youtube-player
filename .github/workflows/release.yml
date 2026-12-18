@@ -58,8 +58,8 @@ jobs:
           echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
 
+      # Both release jobs name the environment, and a job that names a missing one creates it unprotected.
       - name: Refuse unless the release environment is protected
-        if: steps.mode.outputs.signing == 'developer-id'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -94,11 +94,12 @@ jobs:
           retention-days: 30
 
   release-adhoc:
-    # The default while there is no Developer ID: no environment, no secrets, no approval. Runs no build tools.
+    # The default while there is no Developer ID. In the release environment (owner's approval), so this job holds the EdDSA key of the updates. Runs no build tools.
     needs: build
     if: needs.build.outputs.signing == 'adhoc'
     runs-on: xcode-27
     timeout-minutes: 15
+    environment: release
     permissions:
       contents: write
     steps:
@@ -116,6 +117,20 @@ jobs:
 
       - name: Re-sign ad hoc and check
         run: scripts/release.sh sign --adhoc
+
+      - name: Select Xcode 27.2
+        run: sudo xcode-select -s /Applications/Xcode_27.2.app
+
+      - name: Install the Sparkle tools
+        run: scripts/install-sparkle-tools.sh
+
+      # The key reaches appcast only on standard input; it is in this step's env alone.
+      - name: Sign the update (EdDSA)
+        env:
+          SPARKLE_ED_PRIVATE_KEY: ${{ secrets.SPARKLE_ED_PRIVATE_KEY }}
+        run: |
+          [ -n "$SPARKLE_ED_PRIVATE_KEY" ] || { echo "::error::SPARKLE_ED_PRIVATE_KEY is missing in the release environment"; exit 1; }
+          printf '%s\n' "$SPARKLE_ED_PRIVATE_KEY" | scripts/release.sh appcast --adhoc "$GITHUB_REF_NAME"
 
       - name: Upload to a draft release
         env:
@@ -184,6 +199,18 @@ jobs:
         run: |
           security delete-keychain "$RUNNER_TEMP/release.keychain-db" 2>/dev/null || true
           rm -f "$RUNNER_TEMP/developer-id.p12" "$RUNNER_TEMP/notary.p8"
+
+      - name: Install the Sparkle tools
+        run: scripts/install-sparkle-tools.sh
+
+      # The key reaches appcast only on standard input; it is in this step's env alone.
+      - name: Sign the update (EdDSA)
+        env:
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          SPARKLE_ED_PRIVATE_KEY: ${{ secrets.SPARKLE_ED_PRIVATE_KEY }}
+        run: |
+          [ -n "$SPARKLE_ED_PRIVATE_KEY" ] || { echo "::error::SPARKLE_ED_PRIVATE_KEY is missing in the release environment"; exit 1; }
+          printf '%s\n' "$SPARKLE_ED_PRIVATE_KEY" | scripts/release.sh appcast --developer-id "$GITHUB_REF_NAME"
 
       - name: Upload to a draft release
         env:

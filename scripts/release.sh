@@ -4,7 +4,7 @@
 #   scripts/release.sh sign --adhoc                       re-signs the zipped app ad hoc (the app only, never --deep; Sparkle's code keeps its signatures) and checks the bundle: what pull requests check and ad hoc releases ship
 #   scripts/release.sh sign --developer-id                signs Sparkle's code, then the app, with the Developer ID; notarisation, stapling (release workflow only; untested)
 #   scripts/release.sh appcast --adhoc|--developer-id vX.Y [YTP_ED_PUBLIC_KEY=<base64>]  with the EdDSA private key on standard input: signs the zip, checks the signature against the app's own key, writes dist/appcast.xml signed (release workflow and CI)
-#   scripts/release.sh draft --adhoc|--developer-id vX.Y  puts the zip and its .sha256 on the tag's draft release (release workflow only)
+#   scripts/release.sh draft --adhoc|--developer-id vX.Y  puts the zip, its .sha256 and appcast.xml on the tag's draft release; refuses an appcast that does not describe the zip (release workflow only)
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -19,8 +19,8 @@ zip="dist/$zip_name"
 usage="usage: scripts/release.sh package [setting=value …] | sign --adhoc | sign --developer-id | appcast --adhoc|--developer-id vX.Y [YTP_ED_PUBLIC_KEY=<base64>] | draft --adhoc|--developer-id vX.Y"
 repo_url=https://github.com/MateuszPaulski/ai-youtube-player
 real_feed=$repo_url/releases/latest/download/appcast.xml
-# ditto keeps the bundle's symlinks, modes and extended attributes.
-zip_app() { rm -f "$2"; ditto -c -k --keepParent "$1" "$2"; }
+# ditto keeps the bundle's symlinks, modes and extended attributes. A new archive voids the signed feed that described the old one.
+zip_app() { rm -f "$2" dist/appcast.xml; ditto -c -k --keepParent "$1" "$2"; }
 
 # Mach-O files that a bundle may hold besides Contents/MacOS/YTPlayer, relative to the app.
 sparkle_code=(
@@ -260,6 +260,8 @@ adhoc_notes() {
 3. Within the hour, open System Settings, Privacy & Security, click Open Anyway under Security and confirm with your login password.
 
 \`shasum -a 256 -c $zip_name.sha256\` shows that the download is intact. The checksum comes from this same page, so it says nothing about who built the file or what the code does.
+
+Copies that already have the updater (every version after 1.1) offer the next version themselves: choose Check for Updates… in the YT Player menu. A copy of 1.1 has no updater: replace it by hand, as above.
 EOF
 }
 
@@ -272,6 +274,12 @@ draft() {
   tag=${2:-}
   [ "$tag" = "v$version" ] || fail "the tag must be v$version"
   [ -f "$zip.sha256" ] || fail "$zip.sha256 is missing; run sign first"
+  [ -f dist/appcast.xml ] || fail "dist/appcast.xml is missing; run appcast first"
+  # The feed's signature covers this exact zip, so nothing may have rewritten it since appcast measured it.
+  [ -f "$zip" ] || fail "$zip is missing; run package first"
+  length=$(sed -n 's/.*<enclosure [^>]*length="\([0-9]*\)".*/\1/p' dist/appcast.xml)
+  [ "$length" = "$(stat -f %z "$zip")" ] || fail "dist/appcast.xml says the zip is \"$length\" bytes, not $(stat -f %z "$zip"); run appcast again"
+  (cd dist && shasum -a 256 -c "$zip_name.sha256" > /dev/null) || fail "$zip.sha256 does not match $zip; run sign again"
   # In the run log, so a download can be checked against something other than the draft itself.
   cat "$zip.sha256"
   errs=$(mktemp)
@@ -282,14 +290,14 @@ draft() {
     [ "${found%% *}" = true ] || fail "$tag is already published; tag a new version"
     # The title names the mode; a draft from the other mode would keep the wrong notes.
     [ "${found#* }" = "$title" ] || fail "the draft of $tag is titled \"${found#* }\", not \"$title\"; delete it (gh release delete $tag) and re-run"
-    gh release upload "$tag" "$zip" "$zip.sha256" --clobber
+    gh release upload "$tag" "$zip" "$zip.sha256" dist/appcast.xml --clobber
   else
     # A failure of the whole lookup (network, auth) must not create a second draft; only gh's "release not found" goes on to create one.
     grep -qx 'release not found' "$errs" || fail "gh release view $tag failed: $(cat "$errs")"
     if [ "$1" = --adhoc ]; then
-      gh release create "$tag" "$zip" "$zip.sha256" --draft --verify-tag --title "$title" --notes "$(adhoc_notes)" --generate-notes
+      gh release create "$tag" "$zip" "$zip.sha256" dist/appcast.xml --draft --verify-tag --title "$title" --notes "$(adhoc_notes)" --generate-notes
     else
-      gh release create "$tag" "$zip" "$zip.sha256" --draft --verify-tag --title "$title" --generate-notes
+      gh release create "$tag" "$zip" "$zip.sha256" dist/appcast.xml --draft --verify-tag --title "$title" --generate-notes
     fi
   fi
 }

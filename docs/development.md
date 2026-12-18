@@ -176,15 +176,26 @@ git switch main && git pull --ff-only
 git tag -a v1.2 -m "YT Player 1.2" && git push origin v1.2
 ```
 
-[`release.yml`](../.github/workflows/release.yml) reads the repository variable `RELEASE_SIGNING` (unset or `adhoc`: ad hoc; `developer-id`: Developer ID; anything else stops the run) and checks that the tag is `vX.Y` or `vX.Y.Z`, is on `main` and equals `MARKETING_VERSION`. A job without secrets runs the unit tests and `scripts/release.sh package` (ad hoc Release build, package pin checked, `CURRENT_PROJECT_VERSION` = commit count, zip). Then one of two jobs runs on a fresh machine.
+[`release.yml`](../.github/workflows/release.yml) reads the repository variable `RELEASE_SIGNING` (unset or `adhoc`: ad hoc; `developer-id`: Developer ID; anything else stops the run) and checks that the tag is `vX.Y` or `vX.Y.Z`, is on `main` and equals `MARKETING_VERSION`. A job without secrets first refuses to go on unless the `release` environment is protected (in both modes: a job that names a missing environment creates it unprotected; whether that job's token can read the environment settings has not been tried, and if it cannot, the first tag stops there and the check needs adjusting). It then runs the unit tests and `scripts/release.sh package` (ad hoc Release build with the public key committed in `project.yml`, package pin, feed address and key checked, `CURRENT_PROJECT_VERSION` = commit count, zip). Until the owner has committed the real public key (One-time setup), `package` refuses and no release is made. Then one of two jobs runs on a fresh machine, both in the `release` environment, so both wait for the owner's approval and both hold the update key.
 
-**Ad hoc (the default while there is no Developer ID).** No environment, no secrets, no approval. The job downloads the zip, runs `scripts/release.sh sign --adhoc` (re-sign ad hoc with hardened runtime and the same entitlements, check, zip, SHA-256) and `scripts/release.sh draft --adhoc`, which prints the SHA-256 in the log and puts the zip and its `.sha256` on a **draft** release titled "YT Player 1.2 (not notarised)", with notes on how to open the app. The tagged code runs with a write token as soon as the tag is pushed, so read the diff since the previous tag before tagging (`git diff <previous tag>..origin/main`; for the first release, everything on `main`), and check the draft before publishing. The job relies on the `v*` tag ruleset and immutable releases (One-time setup) and does not check them.
+**Ad hoc (the default while there is no Developer ID).** The job waits for the owner's approval of the `release` environment. It downloads the zip, runs `scripts/release.sh sign --adhoc` (re-sign ad hoc with hardened runtime and the same entitlements, check, zip, SHA-256), installs Sparkle's pinned tools (`scripts/install-sparkle-tools.sh`) and runs `scripts/release.sh appcast --adhoc` with the `SPARKLE_ED_PRIVATE_KEY` secret on standard input (the secret is in that one step's environment only; it is never an argument, a file or a log line). `appcast` signs the zip, checks the signature against the public key inside the app, and writes `dist/appcast.xml` signed too. Then `scripts/release.sh draft --adhoc` prints the SHA-256 in the log and puts the zip, its `.sha256` and `appcast.xml` on a **draft** release titled "YT Player 1.2 (not notarised)", with notes on how to open the app. `draft` refuses without `appcast.xml`, and refuses one whose `length` is not the zip's size or a `.sha256` that does not match it, so the files it uploads are the ones that were measured and signed; a later `package` or `sign` removes `appcast.xml`. Before the approval only the `build` job has run, with read-only permissions and no secret. The job relies on the `v*` tag ruleset and immutable releases (One-time setup) and does not check them.
 
-**Developer ID (opt-in).** When the `release` environment and the secrets below exist: `gh variable set RELEASE_SIGNING --body developer-id` (turn it off with `gh variable delete RELEASE_SIGNING`). The build job then also stops unless the `release` environment is protected. After the owner approves the environment, the job imports the certificate into a temporary keychain, runs `scripts/release.sh sign --developer-id` (re-sign with a secure timestamp, Sparkle's code first and then the app; notarise; staple; zip; SHA-256; the signing order has never run and is untested), deletes the keychain and runs `scripts/release.sh draft --developer-id` (draft titled "YT Player 1.2"). The package is kept for 30 days: approve within that time, otherwise tag a new version. A missing secret fails the job; it never falls back to ad hoc. When you switch, also reword "Install the app" in the README and record the change in an ADR.
+**Developer ID (opt-in).** When the `release` environment and the secrets below exist: `gh variable set RELEASE_SIGNING --body developer-id` (turn it off with `gh variable delete RELEASE_SIGNING`). After the owner approves the environment, the job imports the certificate into a temporary keychain, runs `scripts/release.sh sign --developer-id` (re-sign with a secure timestamp, Sparkle's code first and then the app, inside-out and never `--deep`; notarise; staple; zip; SHA-256; **this signing of the nested code has never run and is untested**, because it needs a certificate), deletes the keychain, installs the Sparkle tools, runs `scripts/release.sh appcast --developer-id` with the update key (so the EdDSA signature covers the notarised, stapled zip) and runs `scripts/release.sh draft --developer-id` (draft titled "YT Player 1.2"). A missing secret fails the job; it never falls back to ad hoc. When you switch, also reword "Install the app" in the README and record the change in an ADR; see Switching to Developer ID.
 
-For Developer ID, read the whole diff since the previous tag (`git diff <previous tag>..<new tag>`; for the first release, everything on `main`) before approving. In both modes, check the draft (below), then `gh release edit v1.2 --draft=false`.
+The package is kept for 30 days in both modes: approve within that time, otherwise tag a new version.
 
-Re-running all jobs rebuilds and signs that rebuild; re-running only the failed second job signs the artifact of the latest attempt of `build`. Either way the draft's files are replaced. A draft made in the other mode is refused (its title differs): delete it with `gh release delete v1.2` and re-run. A published release is never changed: tag a new version.
+In both modes, read the whole diff since the previous tag (`git diff <previous tag>..<new tag>`; for the first release, everything on `main`), workflows included, before approving: the tagged code runs in the `release` environment, and anyone who can run a workflow there can read the update key.
+
+Then check the draft (Checking a draft, below) and publish it so that it becomes the latest release, which is what the feed address serves:
+
+```sh
+gh release edit v1.2 --draft=false --latest
+curl -fsSL https://github.com/MateuszPaulski/ai-youtube-player/releases/latest/download/appcast.xml | cmp - appcast.xml   # in the folder of the downloaded draft; allow a minute for GitHub's caches
+```
+
+Publishing in the web UI is fine too, with "Set as the latest release" ticked. If an older version's release is ever published after a newer one and GitHub marks it latest, the feed offers nothing new (Sparkle never installs a lower build).
+
+Re-running all jobs rebuilds and signs that rebuild; re-running only the failed second job signs the artifact of the latest attempt of `build`. Either way the draft's zip, `.sha256` and `appcast.xml` are replaced together. A run that fails partway through the upload can leave a mixed draft; the check below (`length`, `.sha256`) catches it and a re-run fixes it. A draft made in the other mode is refused (its title differs): delete it with `gh release delete v1.2` and re-run. A published release is never changed: tag a new version.
 
 ### If a tag run fails
 
@@ -192,7 +203,7 @@ While nothing is published, the tag can go: `gh release delete v1.2` (if a draft
 
 ### One-time setup
 
-The tag ruleset, the `main` ruleset and immutable releases matter in both modes; create them before the first tag. The `release` environment matters only for Developer ID, but create it before any `gh secret set`: a workflow that names a missing environment creates it unprotected. Run the commands in a clone of the repository (`gh` fills in `{owner}` and `{repo}`).
+The `release` environment, the tag ruleset, the `main` ruleset and immutable releases matter in both modes; create them before the first tag, and the environment before any `gh secret set`: a workflow that names a missing environment creates it unprotected, and the `build` job refuses to run without a protected one. Ad hoc releases did not need the environment before the updater. Run the commands in a clone of the repository (`gh` fills in `{owner}` and `{repo}`).
 
 The `release` environment, with yourself as the required reviewer and only `v*` tags allowed to deploy:
 
@@ -224,24 +235,27 @@ EOF
 gh api -X PUT 'repos/{owner}/{repo}/immutable-releases'
 ```
 
-The `main` ruleset has no bypass, so it holds for the owner too; switch it off in the repository settings if that is ever needed. To check the setup, run both commands; each must print `true` (Developer ID only):
+The `main` ruleset has no bypass, so it holds for the owner too; switch it off in the repository settings if that is ever needed. To check the setup, run both commands; each must print `true` (the `build` job runs the same checks):
 
 ```sh
 gh api 'repos/{owner}/{repo}/environments/release' --jq '(.protection_rules | any(.type == "required_reviewers")) and (.deployment_branch_policy.custom_branch_policies == true)'
 gh api 'repos/{owner}/{repo}/environments/release/deployment-branch-policies' --jq '(.branch_policies | length > 0) and (.total_count == (.branch_policies | length)) and (.branch_policies | all(.type == "tag" and .name == "v*"))'
 ```
 
-### Secrets (Developer ID only)
+### Secrets
 
-Set them after the setup above, in the `release` environment only (never repository secrets):
+Set them after the setup above, in the `release` environment only (never repository secrets). The first is needed for every release, the others only when `RELEASE_SIGNING` is `developer-id`:
 
-| Secret | What |
-| --- | --- |
-| `DEVELOPER_ID_P12_BASE64` | Developer ID Application certificate and key, `.p12`, base64 |
-| `DEVELOPER_ID_P12_PASSWORD` | its export password |
-| `APPLE_TEAM_ID` | the team the certificate must belong to |
-| `NOTARY_KEY_ID`, `NOTARY_ISSUER_ID` | App Store Connect team API key id and issuer id |
-| `NOTARY_KEY_P8_BASE64` | that key's `.p8`, base64 |
+| Secret | When | What |
+| --- | --- | --- |
+| `SPARKLE_ED_PRIVATE_KEY` | always | the update key (below), exported with `generate_keys -x` |
+| `DEVELOPER_ID_P12_BASE64` | Developer ID | Developer ID Application certificate and key, `.p12`, base64 |
+| `DEVELOPER_ID_P12_PASSWORD` | Developer ID | its export password |
+| `APPLE_TEAM_ID` | Developer ID | the team the certificate must belong to |
+| `NOTARY_KEY_ID`, `NOTARY_ISSUER_ID` | Developer ID | App Store Connect team API key id and issuer id |
+| `NOTARY_KEY_P8_BASE64` | Developer ID | that key's `.p8`, base64 |
+
+`SPARKLE_ED_PRIVATE_KEY` is set as described under The update key. The others:
 
 ```sh
 base64 -i DeveloperID.p12 | gh secret set DEVELOPER_ID_P12_BASE64 --env release
@@ -256,9 +270,47 @@ The four bare commands prompt for the value. Never pass a value with `--body`: i
 
 Rotate by creating the new certificate or key and setting the secret again (`base64 -i new.p12 | gh secret set DEVELOPER_ID_P12_BASE64 --env release`). Then revoke the old App Store Connect API key. Leave the old certificate to expire and revoke it only if its key leaked, because revoking it can stop copies that are already distributed from opening. Pull requests and pushes never see these secrets: they live only in the `release` environment, which admits only `v*` tags and needs the owner's approval before a job reads them.
 
+### The update key
+
+Every copy of the app checks an update against the EdDSA public key built into it (`YTP_ED_PUBLIC_KEY` in `project.yml`); the private half signs each release in CI. Only the owner can set it up, once, after the environment above exists:
+
+1. Run `generate_keys` on your Mac (it is in `build/SourcePackages/artifacts/sparkle/Sparkle/bin/` after a build). It creates the key in the login keychain and prints the public key; `generate_keys -p` prints it again.
+2. Put the public key in `project.yml` as `YTP_ED_PUBLIC_KEY` and commit it in a pull request. It is public. Until then a tag build refuses at `package`, and pull-request CI is unaffected, because it packages with a throwaway key of its own.
+3. Export the private key and put it in the environment, then keep the file offline:
+
+   ```sh
+   build/SourcePackages/artifacts/sparkle/Sparkle/bin/generate_keys -x sparkle-ed25519.key
+   gh secret set SPARKLE_ED_PRIVATE_KEY --env release < sparkle-ed25519.key
+   ```
+
+   Never pass the key with `--body`: it would land in your shell history. Store the file as the offline backup (password manager or encrypted disk) and delete the loose copy. The key may stay in the login keychain: it lets you check a draft by hand. It never goes into the repository, a repository secret, a pull-request run, a log, a chat or an agent session.
+
+A secret that is missing, malformed or not the key for `YTP_ED_PUBLIC_KEY` fails the signing step, before anything is uploaded; the run never makes a release without an `appcast.xml`.
+
+**Lost:** no installed copy can ever update itself again; users download by hand. Keep the backup. **Leaked:** anyone who has it and can also serve the feed address can run code on every installed copy, and there is no rotation: treat it as permanent. (An update signed with the old key may carry a new public key, so while you still hold the old key you might move copies to a new one. That is untested, not a documented Sparkle method, and `appcast` would refuse such a release.) Anyone who can run a workflow in the `release` environment can read the key: an admin who pushes a `v*` tag with a changed workflow, once a reviewer approves. That is why the tag ruleset and the required reviewer matter, and why the diff is read before approving.
+
+### Who can release
+
+The key lives in the `release` environment, so whoever releases never handles it. A colleague can make releases once you make them a repository admin (to push `v*` tags under the ruleset) and a required reviewer of `release`. Nothing in the app or the scripts changes. It widens the circle that can ship a signed update to every installed copy, so their account security (two-factor authentication) matters as much as yours.
+
+### Switching to Developer ID
+
+Add the Developer ID secrets in the `release` environment (Secrets, above) and run `gh variable set RELEASE_SIGNING --body developer-id`. The environment and the update key are already there, and the key stays the same; nothing changes in the app. Installed ad hoc copies accept the first Developer ID build, because its archive verifies with the same EdDSA key and Sparkle does not compare the old and new signers. That one install is not an atomic swap, and macOS may ask once about the new signature. A later change of team is the same kind of hand-over. Afterwards the helpers have a Team ID, so Sparkle's peer checks switch on and `disable-library-validation` can be dropped, in a later version rather than the switching one. Whose certificate may be used is its holder's decision, recorded in an ADR at switch time. All of this is untested until a certificate exists, as is `sign --developer-id`'s nested signing.
+
+### Checking a draft
+
+Before publishing, in an empty folder (`gh release download v1.2` works on drafts for you):
+
+- The draft holds exactly three files: `YTPlayer-1.2.zip`, `YTPlayer-1.2.zip.sha256` and `appcast.xml`.
+- `shasum -a 256 -c YTPlayer-1.2.zip.sha256` passes, and the zip's digest equals the line in the run log.
+- In `appcast.xml`, `sparkle:shortVersionString` is `1.2`, the enclosure `url` is `https://github.com/MateuszPaulski/ai-youtube-player/releases/download/v1.2/YTPlayer-1.2.zip`, and `length` is the zip's size (`stat -f %z YTPlayer-1.2.zip`).
+- The steps of Checking a download, below.
+
+The EdDSA signature covers the exact zip, so a zip swapped in the draft afterwards is refused by every installed copy; the digest check stays because a swapped zip would still reach first-time downloaders, and once published it could never be replaced. To check the signatures yourself against the public key (once `generate_keys -p` shows the key in your keychain equals `YTP_ED_PUBLIC_KEY`): `sign_update --verify YTPlayer-1.2.zip <the enclosure's sparkle:edSignature>` and `sign_update --verify appcast.xml`. Without the keychain, `xcrun swift scripts/ed25519.swift verify <YTP_ED_PUBLIC_KEY> <that signature> YTPlayer-1.2.zip` checks the zip.
+
 ### Checking a download
 
-Ad hoc draft, in an empty folder (`gh release download v1.2` works on drafts for you):
+Ad hoc draft, in the same folder:
 
 ```sh
 shasum -a 256 YTPlayer-1.2.zip     # equals the line in the run log, not only the .sha256 next to it
@@ -288,7 +340,7 @@ scripts/release.sh package YTP_URL_SCHEME=aiytplayer-dbg PRODUCT_BUNDLE_IDENTIFI
 scripts/release.sh sign --adhoc
 ```
 
-`package` refuses an empty public key and a built app whose feed or key is not the one asked for; `YTP_FEED_URL=` keeps a test copy from updating itself to a release. The key is a throwaway made here; never run Sparkle's `generate_keys`, which writes to the login keychain. `release.sh appcast` needs the plain build, so it is exercised by CI, not on a test copy.
+`package` refuses an empty public key and a built app whose feed or key is not the one asked for; `YTP_FEED_URL=` keeps a test copy from updating itself to a release. The key is a throwaway made here; never run Sparkle's `generate_keys` for a test copy, because it writes to the login keychain (it is for the owner's real key only, see The update key). `release.sh appcast` needs the plain build, so it is exercised by CI, not on a test copy.
 
 ## Contributing
 
