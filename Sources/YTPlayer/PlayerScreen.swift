@@ -3,6 +3,7 @@ import SwiftUI
 struct PlayerScreen: View {
     static let backButtonSize: CGFloat = 28
     static let backButtonInset: CGFloat = 8
+    static let titleLeading = backButtonInset * 2 + backButtonSize
 
     let play: Play
     let kind: PlayerKind
@@ -20,12 +21,13 @@ struct PlayerScreen: View {
                 PlayerControls(state: state, session: session, next: model.queue.next(after: model.currentItem) == nil ? nil : { model.playNext() })
             }
         }
-        .overlay(alignment: .leading) {
-            if let state = session.backend?.state { backButton(state).frame(maxHeight: .infinity).ignoresSafeArea(edges: .top) }
-        }
         .overlay(alignment: .topLeading) {
-            if let state = session.backend?.state, let title = model.nowPlayingTitle {
-                titleLabel(title, visible: chromeVisible(state)).ignoresSafeArea(edges: .top)
+            if let state = session.backend?.state {
+                ZStack(alignment: .topLeading) {
+                    backButton(state)
+                    if let title = model.nowPlayingTitle { titleLabel(title, visible: chromeVisible(state)) }
+                }
+                .ignoresSafeArea(edges: .top)
             }
         }
         .task(id: [String(play.serial), kind.rawValue]) {
@@ -50,7 +52,8 @@ struct PlayerScreen: View {
         .environment(\.colorScheme, .dark)
         .accessibilityElement(children: .combine)
         .accessibilityHidden(!visible)
-        .padding([.top, .horizontal], Self.backButtonInset)
+        .padding(.leading, Self.titleLeading)
+        .padding([.top, .trailing], Self.backButtonInset)
         .opacity(visible ? 1 : 0)
         .allowsHitTesting(false)
         .animation(.easeInOut(duration: 0.2), value: visible)
