@@ -22,6 +22,19 @@ final class UpdaterRulesTests: XCTestCase {
                        "update failed error=SUSparkleErrorDomain:2001 underlying=NSURLErrorDomain:-1009")
     }
 
+    func testCycleLineNamesTheDeepestUnderlyingError() {
+        let offline = NSError(domain: NSURLErrorDomain, code: -1009)
+        let inner = NSError(domain: "SUSparkleErrorDomain", code: 2001, userInfo: [NSUnderlyingErrorKey: offline])
+        let outer = NSError(domain: "SUSparkleErrorDomain", code: 2001, userInfo: [NSUnderlyingErrorKey: inner])
+        XCTAssertEqual(UpdaterRules.cycleLine(outer), "update failed error=SUSparkleErrorDomain:2001 underlying=NSURLErrorDomain:-1009")
+    }
+
+    func testCycleLineStopsAtTheDepthCapInLevels() {
+        var error = NSError(domain: "End", code: 0)
+        for level in 1...20 { error = NSError(domain: "Level", code: level, userInfo: [NSUnderlyingErrorKey: error]) }
+        XCTAssertEqual(UpdaterRules.cycleLine(error), "update failed error=Level:20 underlying=Level:12")
+    }
+
     func testStartFailedLineCarriesTheReason() {
         let error = NSError(domain: "SUSparkleErrorDomain", code: 5, userInfo: [NSLocalizedDescriptionKey: "bad key"])
         XCTAssertEqual(UpdaterRules.startFailedLine(error), "updater start failed error=SUSparkleErrorDomain:5 bad key")

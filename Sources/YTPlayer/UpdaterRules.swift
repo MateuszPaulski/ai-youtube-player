@@ -6,6 +6,7 @@ enum UpdaterRules {
     private static let sparkleDomain = "SUSparkleErrorDomain"
     private static let noUpdateCode = 1001
     private static let installCancelledCode = 4007
+    private static let maxUnderlyingLevels = 8
 
     static func decide(smokeTest: Bool, feedURL: Any?) -> Decision {
         if smokeTest { return .skip(reason: "smoke") }
@@ -26,7 +27,12 @@ enum UpdaterRules {
             if error.code == installCancelledCode { return "update cancelled" }
         }
         var line = "update failed error=\(error.domain):\(error.code)"
-        if let underlying = error.userInfo[NSUnderlyingErrorKey] as? NSError { line += " underlying=\(underlying.domain):\(underlying.code)" }
+        var cause = error
+        for _ in 0..<maxUnderlyingLevels {
+            guard let next = cause.userInfo[NSUnderlyingErrorKey] as? NSError else { break }
+            cause = next
+        }
+        if cause !== error { line += " underlying=\(cause.domain):\(cause.code)" }
         return line
     }
 
