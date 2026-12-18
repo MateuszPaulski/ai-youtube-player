@@ -41,7 +41,7 @@ With an updater, "Check for Updates…" is in the app menu after "About YT Playe
 Log lines, codes and short reasons only:
 
 - `updater started`; `updater skipped reason=smoke|nofeed`; `updater start failed error=<domain>:<code> <reason>` (the menu items are then absent).
-- At the end of each check: `update check done` (no error), `update none` (nothing newer), `update cancelled` (the user cancelled the install), or `update failed error=<domain>:<code>`, with ` underlying=<domain>:<code>` when the error has an underlying one.
+- At the end of each check: `update check done` (no error), `update none` (nothing newer), `update cancelled` (the user cancelled the install), or `update failed error=<domain>:<code>`, with ` underlying=<domain>:<code>` naming the deepest underlying error when there is one.
 
 To see a started updater on a test copy, build it with `YTP_FEED_URL=https://127.0.0.1:9/appcast.xml` and a throwaway `YTP_ED_PUBLIC_KEY=…` on the build line, and launch it with `-SULastCheckTime none` to force a check. Nothing listens on port 9, so the log ends in `updater started`, then `update failed error=SUSparkleErrorDomain:…`.
 
@@ -165,7 +165,7 @@ YouTubeKit is pinned by commit (the 0.4.12 tag) in `project.yml`, and so is Spar
 
 ## CI
 
-[`.github/workflows/ci.yml`](../.github/workflows/ci.yml) runs on pushes to `main` and on pull requests. On a hosted macOS runner with Xcode 27.2 it installs XcodeGen (a pinned release zip checked against its SHA-256 in `scripts/install-xcodegen.sh`), generates the project, runs the unit tests and packages the app with `scripts/release.sh package` (which runs `scripts/build-app.sh`), passes the zip through the artifact upload and download actions, and re-signs it with `sign --adhoc`. `release.yml` runs only for version tags (see Releasing).
+[`.github/workflows/ci.yml`](../.github/workflows/ci.yml) runs on pushes to `main` and on pull requests. On a hosted macOS runner with Xcode 27.2 it installs XcodeGen (a pinned release zip checked against its SHA-256 in `scripts/install-xcodegen.sh`), generates the project, runs the unit tests and packages the app with `scripts/release.sh package` (which runs `scripts/build-app.sh`), passes the zip through the artifact upload and download actions, and re-signs it with `sign --adhoc`. Packaging uses a throwaway EdDSA key made in the run (32 random bytes in files under `RUNNER_TEMP`, never printed, no keychain), so pull requests pass whether or not `project.yml` holds the real public key. After the re-sign, CI installs Sparkle's tools from the pinned tarball (`scripts/install-sparkle-tools.sh`, checked against a SHA-256) and runs `release.sh appcast --adhoc` on every pull request: once with a second throwaway key, which must be refused at the signature check, and once with the right one, which prints the signed `dist/appcast.xml`. `release.yml` runs only for version tags (see Releasing).
 
 ## Releasing
 
@@ -282,9 +282,13 @@ Developer ID: `spctl -a -vv -t exec YTPlayer.app` (accepted, `source=Notarized D
 In a separate worktree, with the test-build overrides:
 
 ```sh
-scripts/release.sh package YTP_URL_SCHEME=aiytplayer-dbg PRODUCT_BUNDLE_IDENTIFIER=pl.com.c1.ytplayer.dbg
+key=$(head -c 32 /dev/urandom | base64)
+pub=$(printf '%s\n' "$key" | xcrun swift scripts/ed25519.swift public-key)
+scripts/release.sh package YTP_URL_SCHEME=aiytplayer-dbg PRODUCT_BUNDLE_IDENTIFIER=pl.com.c1.ytplayer.dbg YTP_FEED_URL= "YTP_ED_PUBLIC_KEY=$pub"
 scripts/release.sh sign --adhoc
 ```
+
+`package` refuses an empty public key and a built app whose feed or key is not the one asked for; `YTP_FEED_URL=` keeps a test copy from updating itself to a release. The key is a throwaway made here; never run Sparkle's `generate_keys`, which writes to the login keychain. `release.sh appcast` needs the plain build, so it is exercised by CI, not on a test copy.
 
 ## Contributing
 

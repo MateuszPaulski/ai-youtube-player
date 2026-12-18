@@ -40,11 +40,21 @@ jobs:
       - name: Generate the Xcode project
         run: xcodegen generate
 
+      # The private halves stay in files under RUNNER_TEMP and are never printed; only the first one's public key goes on.
+      - name: Make a throwaway update key
+        run: |
+          umask 077
+          head -c 32 /dev/urandom | base64 > "$RUNNER_TEMP/throwaway-ed25519.key"
+          head -c 32 /dev/urandom | base64 > "$RUNNER_TEMP/wrong-ed25519.key"
+          public=$(xcrun swift scripts/ed25519.swift public-key < "$RUNNER_TEMP/throwaway-ed25519.key")
+          [ -n "$public" ]
+          echo "THROWAWAY_ED_PUBLIC_KEY=$public" >> "$GITHUB_ENV"
+
       - name: Test the URL parser
         run: xcodebuild -project YTPlayer.xcodeproj -scheme YTPlayerTests -destination "$DESTINATION" -derivedDataPath build test
 
       - name: Build and package the app (ad hoc)
-        run: scripts/release.sh package
+        run: scripts/release.sh package "YTP_ED_PUBLIC_KEY=$THROWAWAY_ED_PUBLIC_KEY"
 
       - name: Read the version
         id: version
@@ -73,3 +83,25 @@ jobs:
 
       - name: Re-sign the downloaded package (ad hoc)
         run: scripts/release.sh sign --adhoc
+
+      - name: Install the Sparkle tools
+        run: scripts/install-sparkle-tools.sh
+
+      # The only place appcast's signature check runs (it needs the plain build). It must fail there, not earlier.
+      - name: Refuse a key that does not match
+        run: |
+          status=0
+          scripts/release.sh appcast --adhoc "v${{ steps.version.outputs.version }}" "YTP_ED_PUBLIC_KEY=$THROWAWAY_ED_PUBLIC_KEY" < "$RUNNER_TEMP/wrong-ed25519.key" 2> "$RUNNER_TEMP/wrong-key.err" || status=$?
+          cat "$RUNNER_TEMP/wrong-key.err" >&2
+          if [ "$status" = 0 ]; then
+            echo "appcast accepted a key that is not the app's" >&2
+            exit 1
+          fi
+          grep -q "the zip's signature does not verify with the app's SUPublicEDKey" "$RUNNER_TEMP/wrong-key.err" || { echo "appcast failed, but not at the signature check" >&2; exit 1; }
+          if [ -e dist/appcast.xml ]; then
+            echo "a refused appcast left dist/appcast.xml" >&2
+            exit 1
+          fi
+
+      - name: Sign the update with the throwaway key
+        run: scripts/release.sh appcast --adhoc "v${{ steps.version.outputs.version }}" "YTP_ED_PUBLIC_KEY=$THROWAWAY_ED_PUBLIC_KEY" < "$RUNNER_TEMP/throwaway-ed25519.key"

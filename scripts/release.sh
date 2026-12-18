@@ -1,8 +1,9 @@
 #!/bin/bash
 # Both modes leave dist/YTPlayer-<MARKETING_VERSION>.zip; sign also writes its .sha256.
-#   scripts/release.sh package [setting=value …]          ad hoc Release build (settings go to xcodebuild), zipped
+#   scripts/release.sh package [setting=value …]          ad hoc Release build (settings go to xcodebuild), zipped; fails unless the built app has the feed and the EdDSA public key it was asked for
 #   scripts/release.sh sign --adhoc                       re-signs the zipped app ad hoc (the app only, never --deep; Sparkle's code keeps its signatures) and checks the bundle: what pull requests check and ad hoc releases ship
 #   scripts/release.sh sign --developer-id                signs Sparkle's code, then the app, with the Developer ID; notarisation, stapling (release workflow only; untested)
+#   scripts/release.sh appcast --adhoc|--developer-id vX.Y [YTP_ED_PUBLIC_KEY=<base64>]  with the EdDSA private key on standard input: signs the zip, checks the signature against the app's own key, writes dist/appcast.xml signed (release workflow and CI)
 #   scripts/release.sh draft --adhoc|--developer-id vX.Y  puts the zip and its .sha256 on the tag's draft release (release workflow only)
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -15,7 +16,9 @@ version=$(sed -n 's/^ *MARKETING_VERSION: *"\(.*\)"$/\1/p' project.yml)
 zip_name="YTPlayer-$version.zip"
 zip="dist/$zip_name"
 
-usage="usage: scripts/release.sh package [setting=value …] | sign --adhoc | sign --developer-id | draft --adhoc|--developer-id vX.Y"
+usage="usage: scripts/release.sh package [setting=value …] | sign --adhoc | sign --developer-id | appcast --adhoc|--developer-id vX.Y [YTP_ED_PUBLIC_KEY=<base64>] | draft --adhoc|--developer-id vX.Y"
+repo_url=https://github.com/MateuszPaulski/ai-youtube-player
+real_feed=$repo_url/releases/latest/download/appcast.xml
 # ditto keeps the bundle's symlinks, modes and extended attributes.
 zip_app() { rm -f "$2"; ditto -c -k --keepParent "$1" "$2"; }
 
@@ -95,8 +98,33 @@ check() {
   done
 }
 
+# The last NAME=value among the arguments after the default, else the default.
+setting() {
+  local name=$1 value=$2 arg
+  shift 2
+  for arg in "$@"; do
+    case "$arg" in "$name="*) value=${arg#*=} ;; esac
+  done
+  printf '%s' "$value"
+}
+
+# The public key a build or a release is expected to have: the last YTP_ED_PUBLIC_KEY= among the arguments, else project.yml's.
+expected_key() {
+  local key
+  key=$(setting YTP_ED_PUBLIC_KEY "$(sed -n 's/^ *YTP_ED_PUBLIC_KEY: *"\(.*\)"$/\1/p' project.yml)" "$@")
+  [ -n "$key" ] || fail "no EdDSA public key: set YTP_ED_PUBLIC_KEY in project.yml or pass YTP_ED_PUBLIC_KEY="
+  printf '%s' "$key"
+}
+
 package() {
-  scripts/build-app.sh CURRENT_PROJECT_VERSION="$(git rev-list --count HEAD)" "$@"
+  local feed key built plist=build/Build/Products/Release/YTPlayer.app/Contents/Info.plist
+  feed=$(setting YTP_FEED_URL "$real_feed" "$@")
+  key=$(expected_key "$@")
+  scripts/build-app.sh CURRENT_PROJECT_VERSION="$(git rev-list --count HEAD)" YTP_FEED_URL="$real_feed" "$@"
+  built=$(plutil -extract SUFeedURL raw "$plist" 2>/dev/null || true)
+  [ "$built" = "$feed" ] || fail "the built app's SUFeedURL is \"$built\", not \"$feed\""
+  built=$(plutil -extract SUPublicEDKey raw "$plist" 2>/dev/null || true)
+  [ "$built" = "$key" ] || fail "the built app's SUPublicEDKey is \"$built\", not \"$key\""
   mkdir -p dist
   zip_app build/Build/Products/Release/YTPlayer.app "$zip"
 }
@@ -174,6 +202,54 @@ sign() {
   echo "$zip"
 }
 
+# The key arrives on standard input and goes only through pipes: never into an argument, a message or a file.
+appcast() {
+  local mode=${1:-} tag=${2:-} key plist expected built app_key build sig
+  case "$mode" in --adhoc|--developer-id) ;; *) fail "$usage" ;; esac
+  shift $(( $# > 2 ? 2 : $# ))
+  work=
+  signed=0
+  trap 'rm -rf "$work"; [ "$signed" = 1 ] || rm -f dist/appcast.xml' EXIT
+  rm -f dist/appcast.xml
+
+  IFS= read -r key || true
+  key=${key%$'\r'}
+  [ -n "$key" ] || fail "no key on standard input"
+  [[ "$key" =~ ^[A-Za-z0-9+/]{42}[AEIMQUYcgkosw048]=$ ]] && [ "$(printf '%s\n' "$key" | base64 -D 2>/dev/null | wc -c | tr -d ' ')" = 32 ] \
+    || fail "the key on standard input is not base64 of 32 bytes"
+
+  [ "$tag" = "v$version" ] || fail "the tag must be v$version"
+  [ -f "$zip" ] || fail "$zip is missing; run sign first"
+
+  work=$(mktemp -d)
+  ditto -x -k "$zip" "$work"
+  app="$work/YTPlayer.app"
+  plist="$app/Contents/Info.plist"
+  check "$app" "$mode"
+  [ "$(plutil -extract CFBundleIdentifier raw "$plist")" = "$(sed -n 's/^ *PRODUCT_BUNDLE_IDENTIFIER: *//p' project.yml)" ] || fail "a test build cannot be released"
+  built=$(plutil -extract CFBundleShortVersionString raw "$plist" 2>/dev/null || true)
+  [ "$built" = "$version" ] || fail "the app's version is $built, not $version"
+  expected=$(expected_key "$@")
+  app_key=$(plutil -extract SUPublicEDKey raw "$plist" 2>/dev/null || true)
+  [ "$app_key" = "$expected" ] || fail "the app's SUPublicEDKey is not the expected key"
+  [ "$(plutil -extract SUFeedURL raw "$plist" 2>/dev/null || true)" = "$real_feed" ] || fail "the app's SUFeedURL is not $real_feed"
+  ! plutil -type NSAppTransportSecurity "$plist" >/dev/null 2>&1 || fail "the app has an NSAppTransportSecurity key"
+  build=$(plutil -extract CFBundleVersion raw "$plist" 2>/dev/null || true)
+  [[ "$build" =~ ^[0-9]+$ ]] || fail "the app's CFBundleVersion is not digits only"
+
+  command -v sign_update >/dev/null || fail "sign_update not found; run scripts/install-sparkle-tools.sh"
+  sig=$(printf '%s\n' "$key" | sign_update --ed-key-file - -p "$zip" 2>/dev/null) || fail "sign_update could not sign $zip"
+  xcrun swift scripts/ed25519.swift verify "$app_key" "$sig" "$zip" \
+    || fail "the zip's signature does not verify with the app's SUPublicEDKey; SPARKLE_ED_PRIVATE_KEY is not the key for YTP_ED_PUBLIC_KEY"
+
+  mkdir -p dist
+  scripts/write-appcast.sh "$version" "$build" "$repo_url/releases/download/$tag/$zip_name" "$(stat -f %z "$zip")" "$sig" "$repo_url/releases/tag/$tag" > dist/appcast.xml
+  printf '%s\n' "$key" | sign_update --ed-key-file - dist/appcast.xml >/dev/null 2>&1 || fail "sign_update could not sign dist/appcast.xml"
+  printf '%s\n' "$key" | sign_update --verify --ed-key-file - dist/appcast.xml >/dev/null 2>&1 || fail "appcast.xml's signature does not verify"
+  signed=1
+  cat dist/appcast.xml
+}
+
 # Notes of an ad hoc draft; GitHub's generated notes follow them.
 adhoc_notes() {
   cat <<EOF
@@ -221,6 +297,7 @@ draft() {
 case "${1:-}" in
   package) shift; package "$@" ;;
   sign) sign "${2:-}" ;;
+  appcast) shift; appcast "$@" ;;
   draft) draft "${2:-}" "${3:-}" ;;
   *) fail "$usage" ;;
 esac
