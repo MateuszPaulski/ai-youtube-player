@@ -1,6 +1,6 @@
 ---
 name: ai-youtube-player
-description: Queue or play YouTube videos in the YT Player app on this Mac. Use when the user asks to queue, add or play videos about a topic in YT Player (e.g. "queue some videos about sourdough in YT Player"), or hands over YouTube links to play there.
+description: Queue or play YouTube videos in the AI YouTube Player app (formerly YT Player) on this Mac. Use when the user asks to queue, add or play videos about a topic in AI YouTube Player or YT Player (e.g. "queue some videos about sourdough in AI YouTube Player"), or hands over YouTube links to play there.
 ---
 
 # AI YouTube Player
@@ -20,7 +20,7 @@ The app does no searching. You find the videos with your own tools and push thei
 - Each `url=` value is a bare id. For a start time, only when the user asked for one, use `url=https%3A%2F%2Fyoutu.be%2FID%3Ft%3DSECONDS`, with SECONDS as digits only. Never pass a full link and never encode anything yourself.
 - The text between the single quotes holds only letters, digits and `: / ? = & % . _ -`. If it would hold anything else (a quote, a space, `$`, a backtick, `;`, `|`, a backslash, a line break), stop and rebuild it from ids.
 - Run nothing else for this task: no other `open` target, no other scheme, no extra flags.
-- `-g` keeps the app in the background; if YT Player is not running, `open` starts it.
+- `-g` keeps the app in the background; if AI YouTube Player is not running, `open` starts it.
 
 ## Limits
 - 20 videos per call (extras are dropped; a repeated video counts once per call), 100 in the queue, 8 KiB per address (a longer one is ignored whole). Values that are not YouTube video links are skipped silently.
@@ -28,7 +28,7 @@ The app does no searching. You find the videos with your own tools and push thei
 - A `play` within 5 seconds of the previous `play` that was honoured is treated as `add`; a paced one does not restart the 5 seconds.
 - One-way: the app sends no reply, so `open` cannot tell you whether a value was skipped, and nothing reads the queue back.
 - `add` never starts playback by itself. While a video plays, the queue continues on its own when it ends. With nothing on screen the user clicks a row; after a video has already ended they press Next. Use `play` if the user wants to watch now.
-- If `open` reports that no application can open the URL, YT Player is not installed on this Mac, or the installed copy has no link support.
+- If `open` reports that no application can open the URL, AI YouTube Player is not installed on this Mac, or the installed copy has no link support.
 
 ## Report back
 List the titles and links you sent, in order, and say whether you used add or play. The app confirms nothing, so say you cannot tell what it accepted.

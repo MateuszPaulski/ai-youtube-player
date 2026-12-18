@@ -13,9 +13,9 @@ cat <<XML
 <?xml version="1.0" encoding="utf-8"?>
 <rss version="2.0" xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle">
   <channel>
-    <title>YT Player</title>
+    <title>AI YouTube Player</title>
     <item>
-      <title>YT Player $1</title>
+      <title>AI YouTube Player $1</title>
       <link>$6</link>
       <sparkle:version>$2</sparkle:version>
       <sparkle:shortVersionString>$1</sparkle:shortVersionString>

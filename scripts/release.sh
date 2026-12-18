@@ -261,14 +261,14 @@ adhoc_notes() {
 
 \`shasum -a 256 -c $zip_name.sha256\` shows that the download is intact. The checksum comes from this same page, so it says nothing about who built the file or what the code does.
 
-Copies that already have the updater (every version after 1.1) offer the next version themselves: choose Check for Updates… in the YT Player menu. A copy of 1.1 has no updater: replace it by hand, as above.
+Copies that already have the updater (every version after 1.1) offer the next version themselves: choose Check for Updates… in the app menu. A copy of 1.1 has no updater: replace it by hand, as above.
 EOF
 }
 
 draft() {
   case "${1:-}" in
-    --adhoc) title="YT Player $version (not notarised)" ;;
-    --developer-id) title="YT Player $version" ;;
+    --adhoc) title="AI YouTube Player $version (not notarised)" ;;
+    --developer-id) title="AI YouTube Player $version" ;;
     *) fail "$usage" ;;
   esac
   tag=${2:-}
