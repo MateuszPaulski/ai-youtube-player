@@ -45,6 +45,34 @@ Log lines, codes and short reasons only:
 
 To see a started updater on a test copy, build it with `YTP_FEED_URL=https://127.0.0.1:9/appcast.xml` and a throwaway `YTP_ED_PUBLIC_KEY=…` on the build line, and launch it with `-SULastCheckTime none` to force a check. Nothing listens on port 9, so the log ends in `updater started`, then `update failed error=SUSparkleErrorDomain:…`.
 
+## End-to-end update test
+
+```sh
+scripts/e2e-update.sh
+```
+
+Needs an Apple-silicon Mac, no arguments, no clicks and no keyboard input. It takes several minutes, because it makes two Release builds. It tests the committed `HEAD`, not the working tree: it builds a detached worktree of `HEAD` and says so if the checkout has uncommitted changes. It is not run in CI.
+
+What it does:
+
+1. Makes a throwaway EdDSA key (a mode-600 file in its own temp folder, never printed) and two test builds, with the test bundle id `pl.com.c1.ytplayer.dbg8`, the scheme `aiytplayer-dbg`, the feed `http://127.0.0.1:8766/appcast.xml` and build numbers 1001 and 1002. Each goes through `release.sh package` and `release.sh sign --adhoc`.
+2. Installs 1001 into a folder made with `mktemp -d /Applications/YTPlayer-e2e.XXXXXX` and serves a feed folder on `127.0.0.1:8766` with `python3 -m http.server`. It fails at once if the port is in use. `release.sh appcast` is not used, because it refuses a test bundle id and a feed that is not the real one; the script signs its feeds with `sign_update` and builds them with `scripts/write-appcast.sh`, so the shipped feed template is what Sparkle parses.
+3. Launches 1001 with `-SULastCheckTime none`, which makes every launch check at once, against four feeds. The checks are listed as `e2e: A ok` … `e2e: G ok`, plus `S1`–`S3`:
+   - A: the updater starts. The script then queues a video through `aiytplayer-dbg://add?url=…`, so there is a queue to keep.
+   - S1, an unsigned feed, and S2, a signed feed with its `<title>` changed afterwards, are both refused: `update failed error=SUSparkleErrorDomain:1000 underlying=SUSparkleErrorDomain:3002` (an appcast error caused by a validation error). Neither requests the archive.
+   - S3 (check H), a signed feed whose archive signature is that of another file, is refused after the download: `update failed error=SUSparkleErrorDomain:4005 underlying=SUSparkleErrorDomain:3002` (an installation error caused by a validation error). The running 1001 stays alive. Code 4005 is `SUInstallationError` in Sparkle 2.11.0.
+   - After each, the installed build is still 1001.
+   - S4, a correct signed feed: 1001 logs `update check done`, the script quits it with `kill -TERM` and the installed `CFBundleVersion` becomes 1002 within 60 seconds (B). A prompt of any kind would block that, so B passing with nobody clicking is C. D: no file in the installed copy has `com.apple.quarantine`. E: `codesign --verify --deep --strict` passes and the signature is ad hoc. F: the script launches the new build, which logs `updater started`, and its running executable is the one in the install folder. G: 1002's `store loaded queue=… played=… history=…` counts equal 1001's last `store saved` counts.
+4. Stops the test app and the server (only by their process ids) and removes the install folder, the worktree and the temp folder, also on failure. On failure it prints `e2e: <check> failed: <reason>` and exits 1; on success it ends with `e2e: all checks passed`.
+
+The two patches to the test copy's `Info.plist` (the shipped one has neither) are `SUAutomaticallyUpdate` = YES and `NSAppTransportSecurity` = `{NSAllowsLocalNetworking: true}`. The first makes a background check download, verify and prepare the update with no window (Sparkle's automatic update driver), and the install finishes when the app exits; without it Sparkle would show its update window and the test would need a click. The second lets the app fetch from `http://127.0.0.1`. The feed address and the public key are build settings, not patches.
+
+F is the script's own launch of the new build, not Sparkle's relaunch: Sparkle relaunches only after a user's Install and Relaunch, and this test does not click. Install and Relaunch, and an Always on Top player window over Sparkle's windows, stay a manual check (see the design's Verification 4).
+
+It leaves two things behind: the test copy's container, `~/Library/Containers/pl.com.c1.ytplayer.dbg8`, with its preferences and the seeded queue, and Sparkle's installer cache, `~/Library/Caches/pl.com.c1.ytplayer.dbg8`. Delete them by hand for a clean slate; the script never touches the real app's container, caches or `/Applications/YTPlayer.app`.
+
+An upgrade of Sparkle is deliberate and re-runs this test (ADR-0012): it depends on Sparkle's allowances for ad hoc signed apps, the five Sparkle files in the bundle, and the log lines above. `SUVerifyUpdateBeforeExtraction` and `SURequireSignedFeed` are on in the tested build: S1 and S2 exercise the signed-feed requirement, and S4 installs with both on.
+
 ## Launch arguments
 
 `YTPlayer.app/Contents/MacOS/YTPlayer -url "https://youtu.be/dQw4w9WgXcQ"` starts playing straight away.
