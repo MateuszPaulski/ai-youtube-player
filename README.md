@@ -28,7 +28,7 @@ For a Mac with Apple silicon and macOS 14 or later:
 
 macOS then opens that copy without asking; a newer version you download may ask again.
 
-Or build it yourself: you need Xcode 27 and [XcodeGen](https://github.com/yonaskolb/XcodeGen) (`brew install xcodegen`); the first build needs network access to fetch one package.
+Or build it yourself: you need Xcode 27 and [XcodeGen](https://github.com/yonaskolb/XcodeGen) (`brew install xcodegen`); the first build needs network access to fetch two packages.
 
 ```sh
 git clone https://github.com/MateuszPaulski/ai-youtube-player.git

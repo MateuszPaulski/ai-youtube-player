@@ -5,10 +5,10 @@
 - A Mac. The built app has a deployment target of macOS 14.0 (`project.yml`). `scripts/build-app.sh` and CI build for Apple silicon only (`arch=arm64`).
 - Xcode 27 (CI uses Xcode 27.2). The project uses Swift 6.
 - [XcodeGen](https://github.com/yonaskolb/XcodeGen): `brew install xcodegen`.
-- Network access for the first build, so that Xcode can fetch the one package dependency, [YouTubeKit](https://github.com/alexeichhorn/YouTubeKit).
-- `git`, which `scripts/check-packages.sh` uses to verify the package.
+- Network access for the first build, so that Xcode can fetch the two package dependencies, [YouTubeKit](https://github.com/alexeichhorn/YouTubeKit) and [Sparkle](https://github.com/sparkle-project/Sparkle).
+- `git`, which `scripts/check-packages.sh` uses to verify the packages.
 
-`scripts/build-app.sh` does four things: it generates `YTPlayer.xcodeproj` from `project.yml`, resolves the package, checks that YouTubeKit is at the pinned commit, and builds the Release configuration into `build/`. It then prints the URL scheme the built app claims (`aiytplayer` for a plain build).
+`scripts/build-app.sh` does four things: it generates `YTPlayer.xcodeproj` from `project.yml`, resolves the packages, checks that YouTubeKit and Sparkle are at their pinned commits, and builds the Release configuration into `build/`. It then prints the URL scheme the built app claims (`aiytplayer` for a plain build) and its update feed (`none` for a plain build).
 
 ## Build
 
@@ -147,7 +147,7 @@ The first run ends with `store saved queue=1 played=1 history=2`; the second sta
 
 ## Package pin
 
-YouTubeKit is pinned by commit (the 0.4.12 tag) in `project.yml`. `scripts/check-packages.sh` fails if the resolved checkout is any other commit. `scripts/build-app.sh` and CI run it.
+YouTubeKit is pinned by commit (the 0.4.12 tag) in `project.yml`, and so is Sparkle (the 2.11.0 tag). `scripts/check-packages.sh` fails if either resolved checkout is any other commit. `scripts/build-app.sh` and CI run it. Sparkle is a binary package: the pinned commit's `Package.swift` fixes the checksum of the binary, and the package manager refuses a download that does not match it.
 
 ## CI
 
@@ -166,7 +166,7 @@ git tag -a v1.2 -m "YT Player 1.2" && git push origin v1.2
 
 **Ad hoc (the default while there is no Developer ID).** No environment, no secrets, no approval. The job downloads the zip, runs `scripts/release.sh sign --adhoc` (re-sign ad hoc with hardened runtime and the same entitlements, check, zip, SHA-256) and `scripts/release.sh draft --adhoc`, which prints the SHA-256 in the log and puts the zip and its `.sha256` on a **draft** release titled "YT Player 1.2 (not notarised)", with notes on how to open the app. The tagged code runs with a write token as soon as the tag is pushed, so read the diff since the previous tag before tagging (`git diff <previous tag>..origin/main`; for the first release, everything on `main`), and check the draft before publishing. The job relies on the `v*` tag ruleset and immutable releases (One-time setup) and does not check them.
 
-**Developer ID (opt-in).** When the `release` environment and the secrets below exist: `gh variable set RELEASE_SIGNING --body developer-id` (turn it off with `gh variable delete RELEASE_SIGNING`). The build job then also stops unless the `release` environment is protected. After the owner approves the environment, the job imports the certificate into a temporary keychain, runs `scripts/release.sh sign --developer-id` (re-sign with a secure timestamp; notarise; staple; zip; SHA-256), deletes the keychain and runs `scripts/release.sh draft --developer-id` (draft titled "YT Player 1.2"). The package is kept for 30 days: approve within that time, otherwise tag a new version. A missing secret fails the job; it never falls back to ad hoc. When you switch, also reword "Install the app" in the README and record the change in an ADR.
+**Developer ID (opt-in).** When the `release` environment and the secrets below exist: `gh variable set RELEASE_SIGNING --body developer-id` (turn it off with `gh variable delete RELEASE_SIGNING`). The build job then also stops unless the `release` environment is protected. After the owner approves the environment, the job imports the certificate into a temporary keychain, runs `scripts/release.sh sign --developer-id` (re-sign with a secure timestamp, Sparkle's code first and then the app; notarise; staple; zip; SHA-256; the signing order has never run and is untested), deletes the keychain and runs `scripts/release.sh draft --developer-id` (draft titled "YT Player 1.2"). The package is kept for 30 days: approve within that time, otherwise tag a new version. A missing secret fails the job; it never falls back to ad hoc. When you switch, also reword "Install the app" in the README and record the change in an ADR.
 
 For Developer ID, read the whole diff since the previous tag (`git diff <previous tag>..<new tag>`; for the first release, everything on `main`) before approving. In both modes, check the draft (below), then `gh release edit v1.2 --draft=false`.
 
@@ -251,6 +251,9 @@ shasum -a 256 YTPlayer-1.2.zip     # equals the line in the run log, not only th
 ditto -x -k YTPlayer-1.2.zip .
 codesign --verify --deep --strict --verbose=2 YTPlayer.app
 codesign -dv --verbose=4 YTPlayer.app   # Identifier=pl.com.c1.ytplayer, Signature=adhoc, flags include runtime
+for f in Sparkle Autoupdate Updater.app/Contents/MacOS/Updater XPCServices/Downloader.xpc/Contents/MacOS/Downloader XPCServices/Installer.xpc/Contents/MacOS/Installer; do
+  codesign -dv --verbose=4 "YTPlayer.app/Contents/Frameworks/Sparkle.framework/Versions/B/$f" 2>&1 | grep -E 'Signature=|CodeDirectory'   # Signature=adhoc, flags include runtime, for all five
+done
 plutil -extract CFBundleURLTypes.0.CFBundleURLSchemes.0 raw YTPlayer.app/Contents/Info.plist   # aiytplayer
 plutil -extract CFBundleShortVersionString raw YTPlayer.app/Contents/Info.plist                 # 1.2
 spctl -a -vv -t exec YTPlayer.app      # rejected when Gatekeeper assessments are on (the default)
