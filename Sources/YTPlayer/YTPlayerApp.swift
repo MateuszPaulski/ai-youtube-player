@@ -4,10 +4,22 @@ import SwiftUI
 final class AppDelegate: NSObject, NSApplicationDelegate {
     static let allowLinksKey = "allowLinks"
 
-    let model = PlayerModel()
+    let model: PlayerModel
+    let updater: AppUpdater
+
+    override init() {
+        let model = PlayerModel()
+        self.model = model
+        updater = AppUpdater(model: model)
+        super.init()
+    }
 
     /// A smoke run must never take focus; this records whether it did, so the run can fail instead of passing silently.
     static var everActive = false
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        updater.start()
+    }
 
     func applicationWillFinishLaunching(_ notification: Notification) {
         // YouTubeKit downloads YouTube's player script (about 2.7 MB, cacheable) through URLSession.shared normally once per app run per script address, for native and music alike; the default 20 MB disk cache refuses an entry that size, so a later launch could not reuse it.
@@ -72,6 +84,9 @@ struct YTPlayerApp: App {
                 Button("Open URL…") { delegate.model.showURLField() }
                     .keyboardShortcut("l")
             }
+            CommandGroup(after: .appInfo) {
+                CheckForUpdatesItem(updater: delegate.updater)
+            }
             CommandGroup(after: .pasteboard) {
                 Toggle("Watch Clipboard", isOn: $watchClipboard)
                 Toggle("Allow Links from Other Apps", isOn: $allowLinks)
@@ -88,6 +103,7 @@ struct YTPlayerApp: App {
             playerPicker
             Toggle("Watch Clipboard", isOn: $watchClipboard)
             Toggle("Allow Links from Other Apps", isOn: $allowLinks)
+            CheckForUpdatesItem(updater: delegate.updater)
             Divider()
             Button("Quit YT Player") { NSApp.terminate(nil) }
         }
@@ -97,6 +113,18 @@ struct YTPlayerApp: App {
     private var playerPicker: some View {
         Picker("Player", selection: Binding(get: { PlayerKind.resolve(playerRaw) }, set: { playerRaw = $0.rawValue })) {
             ForEach(PlayerKind.allCases, id: \.self) { Text($0.title).tag($0) }
+        }
+    }
+}
+
+/// Its own view, so the reads of `isAvailable` and `canCheckForUpdates` are tracked by SwiftUI in both menus.
+private struct CheckForUpdatesItem: View {
+    let updater: AppUpdater
+
+    var body: some View {
+        if updater.isAvailable {
+            Button("Check for Updates…") { updater.checkForUpdates() }
+                .disabled(!updater.canCheckForUpdates)
         }
     }
 }

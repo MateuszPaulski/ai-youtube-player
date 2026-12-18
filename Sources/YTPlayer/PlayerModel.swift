@@ -32,6 +32,8 @@ final class PlayerModel {
     var currentItem: QueueItem.ID? { if case .playing(let play) = phase { play.item } else { nil } }
     /// Read only while `.playing`; every user play sets it to false, so no stale `true` survives a trip through `.input`.
     var panelOpen = false
+    /// True while Sparkle shows an update or alert window; the player window stops floating over it.
+    var sparkleWindowShown = false
     let smokeTest: Bool
     private let argumentPlayer: String?
     @ObservationIgnored weak var window: NSWindow?

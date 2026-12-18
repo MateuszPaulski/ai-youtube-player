@@ -16,6 +16,10 @@ packages:
     url: https://github.com/alexeichhorn/YouTubeKit
     # Tag 0.4.12.
     revision: 7618e15c0fe10c8b0aff86b7241cd90cbe447f35
+  Sparkle:
+    url: https://github.com/sparkle-project/Sparkle
+    # Tag 2.11.0.
+    revision: bef2743ccad93e1c04e70c44cd80252d90d2637f
 targets:
   YTPlayer:
     type: application
@@ -27,12 +31,15 @@ targets:
         buildPhase: resources
     dependencies:
       - package: YouTubeKit
+      - package: Sparkle
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: pl.com.c1.ytplayer
         PRODUCT_NAME: YTPlayer
         INFOPLIST_FILE: Sources/YTPlayer/Info.plist
         YTP_URL_SCHEME: aiytplayer
+        YTP_FEED_URL: ""
+        YTP_ED_PUBLIC_KEY: ""
         INFOPLIST_KEY_CFBundleDisplayName: YT Player
         INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.video
         ENABLE_HARDENED_RUNTIME: YES
@@ -62,3 +69,4 @@ targets:
       - Sources/YTPlayer/PlayHistory.swift
       - Sources/YTPlayer/SavedLists.swift
       - Sources/YTPlayer/LinkCommand.swift
+      - Sources/YTPlayer/UpdaterRules.swift
