@@ -1,7 +1,7 @@
 #!/bin/bash
-# End-to-end update test: a test build 1001 of YT Player updates itself to build 1002 through Sparkle, from a local feed. No clicks, no keyboard.
+# End-to-end update test: a test build 1001 of AI YouTube Player updates itself to build 1002 through Sparkle, from a local feed. No clicks, no keyboard.
 # It tests the committed HEAD (a detached worktree), on an Apple-silicon Mac, and takes several minutes (two Release builds).
-# Run it from a checkout with no other YT Player test copy using the bundle id below. It never touches /Applications/YTPlayer.app.
+# Run it from a checkout with no other AI YouTube Player test copy using the bundle id below. It never touches /Applications/YTPlayer.app.
 #
 # How it works (read in Sparkle 2.11.0's source, confirmed by running this script):
 # - The test copy's Info.plist gets SUAutomaticallyUpdate = YES. A background check then uses SPUAutomaticUpdateDriver: it downloads, verifies,
@@ -223,7 +223,7 @@ after_scenario S1
 write_feed "$sig2"
 sign_feed
 cp "$work/feed/appcast.xml" "$work/feed/appcast.good"
-sed -i '' "s|<title>YT Player $version</title>|<title>YT Player $version altered</title>|" "$work/feed/appcast.xml"
+sed -i '' "s|<title>AI YouTube Player $version</title>|<title>AI YouTube Player $version altered</title>|" "$work/feed/appcast.xml"
 ! cmp -s "$work/feed/appcast.xml" "$work/feed/appcast.good" || fail "S2" "the feed was not altered"
 rm "$work/feed/appcast.good"
 expect_refused S2 "update failed error=SUSparkleErrorDomain:1000"
