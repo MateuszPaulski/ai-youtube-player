@@ -59,6 +59,7 @@ final class PlaylistsTests: XCTestCase {
         XCTAssertTrue(name("Hip Hop Old School").matches(name("hip hop old school")))
         XCTAssertTrue(name("Café").matches(name("CAFE\u{301}")))
         XCTAssertFalse(name("Café").matches(name("Cafe")))
+        XCTAssertFalse(name("Cafe\u{301}").matches(name("Cafe")))
         XCTAssertNotEqual(name("Jazz"), name("jazz"))
     }
 
@@ -68,7 +69,7 @@ final class PlaylistsTests: XCTestCase {
     }
 
     func testMatchingIgnoresInvisibleCharactersTheNameKeeps() {
-        for suffix in ["\u{200D}", "\u{200C}", "\u{FE0F}", "\u{3164}", " \u{3164}"] {
+        for suffix in ["\u{200D}", "\u{200C}", "\u{FE0F}", "\u{3164}", " \u{3164}", "\u{2800}", "\u{FFFC}"] {
             let other = name("Jazz" + suffix)
             XCTAssertNotEqual(other, name("Jazz"), suffix.debugDescription)
             XCTAssertTrue(other.matches(name("Jazz")), suffix.debugDescription)

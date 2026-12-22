@@ -21,7 +21,7 @@ struct PlaylistName: Equatable, Sendable {
 
     /// Case and invisible characters do not make another playlist. Spaces are joined again, as dropping those can leave two together.
     var key: String {
-        let visible = text.unicodeScalars.filter { !$0.properties.isDefaultIgnorableCodePoint }
+        let visible = text.unicodeScalars.filter { !TitleLookup.isBlank($0) }
         let words = visible.split { $0.properties.isWhitespace }.map { String(Substring($0)) }
         return words.joined(separator: " ").folding(options: .caseInsensitive, locale: nil)
     }

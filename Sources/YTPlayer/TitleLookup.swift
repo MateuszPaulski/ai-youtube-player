@@ -123,15 +123,17 @@ enum TitleLookup {
         return result.unicodeScalars.contains(where: isVisible) ? result : nil
     }
 
+    /// Shows nothing. Unicode does not count the Braille blank or the object replacement as ignorable.
+    static func isBlank(_ scalar: Unicode.Scalar) -> Bool {
+        scalar == "\u{2800}" || scalar == "\u{FFFC}" || scalar.properties.isDefaultIgnorableCodePoint
+    }
+
     private static func isVisible(_ scalar: Unicode.Scalar) -> Bool {
         switch scalar.properties.generalCategory {
         case .nonspacingMark, .spacingMark, .enclosingMark, .format: return false
         default: break
         }
-        switch scalar.value {
-        case 0x2800, 0xFFFC: return false
-        default: return !scalar.properties.isWhitespace && !scalar.properties.isDefaultIgnorableCodePoint
-        }
+        return !scalar.properties.isWhitespace && !isBlank(scalar)
     }
 }
 
