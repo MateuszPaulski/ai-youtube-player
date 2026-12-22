@@ -15,3 +15,4 @@ Hard-to-reverse decisions, one record per file in `docs/adr/`.
 | [ADR-0010](docs/adr/0010-hide-embed-chrome.md) | 2026-12-17 | proposed | Hide the embed's bottom row and title bar with a stylesheet, and draw the title ourselves |
 | [ADR-0011](docs/adr/0011-music-player-keeps-headers-bounds-audio.md) | 2026-12-17 | proposed | Music player: box headers kept and audio bounded in memory, the network read during playback |
 | [ADR-0012](docs/adr/0012-updates-through-sparkle-signed-in-ci.md) | 2026-12-18 | proposed | Updates through Sparkle, signed in CI |
+| [ADR-0013](docs/adr/0013-playlists-kept-in-the-app-filled-by-add-only-links.md) | 2026-12-22 | proposed | Playlists kept in the app, filled by add-only links |

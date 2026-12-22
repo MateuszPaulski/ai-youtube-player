@@ -14,7 +14,7 @@ Status: `new` (a thought), `measured` (there are numbers), `planned` and `done` 
 | [IDEA-0006](#idea-0006--play-the-music-stream-through-an-hls-playlist) | Music player | 2026-12-17 | dropped | A byte-range HLS playlist starts at once but gives the audio tap no samples |
 | [IDEA-0007](#idea-0007--let-avplayer-fetch-the-music-stream-itself) | Music player | 2026-12-17 | dropped | AVPlayer given the address reads the whole file in one request before it is ready |
 | [IDEA-0008](#idea-0008--raise-the-music-players-size-cap) | Music player | 2026-12-17 | dropped | Raising the 128 MiB cap keeps the whole file in memory: about 2.1 times the file as measured, before the double copy found in IDEA-0005 |
-| [IDEA-0009](#idea-0009--playlists) | Queue | 2026-12-17 | new | Save the queue as a playlist file and load a playlist file into the queue |
+| [IDEA-0009](#idea-0009--playlists) | Queue | 2026-12-17 | planned | Save the queue as a playlist file and load a playlist file into the queue; planned as named playlists with export and import in [ADR-0013](docs/adr/0013-playlists-kept-in-the-app-filled-by-add-only-links.md) |
 | [IDEA-0010](#idea-0010--reorder-the-queue-by-dragging) | Queue | 2026-12-17 | new | A drag handle on each queue row to move it up or down |
 | [IDEA-0011](#idea-0011--retry-a-chunks-first-fetch-that-fails-after-the-player-is-ready) | Music player | 2026-12-17 | new | Retry, then fail the player, when a chunk's first fetch fails after AVPlayer is ready |
 | [IDEA-0012](#idea-0012--find-the-129-mb-of-graphics-memory-at-window-start-and-first-render) | App | 2026-12-17 | new | About 129 MB of graphics memory for about a second accounts for most of the process's peak |
@@ -136,7 +136,7 @@ Area: Music player · Added: 2026-12-17 · Status: dropped
 
 ## IDEA-0009 — Playlists
 
-Area: Queue · Added: 2026-12-17 · Status: new
+Area: Queue · Added: 2026-12-17 · Status: planned ([ADR-0013](docs/adr/0013-playlists-kept-in-the-app-filled-by-add-only-links.md))
 
 **Why:** The app keeps one queue, and it survives quitting and reopening. But nothing saves a queue apart from the current one: Clear empties it, and History lists videos only one by one. A queue that was put together is lost once it is cleared.
 

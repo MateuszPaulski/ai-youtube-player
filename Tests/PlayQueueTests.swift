@@ -248,6 +248,102 @@ final class PlayQueueTests: XCTestCase {
         XCTAssertFalse(queue.needsTitle(b.id))
     }
 
+    private func videos(_ numbers: Range<Int>) -> [VideoRequest] {
+        numbers.map { VideoRequest(id: String(format: "v%010d", $0), start: 0) }
+    }
+
+    func testAddAllAppendsInOrder() {
+        var queue = PlayQueue()
+        let result = queue.addAll([a, b, c], keeping: nil)
+        XCTAssertEqual(result.ids, queue.items.map(\.id))
+        XCTAssertEqual(result.ids.count, 3)
+        XCTAssertEqual(queue.items.map(\.request), [a, b, c])
+        XCTAssertEqual(result.skipped, 0)
+        XCTAssertNil(result.notice)
+    }
+
+    func testAddAllSkipsWaitingRowsButNotPlayedOnes() {
+        var queue = PlayQueue()
+        let old = fill(&queue, [a, b])
+        queue.markPlayed(old[0])
+        let result = queue.addAll([a, b, c], keeping: old[0])
+        XCTAssertEqual(result.skipped, 1)
+        XCTAssertEqual(queue.items.map(\.request), [a, b, a, c])
+    }
+
+    func testAddAllSkipsTheSameVideoAtAnotherStart() {
+        var queue = PlayQueue()
+        _ = fill(&queue, [a])
+        let result = queue.addAll([VideoRequest(id: a.id, start: 90)], keeping: nil)
+        XCTAssertEqual(result.skipped, 1)
+        XCTAssertEqual(queue.items.map(\.request), [a])
+    }
+
+    func testAddAllStopsWhenTheQueueIsFull() {
+        var queue = PlayQueue()
+        _ = fill(&queue, videos(0..<98))
+        let new = videos(200..<205)
+        let result = queue.addAll(new, keeping: nil)
+        XCTAssertEqual(result.ids.count, 2)
+        XCTAssertEqual(result.full, 3)
+        XCTAssertEqual(queue.items.suffix(2).map(\.request), Array(new.prefix(2)))
+        XCTAssertEqual(result.notice, "Queued 2 of 5: the queue is full.")
+    }
+
+    func testAddAllCountsWaitingVideosAfterTheQueueFills() {
+        var queue = PlayQueue()
+        let x = videos(0..<1)[0]
+        _ = fill(&queue, [x] + videos(1..<99))
+        let result = queue.addAll(videos(200..<202) + [x], keeping: nil)
+        XCTAssertEqual(result.ids.count, 1)
+        XCTAssertEqual(result.full, 1)
+        XCTAssertEqual(result.skipped, 1)
+    }
+
+    func testAddAllDropsPlayedRowsFirstAndNeverTheCurrentOne() {
+        var queue = PlayQueue()
+        let old = fill(&queue, videos(0..<PlayQueue.limit))
+        old.prefix(3).forEach { queue.markPlayed($0) }
+        let result = queue.addAll(videos(200..<203), keeping: old[0])
+        XCTAssertEqual(result.ids.count, 2)
+        XCTAssertEqual(result.full, 1)
+        XCTAssertEqual(result.dropped.map(\.id), [old[1], old[2]])
+        XCTAssertEqual(queue.items.first?.id, old[0])
+    }
+
+    func testFirstAlwaysPlaysThePlaylistBeforeOlderRows() {
+        var queue = PlayQueue()
+        let x = videos(0..<1)[0]
+        _ = fill(&queue, [x, a])
+        let result = queue.addAll([a, b, c], keeping: nil, firstAlways: true)
+        XCTAssertEqual(result.ids.count, 3)
+        XCTAssertEqual(result.skipped, 0)
+        queue.markPlayed(result.ids[0])
+        XCTAssertEqual(queue.next(after: result.ids[0])?.request, b)
+        queue.markPlayed(result.ids[1])
+        queue.markPlayed(result.ids[2])
+        XCTAssertEqual(queue.next(after: result.ids[2])?.request, x)
+    }
+
+    func testFirstAlwaysWithNoRoom() {
+        var queue = PlayQueue()
+        _ = fill(&queue, videos(0..<PlayQueue.limit))
+        let before = queue
+        let result = queue.addAll(videos(200..<203), keeping: nil, firstAlways: true)
+        XCTAssertEqual(result.ids, [])
+        XCTAssertEqual(result.full, 3)
+        XCTAssertEqual(queue, before)
+        XCTAssertEqual(result.notice, "Queued 0 of 3: the queue is full.")
+    }
+
+    func testNoticeWhenEverythingIsWaiting() {
+        var queue = PlayQueue()
+        _ = queue.addAll([a, b], keeping: nil)
+        let again = queue.addAll([a, b], keeping: nil)
+        XCTAssertEqual(again.ids, [])
+        XCTAssertEqual(again.notice, "These videos are already waiting in the queue.")
+    }
+
     func testPlaysOfSameRequestDiffer() {
         XCTAssertNotEqual(Play(request: a, serial: 1), Play(request: a, serial: 2))
         XCTAssertEqual(Play(request: a, serial: 1), Play(request: a, serial: 1))

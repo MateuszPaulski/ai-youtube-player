@@ -38,9 +38,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         guard !PlayerModel.smokeTestRequested else { return Log.event("link ignored: smoke run") }
         let defaults = UserDefaults.standard
         guard defaults.object(forKey: Self.allowLinksKey) == nil || defaults.bool(forKey: Self.allowLinksKey) else { return Log.event("link ignored: links are off") }
-        for url in urls {
-            if let command = LinkCommand.parse(url) { model.open(command) } else { Log.event("link ignored") }
-        }
+        for url in urls { model.open(url) }
     }
 
     func applicationDidBecomeActive(_ notification: Notification) {
@@ -83,6 +81,10 @@ struct YTPlayerApp: App {
             CommandGroup(replacing: .newItem) {
                 Button("Open URL…") { delegate.model.showURLField() }
                     .keyboardShortcut("l")
+                NewPlaylistItem(model: delegate.model)
+                AddPlayingVideoMenu(model: delegate.model)
+                Divider()
+                PlaylistFileItems(model: delegate.model)
             }
             CommandGroup(after: .appInfo) {
                 CheckForUpdatesItem(updater: delegate.updater)
@@ -99,6 +101,7 @@ struct YTPlayerApp: App {
         }
         MenuBarExtra("AI YouTube Player", systemImage: "play.rectangle", isInserted: .constant(!PlayerModel.smokeTestRequested)) {
             Button("Open URL…") { delegate.model.showURLField() }
+            AddPlayingVideoMenu(model: delegate.model)
             Toggle("Always on Top", isOn: $alwaysOnTop)
             playerPicker
             Toggle("Watch Clipboard", isOn: $watchClipboard)

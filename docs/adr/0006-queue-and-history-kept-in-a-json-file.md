@@ -24,3 +24,5 @@ The owner asked to keep the queue and History between restarts. Both were in mem
 - A crash or force-quit loses at most the last second of changes.
 - An older build that finds a newer file version starts empty and overwrites it at its first change.
 - Removing it means deleting `SavedLists`, `ListStore`, the store code in `PlayerModel`, the `saveNow` calls, `-store`, their tests and doc text; existing files stay in containers unless deleted.
+
+**Correction (2026-12-22).** Playlists are kept beside this file in `playlists.json`, with their own version, size cap and bad-file rule: a file that cannot be used is kept, not overwritten ([ADR-0013](0013-playlists-kept-in-the-app-filled-by-add-only-links.md)). The app now has `com.apple.security.files.user-selected.read-write`, to export and import playlists, so "No new entitlement" no longer holds. `lists.json` is unchanged.
