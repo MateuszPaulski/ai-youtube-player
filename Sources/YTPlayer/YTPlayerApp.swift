@@ -88,6 +88,8 @@ struct YTPlayerApp: App {
                     .keyboardShortcut("l")
                 NewPlaylistItem(model: delegate.model)
                 AddPlayingVideoMenu(model: delegate.model)
+                Divider()
+                PlaylistFileItems(model: delegate.model)
             }
             CommandGroup(after: .appInfo) {
                 CheckForUpdatesItem(updater: delegate.updater)

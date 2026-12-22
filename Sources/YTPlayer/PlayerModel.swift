@@ -339,6 +339,19 @@ final class PlayerModel {
         rowsChanged(adding: [request.id])
     }
 
+    func importPlaylists(_ parsed: PlaylistText.Parsed) -> ImportReport {
+        guard playlistsOff == nil else { return ImportReport() }
+        var edited = playlists
+        let report = edited.importing(parsed)
+        let old = Set(playlists.items.map(\.id))
+        let newRows = Set(edited.items.filter { !old.contains($0.id) }.flatMap { $0.rows.map(\.id) })
+        playlists = edited
+        rowsChanged(adding: Array(newRows))
+        saveNow()
+        Log.event("import playlists=\(report.playlists) rows=\(report.rows) renamed=\(report.renamed) lines-skipped=\(report.linesSkipped) rows-skipped=\(report.rowsSkipped) over-limit=\(report.overLimit)")
+        return report
+    }
+
     /// False when another playlist has the name, or the id is gone.
     @discardableResult
     func renamePlaylist(_ id: Playlist.ID, to name: PlaylistName) -> Bool {

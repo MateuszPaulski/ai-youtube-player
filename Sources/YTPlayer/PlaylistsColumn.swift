@@ -50,6 +50,7 @@ struct PlaylistsColumn<Title: View>: View {
                     .buttonStyle(.plain)
                     .contextMenu {
                         Button("Rename…") { model.askToRename(playlist) }
+                        Button("Export…") { model.askToExport([playlist], fileName: PlaylistText.fileName(for: playlist.name)) }
                         Button("Delete…") { model.askToDelete(playlist) }
                     }
                 }
