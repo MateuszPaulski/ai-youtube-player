@@ -39,7 +39,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let defaults = UserDefaults.standard
         guard defaults.object(forKey: Self.allowLinksKey) == nil || defaults.bool(forKey: Self.allowLinksKey) else { return Log.event("link ignored: links are off") }
         for url in urls {
-            if let command = LinkCommand.parse(url) { model.open(command) } else { Log.event("link ignored") }
+            switch LinkCommand.parse(url) {
+            case .success(let command): model.open(command)
+            case .failure(let refusal): Log.event(refusal.logLine)
+            }
         }
     }
 

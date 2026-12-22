@@ -4,9 +4,16 @@ final class LinkCommandTests: XCTestCase {
     private let a = VideoRequest(id: "aqz-KE-bpKQ", start: 0)
     private let b = VideoRequest(id: "jNQXAC9IVRw", start: 0)
 
-    private func parse(_ link: String) throws -> LinkCommand? {
+    private func result(_ link: String) throws -> Result<LinkCommand, LinkCommand.Refusal> {
         LinkCommand.parse(try XCTUnwrap(URL(string: link), "Foundation rejected the test link"))
     }
+
+    private func parse(_ link: String) throws -> LinkCommand? {
+        let parsed = try result(link)
+        return try? parsed.get()
+    }
+
+    private func name(_ text: String) -> PlaylistName { PlaylistName(text)! }
 
     private func encoded(_ value: String) -> String {
         value.addingPercentEncoding(withAllowedCharacters: CharacterSet(charactersIn: "A-Za-z0-9-._~")) ?? value
@@ -148,6 +155,87 @@ final class LinkCommandTests: XCTestCase {
         XCTAssertEqual(command?.dropped, 0)
         XCTAssertNil(try parse("aiytplayer://add?URL=jNQXAC9IVRw&v=jNQXAC9IVRw"))
     }
+
+    func testPlaylistForms() throws {
+        XCTAssertEqual(try parse("aiytplayer://add?playlist=Jazz&url=aqz-KE-bpKQ&url=jNQXAC9IVRw"),
+                       LinkCommand(action: .add, requests: [a, b], dropped: 0, playlist: name("Jazz")))
+        XCTAssertEqual(try parse("aiytplayer://add?playlist=Jazz"),
+                       LinkCommand(action: .add, requests: [], dropped: 0, playlist: name("Jazz")))
+        XCTAssertEqual(try parse("aiytplayer://play?playlist=Jazz"),
+                       LinkCommand(action: .play, requests: [], dropped: 0, playlist: name("Jazz")))
+        let urlFirst = try XCTUnwrap(parse("aiytplayer://add?url=aqz-KE-bpKQ&playlist=Jazz"))
+        XCTAssertEqual(urlFirst, try parse("aiytplayer://add?playlist=Jazz&url=aqz-KE-bpKQ"))
+        let plain = try XCTUnwrap(parse("aiytplayer://add?url=aqz-KE-bpKQ"))
+        XCTAssertNil(plain.playlist)
+    }
+
+    func testRepeatedPlaylist() throws {
+        XCTAssertEqual(try result("aiytplayer://add?playlist=a&playlist=a&url=aqz-KE-bpKQ"), .failure(.playlistRepeated))
+    }
+
+    func testUnreadableNameIsNeverAPlainAdd() throws {
+        for item in ["playlist=", "playlist", "playlist=%FF", "playlist=a%FFb", "playlist=%20%20", "playlist=%E2%80%8B"] {
+            XCTAssertEqual(try result("aiytplayer://add?\(item)&url=aqz-KE-bpKQ"), .failure(.playlistName), item)
+            XCTAssertEqual(try result("aiytplayer://add?\(item)"), .failure(.playlistName), item)
+        }
+    }
+
+    func testVideosThatAreNotVideos() throws {
+        XCTAssertEqual(try result("aiytplayer://add?playlist=N&url=x"), .failure(.playlistNoVideo))
+        XCTAssertEqual(try result("aiytplayer://add?playlist=N&url="), .failure(.playlistNoVideo))
+    }
+
+    func testPlayWithBothIsMixed() throws {
+        XCTAssertEqual(try result("aiytplayer://play?playlist=N&url=aqz-KE-bpKQ"), .failure(.playlistMixed))
+        XCTAssertEqual(try result("aiytplayer://play?playlist=N&url=x"), .failure(.playlistMixed))
+    }
+
+    func testNameEncoding() throws {
+        XCTAssertEqual(try parse("aiytplayer://add?playlist=Stara%20szko%C5%82a")?.playlist?.text, "Stara szkoła")
+        XCTAssertEqual(try parse("aiytplayer://add?playlist=a+b")?.playlist?.text, "a+b")
+        let ampersand = try parse("aiytplayer://add?playlist=a%26url%3Dx&url=aqz-KE-bpKQ")
+        XCTAssertEqual(ampersand?.playlist?.text, "a&url=x")
+        XCTAssertEqual(ampersand?.requests, [a])
+        let long = try parse("aiytplayer://add?playlist=" + String(repeating: "a", count: 60))
+        XCTAssertEqual(long?.playlist?.text, String(repeating: "a", count: 50))
+    }
+
+    func testLimitsHoldWithAPlaylist() throws {
+        let many = "aiytplayer://add?playlist=N&" + (0..<25).map { String(format: "url=vid%08d", $0) }.joined(separator: "&")
+        let command = try XCTUnwrap(parse(many))
+        XCTAssertEqual(command.requests.count, 20)
+        XCTAssertEqual(command.dropped, 5)
+        let head = "aiytplayer://add?playlist=N&url=aqz-KE-bpKQ&pad="
+        let long = head + String(repeating: "x", count: LinkCommand.maxLength + 1 - head.utf8.count)
+        XCTAssertEqual(long.utf8.count, 8193)
+        XCTAssertEqual(try result(long), .failure(.unusable))
+    }
+
+    func testRefusalInPlaylists() throws {
+        func playlists(_ count: Int) -> Playlists {
+            var playlists = Playlists()
+            for n in 0..<count { _ = playlists.create(name("list \(n)")) }
+            return playlists
+        }
+        func refusal(_ link: String, _ playlists: Playlists) throws -> LinkCommand.Refusal? {
+            try XCTUnwrap(parse("aiytplayer://" + link)).refusal(in: playlists)
+        }
+        XCTAssertNil(try refusal("add?playlist=N&url=aqz-KE-bpKQ", playlists(49)))
+        XCTAssertEqual(try refusal("add?playlist=N&url=aqz-KE-bpKQ", playlists(50)), .playlistLimit)
+        XCTAssertNil(try refusal("add?playlist=LIST%200&url=aqz-KE-bpKQ", playlists(50)))
+        XCTAssertEqual(try refusal("add?playlist=N", playlists(0)), .playlistMissing)
+        XCTAssertEqual(try refusal("play?playlist=N", playlists(0)), .playlistMissing)
+        var empty = Playlists()
+        _ = empty.create(name("N"))
+        XCTAssertEqual(try refusal("play?playlist=N", empty), .playlistEmpty)
+        XCTAssertNil(try refusal("add?playlist=N", empty))
+        XCTAssertNil(try refusal("add?url=aqz-KE-bpKQ", playlists(50)))
+    }
+
+    func testLogLines() {
+        XCTAssertEqual(LinkCommand.Refusal.unusable.logLine, "link ignored")
+        XCTAssertEqual(LinkCommand.Refusal.playlistsOff.logLine, "link ignored reason=playlists-off")
+    }
 }
 
 final class PlayPacingTests: XCTestCase {
@@ -170,6 +258,13 @@ final class PlayPacingTests: XCTestCase {
 
     func testAddIsNeverPaced() {
         XCTAssertEqual(PlayPacing.action(for: .add, now: start + .seconds(1), lastPlay: start), .add)
+    }
+
+    func testPlaylistPlayIsPaced() throws {
+        let url = try XCTUnwrap(URL(string: "aiytplayer://play?playlist=N"))
+        let action = try LinkCommand.parse(url).get().action
+        XCTAssertEqual(PlayPacing.action(for: action, now: start + .seconds(4), lastPlay: start), .add)
+        XCTAssertEqual(PlayPacing.action(for: action, now: start + .seconds(5), lastPlay: start), .play)
     }
 }
 

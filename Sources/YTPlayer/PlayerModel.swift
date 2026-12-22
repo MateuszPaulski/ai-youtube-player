@@ -86,7 +86,14 @@ final class PlayerModel {
             fail("-smokeTest needs a valid -url.")
         }
         if smokeTest, let value = arguments["openURL"] as? String {
-            if let url = URL(string: value), let command = LinkCommand.parse(url) { open(command) } else { fail("-openURL needs an add or play link with a YouTube video.") }
+            var honoured = false
+            if let url = URL(string: value) {
+                switch LinkCommand.parse(url) {
+                case .success(let command): honoured = open(command) == nil
+                case .failure(let refusal): Log.event(refusal.logLine)
+                }
+            }
+            if !honoured { fail("-openURL needs an add or play link with a YouTube video, or one that this run's playlists can honour.") }
         }
         lookUpNextTitle()
     }
@@ -175,8 +182,13 @@ final class PlayerModel {
         return true
     }
 
-    /// `play` starts the first video and queues the rest; `add` only queues. A `play` too soon after the last one counts as `add`. Logs counts, never the link.
-    func open(_ command: LinkCommand) {
+    /// `play` starts the first video and queues the rest; `add` only queues. A `play` too soon after the last one counts as `add`. Logs counts, never the link. Nil when honoured.
+    @discardableResult
+    func open(_ command: LinkCommand) -> LinkCommand.Refusal? {
+        guard command.playlist == nil else {
+            Log.event(LinkCommand.Refusal.playlistsOff.logLine)
+            return .playlistsOff
+        }
         let now = ContinuousClock.now
         let action = PlayPacing.action(for: command.action, now: now, lastPlay: lastPlayLink)
         var requests = command.requests[...]
@@ -187,6 +199,7 @@ final class PlayerModel {
         var queued = 0
         for request in requests where enqueue(request) { queued += 1 }
         Log.event("link \(action == .play ? "play" : "add") queued=\(queued) dropped=\(command.dropped + requests.count - queued)\(action != command.action ? " paced" : "")")
+        return nil
     }
 
     func playQueued(_ id: QueueItem.ID) { playItem(queue.items.first { $0.id == id }, reason: "row") }
