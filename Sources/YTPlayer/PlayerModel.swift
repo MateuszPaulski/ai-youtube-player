@@ -252,11 +252,15 @@ final class PlayerModel {
         if !command.requests.isEmpty {
             var edited = playlists
             // `refusal(in:)` has already ruled out creating past the limit.
-            guard let id = existing?.id ?? edited.create(name) else { return .playlistLimit }
+            guard let id = existing?.id ?? edited.create(name) else {
+                Log.event(LinkCommand.Refusal.playlistLimit.logLine)
+                return .playlistLimit
+            }
             if existing == nil { Log.event("playlist create count=\(edited.items.count)") }
             let result = edited.add(command.requests, to: id)
             playlists = edited
             Log.event("link add playlist added=\(result.added) skipped=\(result.skipped) dropped=\(command.dropped + result.full)")
+            rowsChanged(adding: command.requests.map(\.id))
             if existing == nil { saveNow() }
         } else if let existing {
             let now = ContinuousClock.now
