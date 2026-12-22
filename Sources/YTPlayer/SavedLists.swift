@@ -21,10 +21,11 @@ enum SavedLists {
 
     private struct Header: Decodable { let version: Int }
 
+    static func row(_ request: VideoRequest, _ title: TitleState, played: Bool? = nil) -> Row {
+        Row(id: request.id, start: request.start, played: played, title: title.found?.title, author: title.found?.author, untitled: title == .unavailable ? true : nil)
+    }
+
     static func encode(queue: PlayQueue, history: PlayHistory) throws -> Data {
-        func row(_ request: VideoRequest, _ title: TitleState, played: Bool? = nil) -> Row {
-            Row(id: request.id, start: request.start, played: played, title: title.found?.title, author: title.found?.author, untitled: title == .unavailable ? true : nil)
-        }
         let file = File(
             version: version,
             queue: queue.items.map { row($0.request, $0.title, played: $0.played) },
@@ -50,7 +51,7 @@ enum SavedLists {
         }
 
         var history = PlayHistory()
-        let rows = file.history.compactMap(check)
+        let rows = file.history.compactMap { check($0) }
         for checked in rows.reversed() { history.record(checked.request) }
         for checked in rows { history.resolve(checked.request.id, as: checked.title) }
 
@@ -58,14 +59,14 @@ enum SavedLists {
         return .success(Restored(queue: queue, history: history, dropped: dropped))
     }
 
-    private static func check(_ row: Row) -> (request: VideoRequest, title: TitleState)? {
+    static func check(_ row: Row, maxTitleBytes: Int = TitleLookup.maxBytes) -> (request: VideoRequest, title: TitleState)? {
         guard YouTubeURL.isVideoID(row.id) else { return nil }
         let request = VideoRequest(id: row.id, start: (0..<YouTubeURL.cap).contains(row.start) ? row.start : 0)
         let without: TitleState = row.untitled == true ? .unavailable : .pending
         guard let title = row.title.flatMap({ TitleLookup.clean($0, limit: TitleLookup.maxTitle) }) else { return (request, without) }
         let author = row.author.flatMap { TitleLookup.clean($0, limit: TitleLookup.maxAuthor) }
         // A lookup never yields more bytes than one reply; characters alone would let a hand-edited file outgrow `maxBytes` once copied onto every row of that video.
-        guard title.utf8.count + (author?.utf8.count ?? 0) <= TitleLookup.maxBytes else { return (request, without) }
+        guard title.utf8.count + (author?.utf8.count ?? 0) <= maxTitleBytes else { return (request, without) }
         return (request, .found(VideoTitle(title: title, author: author)))
     }
 }

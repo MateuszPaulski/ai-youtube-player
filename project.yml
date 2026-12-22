@@ -71,3 +71,4 @@ targets:
       - Sources/YTPlayer/LinkCommand.swift
       - Sources/YTPlayer/UpdaterRules.swift
       - Sources/YTPlayer/Playlists.swift
+      - Sources/YTPlayer/SavedPlaylists.swift
