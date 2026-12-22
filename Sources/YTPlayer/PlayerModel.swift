@@ -41,6 +41,7 @@ final class PlayerModel {
     }
     /// The queue row the video on screen came from; nil for a direct start or with nothing on screen.
     var currentItem: QueueItem.ID? { if case .playing(let play) = phase { play.item } else { nil } }
+    var playingRequest: VideoRequest? { if case .playing(let play) = phase { play.request } else { nil } }
     /// Read only while `.playing`. `play` closes it, so no stale `true` survives a trip through `.input`; Play all with a notice opens it again.
     var panelOpen = false { didSet { if !panelOpen { notice = nil } } }
     /// True while Sparkle shows an update or alert window; the player window stops floating over it.
@@ -317,11 +318,25 @@ final class PlayerModel {
 
     /// With playlists off there are none, so the other edits find no id.
     @discardableResult
-    func createPlaylist(_ name: PlaylistName) -> Playlist.ID? {
-        guard playlistsOff == nil, let id = playlists.create(name) else { return nil }
+    func createPlaylist(_ name: PlaylistName, adding request: VideoRequest? = nil) -> Playlist.ID? {
+        var edited = playlists
+        guard playlistsOff == nil, let id = edited.create(name) else { return nil }
+        let added = request.map { edited.add([$0], to: id) }
+        playlists = edited
         Log.event("playlist create count=\(playlists.items.count)")
+        if let request, let added { didAdd(request, added) }
         saveNow()
         return id
+    }
+
+    func addToPlaylist(_ request: VideoRequest, _ id: Playlist.ID) {
+        guard playlists[id] != nil else { return }
+        didAdd(request, playlists.add([request], to: id))
+    }
+
+    private func didAdd(_ request: VideoRequest, _ result: PlaylistAdd) {
+        Log.event("playlist add added=\(result.added) skipped=\(result.skipped) full=\(result.full)")
+        rowsChanged(adding: [request.id])
     }
 
     /// False when another playlist has the name, or the id is gone.

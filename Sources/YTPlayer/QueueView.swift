@@ -130,10 +130,12 @@ struct QueueView: View {
                             ForEach(model.queue.items) { item in
                                 ListRow(request: item.request, title: item.title, played: item.played, current: item.id == model.currentItem,
                                         play: { model.playQueued(item.id) }, remove: { model.removeQueued(item.id) })
+                                    .contextMenu { AddToPlaylistMenu(model: model, title: "Add to Playlist", request: item.request) }
                             }
                         } else {
                             ForEach(model.history.items) { item in
                                 ListRow(request: item.request, title: item.title, play: { model.play(item.request) })
+                                    .contextMenu { AddToPlaylistMenu(model: model, title: "Add to Playlist", request: item.request) }
                             }
                         }
                     }

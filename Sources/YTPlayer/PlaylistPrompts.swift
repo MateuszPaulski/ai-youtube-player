@@ -2,8 +2,8 @@ import AppKit
 
 /// Links can change playlists while an alert is open, so what it showed is checked again when it closes.
 extension PlayerModel {
-    func askForNewPlaylist() {
-        askForName(title: "New Playlist", confirm: "Create", text: "") { createPlaylist($0) != nil }
+    func askForNewPlaylist(adding request: VideoRequest? = nil) {
+        askForName(title: "New Playlist", confirm: "Create", text: "") { createPlaylist($0, adding: request) != nil }
     }
 
     func askToRename(_ playlist: Playlist) {

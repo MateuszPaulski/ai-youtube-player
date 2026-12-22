@@ -12,3 +12,37 @@ struct NewPlaylistItem: View {
         .disabled(model.playlistsOff != nil || model.playlists.isFull)
     }
 }
+
+struct AddToPlaylistMenu: View {
+    let model: PlayerModel
+    let title: String
+    let request: VideoRequest?
+
+    var body: some View {
+        if let request, model.playlistsOff == nil {
+            Menu(title) {
+                ForEach(model.playlists.items) { playlist in
+                    let holds = playlist.contains(request.id)
+                    Toggle(isOn: Binding(get: { holds }, set: { _ in model.addToPlaylist(request, playlist.id) })) {
+                        Text(verbatim: playlist.name.text)
+                    }
+                    .disabled(playlist.isFull && !holds)
+                }
+                if !model.playlists.items.isEmpty { Divider() }
+                NewPlaylistItem(model: model) { model.askForNewPlaylist(adding: request) }
+            }
+        } else {
+            // A disabled `Menu` in the menu bar greys its items but not its own title.
+            Button(title) {}.disabled(true)
+        }
+    }
+}
+
+/// Its own view, so SwiftUI tracks its read of `phase` in menus.
+struct AddPlayingVideoMenu: View {
+    let model: PlayerModel
+
+    var body: some View {
+        AddToPlaylistMenu(model: model, title: "Add Playing Video to Playlist", request: model.playingRequest)
+    }
+}
