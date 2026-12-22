@@ -19,14 +19,13 @@ extension PlayerModel {
     }
 
     /// Nil means every playlist there is when the panel closes.
-    func askToExport(_ playlists: [Playlist]?, fileName: String) {
+    func askToExport(_ playlist: Playlist?) {
         let panel = NSSavePanel()
         panel.allowedContentTypes = [.plainText]
-        panel.nameFieldStringValue = fileName
+        panel.nameFieldStringValue = playlist.map { PlaylistText.fileName(for: $0.name) } ?? PlaylistText.allFileName
         NSApp.activate()
         guard panel.runModal() == .OK, let url = panel.url else { return }
-        let ids = playlists?.map(\.id)
-        let current = self.playlists.items.filter { ids?.contains($0.id) != false }
+        let current = playlists.items.filter { playlist == nil || $0.id == playlist?.id }
         do {
             try PlaylistText.export(current).write(to: url, atomically: true, encoding: .utf8)
             Log.event("export playlists=\(current.count) rows=\(current.reduce(0) { $0 + $1.rows.count })")

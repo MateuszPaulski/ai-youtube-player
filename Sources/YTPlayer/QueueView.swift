@@ -107,7 +107,7 @@ struct QueueView: View {
         switch list {
         case .queue: !model.queue.items.isEmpty
         case .history: !model.history.items.isEmpty
-        case .playlists: !model.playlists.items.isEmpty || model.playlistsSaveFailed || model.playlistsOff == .newer || model.playlistsOff == .unreadable
+        case .playlists: !model.playlists.items.isEmpty || model.playlistsSaveFailed || model.playlistsOff?.message != nil
         }
     }
 

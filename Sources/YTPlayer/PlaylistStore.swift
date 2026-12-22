@@ -1,6 +1,17 @@
 import Foundation
 
-enum PlaylistsOff: Equatable { case newer, unreadable, smoke }
+enum PlaylistsOff: Equatable {
+    case newer, unreadable, smoke
+
+    /// Nil in a smoke run, which shows nothing about it.
+    var message: String? {
+        switch self {
+        case .newer: "Your playlists were saved by a newer version of the app. Update the app to use them."
+        case .unreadable: "Your playlists could not be read. The file was left as it is."
+        case .smoke: nil
+        }
+    }
+}
 
 /// `playlists.json`. A store exists only once `open` has read the file, found none or moved it aside, so nothing can save over one that is being kept.
 struct PlaylistStore {

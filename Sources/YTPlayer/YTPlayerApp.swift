@@ -38,12 +38,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         guard !PlayerModel.smokeTestRequested else { return Log.event("link ignored: smoke run") }
         let defaults = UserDefaults.standard
         guard defaults.object(forKey: Self.allowLinksKey) == nil || defaults.bool(forKey: Self.allowLinksKey) else { return Log.event("link ignored: links are off") }
-        for url in urls {
-            switch LinkCommand.parse(url) {
-            case .success(let command): model.open(command)
-            case .failure(let refusal): Log.event(refusal.logLine)
-            }
-        }
+        for url in urls { model.open(url) }
     }
 
     func applicationDidBecomeActive(_ notification: Notification) {

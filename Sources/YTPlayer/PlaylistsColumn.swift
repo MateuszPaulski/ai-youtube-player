@@ -9,20 +9,16 @@ struct PlaylistsColumn<Title: View>: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            switch model.playlistsOff {
-            case .newer: off("Your playlists were saved by a newer version of the app. Update the app to use them.")
-            case .unreadable: off("Your playlists could not be read. The file was left as it is.")
-            case .smoke, nil:
-                if let open { rows(of: open) } else { list }
+            if let message = model.playlistsOff?.message {
+                title
+                note(message)
+            } else if let open {
+                rows(of: open)
+            } else {
+                list
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-    }
-
-    @ViewBuilder
-    private func off(_ message: String) -> some View {
-        title
-        note(message)
     }
 
     @ViewBuilder
@@ -51,7 +47,7 @@ struct PlaylistsColumn<Title: View>: View {
                     .buttonStyle(.plain)
                     .contextMenu {
                         Button("Rename…") { model.askToRename(playlist) }
-                        Button("Export…") { model.askToExport([playlist], fileName: PlaylistText.fileName(for: playlist.name)) }
+                        Button("Export…") { model.askToExport(playlist) }
                         Button("Delete…") { model.askToDelete(playlist) }
                     }
                 }

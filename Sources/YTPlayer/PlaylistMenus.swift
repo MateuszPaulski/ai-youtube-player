@@ -3,11 +3,11 @@ import SwiftUI
 /// Its own view, so SwiftUI tracks its reads of `playlists` in menus.
 struct NewPlaylistItem: View {
     let model: PlayerModel
-    var action: (() -> Void)? = nil
+    var request: VideoRequest? = nil
 
     var body: some View {
         Button(model.playlists.isFull ? "New Playlist… (the limit is \(Playlists.limit))" : "New Playlist…") {
-            if let action { action() } else { model.askForNewPlaylist() }
+            model.askForNewPlaylist(adding: request)
         }
         .disabled(model.playlistsOff != nil || model.playlists.isFull)
     }
@@ -29,7 +29,7 @@ struct AddToPlaylistMenu: View {
                     .disabled(playlist.isFull && !holds)
                 }
                 if !model.playlists.items.isEmpty { Divider() }
-                NewPlaylistItem(model: model) { model.askForNewPlaylist(adding: request) }
+                NewPlaylistItem(model: model, request: request)
             }
         } else {
             // A disabled `Menu` in the menu bar greys its items but not its own title.
@@ -60,13 +60,13 @@ struct PlaylistFileItems: View {
         } else {
             Menu("Export Playlist") {
                 ForEach(model.playlists.items) { playlist in
-                    Button { model.askToExport([playlist], fileName: PlaylistText.fileName(for: playlist.name)) } label: {
+                    Button { model.askToExport(playlist) } label: {
                         Text(verbatim: playlist.name.text)
                     }
                 }
             }
         }
-        Button("Export All Playlists…") { model.askToExport(nil, fileName: PlaylistText.allFileName) }
+        Button("Export All Playlists…") { model.askToExport(nil) }
             .disabled(model.playlists.items.isEmpty)
     }
 }

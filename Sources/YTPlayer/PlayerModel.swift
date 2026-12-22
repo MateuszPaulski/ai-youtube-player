@@ -107,13 +107,7 @@ final class PlayerModel {
             fail("-smokeTest needs a valid -url.")
         }
         if smokeTest, let value = arguments["openURL"] as? String {
-            var honoured = false
-            if let url = URL(string: value) {
-                switch LinkCommand.parse(url) {
-                case .success(let command): honoured = open(command) == nil
-                case .failure(let refusal): Log.event(refusal.logLine)
-                }
-            }
+            let honoured = URL(string: value).map { open($0) } ?? false
             if !honoured { fail("-openURL needs an add or play link with a YouTube video, or one that this run's playlists can honour.") }
         }
         // A title that only a playlist knows is copied to the restored rows here, so it costs no request.
@@ -238,6 +232,17 @@ final class PlayerModel {
         return true
     }
 
+    /// False when the link is not honoured; the log says why.
+    @discardableResult
+    func open(_ url: URL) -> Bool {
+        switch LinkCommand.parse(url) {
+        case .success(let command): return open(command) == nil
+        case .failure(let refusal):
+            Log.event(refusal.logLine)
+            return false
+        }
+    }
+
     /// `play` starts the first video and queues the rest; `add` only queues. A `play` too soon after the last one counts as `add`. Logs counts, never the link. Nil when honoured.
     @discardableResult
     func open(_ command: LinkCommand) -> LinkCommand.Refusal? {
@@ -263,15 +268,13 @@ final class PlayerModel {
         }
         let existing = playlists.named(name)
         if !command.requests.isEmpty {
-            var edited = playlists
             // `refusal(in:)` has already ruled out creating past the limit.
-            guard let id = existing?.id ?? edited.create(name) else {
+            guard let id = existing?.id ?? playlists.create(name) else {
                 Log.event(LinkCommand.Refusal.playlistLimit.logLine)
                 return .playlistLimit
             }
-            if existing == nil { Log.event("playlist create count=\(edited.items.count)") }
-            let result = edited.add(command.requests, to: id)
-            playlists = edited
+            if existing == nil { Log.event("playlist create count=\(playlists.items.count)") }
+            let result = playlists.add(command.requests, to: id)
             Log.event("link add playlist added=\(result.added) skipped=\(result.skipped) dropped=\(command.dropped + result.full)")
             rowsChanged(adding: command.requests.map(\.id))
             if existing == nil { saveNow() }
@@ -325,22 +328,16 @@ final class PlayerModel {
     /// With playlists off there are none, so the other edits find no id.
     @discardableResult
     func createPlaylist(_ name: PlaylistName, adding request: VideoRequest? = nil) -> Playlist.ID? {
-        var edited = playlists
-        guard playlistsOff == nil, let id = edited.create(name) else { return nil }
-        let added = request.map { edited.add([$0], to: id) }
-        playlists = edited
+        guard playlistsOff == nil, let id = playlists.create(name) else { return nil }
         Log.event("playlist create count=\(playlists.items.count)")
-        if let request, let added { didAdd(request, added) }
+        if let request { addToPlaylist(request, id) }
         saveNow()
         return id
     }
 
     func addToPlaylist(_ request: VideoRequest, _ id: Playlist.ID) {
         guard playlists[id] != nil else { return }
-        didAdd(request, playlists.add([request], to: id))
-    }
-
-    private func didAdd(_ request: VideoRequest, _ result: PlaylistAdd) {
+        let result = playlists.add([request], to: id)
         Log.event("playlist add added=\(result.added) skipped=\(result.skipped) full=\(result.full)")
         rowsChanged(adding: [request.id])
     }
@@ -349,8 +346,7 @@ final class PlayerModel {
         guard playlistsOff == nil else { return ImportReport() }
         var edited = playlists
         let report = edited.importing(parsed)
-        let old = Set(playlists.items.map(\.id))
-        let newRows = Set(edited.items.filter { !old.contains($0.id) }.flatMap { $0.rows.map(\.id) })
+        let newRows = Set(edited.items.filter { playlists[$0.id] == nil }.flatMap { $0.rows.map(\.id) })
         playlists = edited
         rowsChanged(adding: Array(newRows))
         saveNow()
