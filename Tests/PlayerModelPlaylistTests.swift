@@ -128,6 +128,31 @@ final class PlayerModelPlaylistTests: XCTestCase {
         XCTAssertEqual(rows(model, "Jazz")?.map(\.title.found?.title), ["Known", nil])
     }
 
+    func testALinkReachesThePlaylistWhoseNameLooksTheSame() throws {
+        let model = model()
+        let pairs = [("ΟΔΟΣ", "οδος"), ("Straße", "STRASSE"), ("Jazz", "Jazz\u{200D}"), ("Rock", "Rock\u{200C}"), ("Soul", "Soul\u{FE0F}")]
+
+        for (kept, typed) in pairs {
+            XCTAssertNotNil(model.createPlaylist(PlaylistName(kept)!))
+            var link = URLComponents(string: "aiytplayer://add")!
+            link.queryItems = [URLQueryItem(name: "playlist", value: typed), URLQueryItem(name: "url", value: b)]
+            XCTAssertNil(model.open(try LinkCommand.parse(XCTUnwrap(link.url)).get()), kept)
+            XCTAssertEqual(rows(model, kept)?.map(\.id), [b], kept)
+        }
+
+        XCTAssertEqual(model.playlists.items.count, pairs.count)
+    }
+
+    func testARenameThatLooksTheSameIsSaved() throws {
+        let model = model()
+        let id = try XCTUnwrap(model.createPlaylist(PlaylistName("Jazz")!))
+
+        for text in ["JAZZ", "JAZZ\u{FE0F}"] {
+            XCTAssertTrue(model.renamePlaylist(id, to: PlaylistName(text)!))
+            XCTAssertEqual(try stored().first?.name.text.unicodeScalars.map(\.value), text.unicodeScalars.map(\.value))
+        }
+    }
+
     func testADeleteIsOnDiskAtOnceAndLeavesTheQueueAlone() throws {
         let model = model()
         XCTAssertNil(try open(model, "add?playlist=Jazz&url=\(b)&url=\(c)"))

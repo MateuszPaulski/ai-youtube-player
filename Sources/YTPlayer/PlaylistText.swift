@@ -34,7 +34,8 @@ enum PlaylistText {
         if scalars.first == "." { scalars[0] = "-" }
         var base = String(String.UnicodeScalarView(scalars))
         while base.decomposedStringWithCanonicalMapping.utf16.count > maxFileNameUnits { base.removeLast() }
-        return base + ".txt"
+        // One character can be longer than the limit, which leaves nothing to see before ".txt".
+        return (PlaylistName(base) == nil ? "Playlist" : base) + ".txt"
     }
 
     /// `fileName` names the playlist for links outside any named one.

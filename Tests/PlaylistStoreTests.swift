@@ -63,6 +63,7 @@ final class PlaylistStoreTests: XCTestCase {
             ("json", Data("not json".utf8)),
             ("limits", try JSONEncoder().encode(tooMany)),
             ("size", Data(count: SavedPlaylists.maxBytes + 1)),
+            ("limits", try JSONEncoder().encode(SavedPlaylists.File(version: 1, playlists: ["Jazz", "Jazz\u{200D}"].map { SavedPlaylists.List(name: $0, rows: []) }))),
         ]
         for (reason, bytes) in cases {
             let url = try file(bytes)

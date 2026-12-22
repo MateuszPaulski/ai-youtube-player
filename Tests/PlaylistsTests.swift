@@ -62,6 +62,22 @@ final class PlaylistsTests: XCTestCase {
         XCTAssertNotEqual(name("Jazz"), name("jazz"))
     }
 
+    func testMatchingFoldsCaseInEveryScript() {
+        XCTAssertTrue(name("ΟΔΟΣ").matches(name("οδος")))
+        XCTAssertTrue(name("Straße").matches(name("STRASSE")))
+    }
+
+    func testMatchingIgnoresInvisibleCharactersTheNameKeeps() {
+        for suffix in ["\u{200D}", "\u{200C}", "\u{FE0F}", "\u{3164}", " \u{3164}"] {
+            let other = name("Jazz" + suffix)
+            XCTAssertNotEqual(other, name("Jazz"), suffix.debugDescription)
+            XCTAssertTrue(other.matches(name("Jazz")), suffix.debugDescription)
+        }
+        XCTAssertTrue(name("Hip \u{3164} hop").matches(name("Hip hop")))
+        // Without the filler between them, the skin tone joins the space, and must not go with it.
+        XCTAssertFalse(name("Jazz \u{1160}\u{1F3FD}").matches(name("Jazz")))
+    }
+
     func testNumberedCutsTheBaseFirst() {
         let short = name("Jazz").numbered(2)
         XCTAssertEqual(short.text, "Jazz 2")

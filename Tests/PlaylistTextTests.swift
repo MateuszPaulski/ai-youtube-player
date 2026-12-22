@@ -112,6 +112,10 @@ final class PlaylistTextTests: XCTestCase {
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: folder) }
         try Data().write(to: folder.appending(path: file))
+
+        let joiners = String(repeating: "\u{200D}", count: 600)
+        XCTAssertEqual(PlaylistText.fileName(for: name("a" + joiners)), "Playlist.txt")
+        XCTAssertEqual(PlaylistText.fileName(for: name("\u{200D}a" + joiners)), "Playlist.txt")
     }
 
     func testReportText() {
