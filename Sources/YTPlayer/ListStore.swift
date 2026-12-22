@@ -5,36 +5,27 @@ struct ListStore {
     let url: URL
 
     init?(fileName: String) {
-        guard let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first else { return nil }
-        url = base.appending(path: Bundle.main.bundleIdentifier ?? "YTPlayer", directoryHint: .isDirectory).appending(path: fileName)
+        guard let url = AppFiles.url(fileName: fileName) else { return nil }
+        self.url = url
     }
 
-    /// Empty on any failure. A file that cannot be read stays where it is until the next save replaces it. Only a regular file is opened, and at most one byte past the cap is read, so a link, a pipe or a growing file cannot outrun the size check.
+    /// Empty on any failure. A file that cannot be read stays where it is until the next save replaces it.
     func load() -> SavedLists.Restored {
         let empty = SavedLists.Restored(queue: PlayQueue(), history: PlayHistory(), dropped: 0)
         func refuse(_ reason: String) -> SavedLists.Restored {
             Log.event("store unreadable reason=\(reason)")
             return empty
         }
-        let values: URLResourceValues
+        let found: Data?
         do {
-            values = try url.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey])
-        } catch let error as CocoaError where error.code == .fileReadNoSuchFile {
+            found = try AppFiles.read(url, maxBytes: SavedLists.maxBytes)
+        } catch {
+            return refuse(error.rawValue)
+        }
+        guard let data = found else {
             Log.event("store none")
             return empty
-        } catch {
-            return refuse("read")
         }
-        guard values.isRegularFile == true, values.isSymbolicLink != true else { return refuse("read") }
-        let data: Data
-        do {
-            let handle = try FileHandle(forReadingFrom: url)
-            defer { try? handle.close() }
-            data = try handle.read(upToCount: SavedLists.maxBytes + 1) ?? Data()
-        } catch {
-            return refuse("read")
-        }
-        guard data.count <= SavedLists.maxBytes else { return refuse("size") }
         switch SavedLists.decode(data) {
         case .success(let restored):
             Log.event("store loaded \(counts(restored.queue, restored.history)) dropped=\(restored.dropped)")
