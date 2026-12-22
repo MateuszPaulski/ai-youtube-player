@@ -23,6 +23,11 @@ final class PlayerModel {
     var clipboardOffer: VideoRequest?
     private(set) var queue = PlayQueue() { didSet { if queue != oldValue { listsChanged() } } }
     private(set) var history = PlayHistory() { didSet { if history != oldValue { listsChanged() } } }
+    private(set) var playlists = Playlists() { didSet { if playlists != oldValue { playlistsChanged() } } }
+    /// Nil when playlists work.
+    private(set) var playlistsOff: PlaylistsOff?
+    /// The name an unreadable playlists file was kept under at this launch.
+    private(set) var keptPlaylistsFile: String?
     /// The on-screen video's title from its History row: nil until looked up, nil again after History is cleared. Never logged.
     var nowPlayingTitle: VideoTitle? {
         guard case .playing(let play) = phase else { return nil }
@@ -47,9 +52,11 @@ final class PlayerModel {
     @ObservationIgnored private var store: ListStore?
     @ObservationIgnored private var saveTask: Task<Void, Never>?
     @ObservationIgnored private var unsaved = false
+    @ObservationIgnored private var playlistStore: PlaylistStore?
+    @ObservationIgnored private var playlistsUnsaved = false
     private static let lookupGap = Duration.milliseconds(750)
 
-    /// Read from the argument domain only, so a stored default can't change a normal launch: `-url <string> -smokeTest YES`. `-openURL <aiytplayer://…>` (smoke runs only) runs a link through the same parser and model path as one from another app, so the run can check the advance. `-smokeTitle <text>` (smoke runs only) gives the first video a title, since smoke runs look none up and the label could not be checked otherwise. `-store <name>` (smoke runs only) reads and writes `smoke-<name>.json` in place of no file; a normal launch uses `lists.json`.
+    /// Read from the argument domain only, so a stored default can't change a normal launch: `-url <string> -smokeTest YES`. `-openURL <aiytplayer://…>` (smoke runs only) runs a link through the same parser and model path as one from another app, so the run can check the advance. `-smokeTitle <text>` (smoke runs only) gives the first video a title, since smoke runs look none up and the label could not be checked otherwise. `-store <name>` (smoke runs only) reads and writes `smoke-<name>.json` and `smoke-<name>-playlists.json` in place of no files; a normal launch uses `lists.json` and `playlists.json`.
     init() {
         let arguments = UserDefaults.standard.volatileDomain(forName: UserDefaults.argumentDomain)
         smokeTest = Self.smokeTestRequested
@@ -63,11 +70,14 @@ final class PlayerModel {
             fail("-player must be one of: \(PlayerKind.allCases.map(\.rawValue).joined(separator: ", ")).")
         }
         var chosen: ListStore?
+        var playlistsFile: String?
         if !smokeTest {
             chosen = ListStore(fileName: "lists.json")
+            playlistsFile = "playlists.json"
         } else if let name = arguments["store"] as? String {
             if name.range(of: "^[A-Za-z0-9-]{1,32}$", options: .regularExpression) == nil { fail("-store must be 1 to 32 letters, digits or dashes.") }
             chosen = ListStore(fileName: "smoke-\(name).json")
+            playlistsFile = "smoke-\(name)-playlists.json"
         }
         if let chosen {
             let restored = chosen.load()
@@ -77,6 +87,7 @@ final class PlayerModel {
         } else {
             Log.event("store off")
         }
+        openPlaylists(fileName: playlistsFile)
         if let url = arguments["url"] as? String, let request = YouTubeURL.parse(url) {
             start(request)
             if smokeTest, let text = arguments["smokeTitle"] as? String, let title = TitleLookup.clean(text, limit: TitleLookup.maxTitle) {
@@ -95,13 +106,45 @@ final class PlayerModel {
             }
             if !honoured { fail("-openURL needs an add or play link with a YouTube video, or one that this run's playlists can honour.") }
         }
-        lookUpNextTitle()
+        // A title that only a playlist knows is copied to the restored rows here, so it costs no request.
+        rowsChanged(adding: history.items.map(\.id) + queue.items.map(\.request.id))
     }
 
-    /// At most one write a second: the first change schedules it, later ones ride along. A failed write is not rescheduled; the next change or quitting tries again.
+    /// Called once per launch. A nil name is a smoke run without `-store`.
+    private func openPlaylists(fileName: String?) {
+        guard let fileName else {
+            Log.event("playlists off")
+            playlistsOff = .smoke
+            return
+        }
+        guard let url = AppFiles.url(fileName: fileName) else {
+            playlistsOff = .unreadable
+            return
+        }
+        switch PlaylistStore.open(url) {
+        case .ready(let opened, let restored, let keptAs):
+            playlists = restored
+            playlistStore = opened
+            keptPlaylistsFile = keptAs
+        case .off(let reason):
+            playlistsOff = reason
+        }
+    }
+
     private func listsChanged() {
         guard store != nil else { return }
         unsaved = true
+        scheduleSave()
+    }
+
+    private func playlistsChanged() {
+        guard playlistStore != nil else { return }
+        playlistsUnsaved = true
+        scheduleSave()
+    }
+
+    /// At most one write a second: the first change schedules it, later ones ride along. A failed write is not rescheduled; the next change or quitting tries again.
+    private func scheduleSave() {
         guard saveTask == nil else { return }
         saveTask = Task { [weak self] in
             try? await Task.sleep(for: .seconds(1))
@@ -110,12 +153,12 @@ final class PlayerModel {
         }
     }
 
-    /// Writes an unsaved change at once; called on quit, after a Clear and before a smoke run exits.
+    /// Writes unsaved changes at once; called on quit, after a Clear, when a link creates a playlist and before a smoke run exits.
     func saveNow() {
-        guard let store, unsaved else { return }
         saveTask?.cancel()
         saveTask = nil
-        unsaved = !store.save(queue: queue, history: history)
+        if let store, unsaved { unsaved = !store.save(queue: queue, history: history) }
+        if let playlistStore, playlistsUnsaved { playlistsUnsaved = !playlistStore.save(playlists) }
     }
 
     /// A smoke run plays what `-player` says (the embed without it), never the choice stored by the menu.
@@ -178,17 +221,14 @@ final class PlayerModel {
         }
         if let dropped = added.dropped { Log.event("queue drop id=\(dropped.request.id)") }
         Log.event("queue add id=\(request.id) count=\(queue.items.count)")
-        rowsChanged(adding: request.id)
+        rowsChanged(adding: [request.id])
         return true
     }
 
     /// `play` starts the first video and queues the rest; `add` only queues. A `play` too soon after the last one counts as `add`. Logs counts, never the link. Nil when honoured.
     @discardableResult
     func open(_ command: LinkCommand) -> LinkCommand.Refusal? {
-        guard command.playlist == nil else {
-            Log.event(LinkCommand.Refusal.playlistsOff.logLine)
-            return .playlistsOff
-        }
+        if let name = command.playlist { return open(command, playlist: name) }
         let now = ContinuousClock.now
         let action = PlayPacing.action(for: command.action, now: now, lastPlay: lastPlayLink)
         var requests = command.requests[...]
@@ -200,6 +240,49 @@ final class PlayerModel {
         for request in requests where enqueue(request) { queued += 1 }
         Log.event("link \(action == .play ? "play" : "add") queued=\(queued) dropped=\(command.dropped + requests.count - queued)\(action != command.action ? " paced" : "")")
         return nil
+    }
+
+    /// With videos, `add` fills the named playlist and creates it if missing; without, the playlist is queued or played.
+    private func open(_ command: LinkCommand, playlist name: PlaylistName) -> LinkCommand.Refusal? {
+        if let refusal = playlistsOff == nil ? command.refusal(in: playlists) : .playlistsOff {
+            Log.event(refusal.logLine)
+            return refusal
+        }
+        let existing = playlists.named(name)
+        if !command.requests.isEmpty {
+            var edited = playlists
+            // `refusal(in:)` has already ruled out creating past the limit.
+            guard let id = existing?.id ?? edited.create(name) else { return .playlistLimit }
+            if existing == nil { Log.event("playlist create count=\(edited.items.count)") }
+            let result = edited.add(command.requests, to: id)
+            playlists = edited
+            Log.event("link add playlist added=\(result.added) skipped=\(result.skipped) dropped=\(command.dropped + result.full)")
+            if existing == nil { saveNow() }
+        } else if let existing {
+            let now = ContinuousClock.now
+            let action = PlayPacing.action(for: command.action, now: now, lastPlay: lastPlayLink)
+            if action == .play { lastPlayLink = now }
+            let queued = send(existing, play: action == .play).ids.count
+            Log.event("link \(action == .play ? "play" : "add") playlist queued=\(queued)\(action != command.action ? " paced" : "")")
+        }
+        return nil
+    }
+
+    /// Queues the videos not already waiting. `play` starts the first from its new row, or with no row when the queue has no room.
+    private func send(_ playlist: Playlist, play: Bool) -> BulkAdd {
+        let requests = playlist.rows.map(\.request)
+        let added = queue.addAll(requests, keeping: currentItem, firstAlways: play)
+        for dropped in added.dropped { Log.event("queue drop id=\(dropped.request.id)") }
+        Log.event("playlist \(play ? "play" : "queue") added=\(added.ids.count) skipped=\(added.skipped) full=\(added.full)")
+        rowsChanged(adding: queue.items.filter { added.ids.contains($0.id) }.map(\.request.id))
+        if play, let first = requests.first {
+            if let id = added.ids.first {
+                playItem(queue.items.first { $0.id == id }, reason: "playlist")
+            } else {
+                self.play(first)
+            }
+        }
+        return added
     }
 
     func playQueued(_ id: QueueItem.ID) { playItem(queue.items.first { $0.id == id }, reason: "row") }
@@ -254,24 +337,27 @@ final class PlayerModel {
         phase = .playing(Play(request: request, serial: plays, item: item))
         history.record(request)
         Log.event("history add id=\(request.id) count=\(history.items.count)")
-        rowsChanged(adding: request.id)
+        rowsChanged(adding: [request.id])
     }
 
-    /// After a row of `id` was added and another may have gone: copies a known title, then lets the worker drop or start a lookup.
-    private func rowsChanged(adding id: String) {
-        if let title = knownTitle(id) { resolve(id, as: .found(title)) }
+    /// After rows of `ids` were added and others may have gone: copies known titles, then lets the worker drop or start a lookup.
+    private func rowsChanged(adding ids: [String]) {
+        for id in ids {
+            if let title = knownTitle(id) { resolve(id, as: .found(title)) }
+        }
         dropUnneededLookup()
         lookUpNextTitle()
     }
 
-    private func knownTitle(_ id: String) -> VideoTitle? { history.title(for: id) ?? queue.title(for: id) }
+    private func knownTitle(_ id: String) -> VideoTitle? { history.title(for: id) ?? queue.title(for: id) ?? playlists.title(for: id) }
 
     private func resolve(_ id: String, as title: TitleState) {
         queue.resolve(id, as: title)
         history.resolve(id, as: title)
+        playlists.resolve(id, as: title)
     }
 
-    /// One lookup at a time, `lookupGap` apart, and none for a video whose title is already known in either list; History rows come first, top-down, so the video on screen is asked about first. Smoke runs make none, and nothing is asked again once YouTube has refused.
+    /// One lookup at a time, `lookupGap` apart, and none for a video whose title is already known; History rows come first, top-down, so the video on screen is asked about first. Smoke runs make none, and nothing is asked again once YouTube has refused.
     private func lookUpNextTitle() {
         guard !smokeTest, !lookupsStopped, lookup == nil,
               let id = history.nextLookup?.id ?? queue.nextLookup?.request.id else { return }
