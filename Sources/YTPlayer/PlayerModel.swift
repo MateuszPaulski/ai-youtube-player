@@ -64,7 +64,8 @@ final class PlayerModel {
     private static let lookupGap = Duration.milliseconds(750)
 
     /// Read from the argument domain only, so a stored default can't change a normal launch: `-url <string> -smokeTest YES`. `-openURL <aiytplayer://…>` (smoke runs only) runs a link through the same parser and model path as one from another app, so the run can check the advance. `-smokeTitle <text>` (smoke runs only) gives the first video a title, since smoke runs look none up and the label could not be checked otherwise. `-store <name>` (smoke runs only) reads and writes `smoke-<name>.json` and `smoke-<name>-playlists.json` in place of no files; a normal launch uses `lists.json` and `playlists.json`.
-    init() {
+    /// Tests pass `fileURL`, so they never touch the app's own folder.
+    init(fileURL: (String) -> URL? = AppFiles.url(fileName:)) {
         let arguments = UserDefaults.standard.volatileDomain(forName: UserDefaults.argumentDomain)
         smokeTest = Self.smokeTestRequested
         argumentPlayer = arguments["player"] as? String
@@ -79,11 +80,11 @@ final class PlayerModel {
         var chosen: ListStore?
         var playlistsFile: String?
         if !smokeTest {
-            chosen = ListStore(fileName: "lists.json")
+            chosen = fileURL("lists.json").map(ListStore.init(url:))
             playlistsFile = "playlists.json"
         } else if let name = arguments["store"] as? String {
             if name.range(of: "^[A-Za-z0-9-]{1,32}$", options: .regularExpression) == nil { fail("-store must be 1 to 32 letters, digits or dashes.") }
-            chosen = ListStore(fileName: "smoke-\(name).json")
+            chosen = fileURL("smoke-\(name).json").map(ListStore.init(url:))
             playlistsFile = "smoke-\(name)-playlists.json"
         }
         if let chosen {
@@ -94,7 +95,7 @@ final class PlayerModel {
         } else {
             Log.event("store off")
         }
-        openPlaylists(fileName: playlistsFile)
+        openPlaylists(fileName: playlistsFile, fileURL: fileURL)
         if let url = arguments["url"] as? String, let request = YouTubeURL.parse(url) {
             start(request)
             if smokeTest, let text = arguments["smokeTitle"] as? String, let title = TitleLookup.clean(text, limit: TitleLookup.maxTitle) {
@@ -118,13 +119,13 @@ final class PlayerModel {
     }
 
     /// Called once per launch. A nil name is a smoke run without `-store`.
-    private func openPlaylists(fileName: String?) {
+    private func openPlaylists(fileName: String?, fileURL: (String) -> URL?) {
         guard let fileName else {
             Log.event("playlists off")
             playlistsOff = .smoke
             return
         }
-        guard let url = AppFiles.url(fileName: fileName) else {
+        guard let url = fileURL(fileName) else {
             playlistsOff = .unreadable
             return
         }

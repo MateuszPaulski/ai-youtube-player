@@ -4,11 +4,6 @@ import Foundation
 struct ListStore {
     let url: URL
 
-    init?(fileName: String) {
-        guard let url = AppFiles.url(fileName: fileName) else { return nil }
-        self.url = url
-    }
-
     /// Empty on any failure. A file that cannot be read stays where it is until the next save replaces it.
     func load() -> SavedLists.Restored {
         let empty = SavedLists.Restored(queue: PlayQueue(), history: PlayHistory(), dropped: 0)

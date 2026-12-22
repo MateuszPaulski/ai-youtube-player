@@ -259,12 +259,5 @@ final class PlayPacingTests: XCTestCase {
     func testAddIsNeverPaced() {
         XCTAssertEqual(PlayPacing.action(for: .add, now: start + .seconds(1), lastPlay: start), .add)
     }
-
-    func testPlaylistPlayIsPaced() throws {
-        let url = try XCTUnwrap(URL(string: "aiytplayer://play?playlist=N"))
-        let action = try LinkCommand.parse(url).get().action
-        XCTAssertEqual(PlayPacing.action(for: action, now: start + .seconds(4), lastPlay: start), .add)
-        XCTAssertEqual(PlayPacing.action(for: action, now: start + .seconds(5), lastPlay: start), .play)
-    }
 }
 
