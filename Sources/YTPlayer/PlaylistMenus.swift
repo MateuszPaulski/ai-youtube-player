@@ -66,7 +66,7 @@ struct PlaylistFileItems: View {
                 }
             }
         }
-        Button("Export All Playlists…") { model.askToExport(model.playlists.items, fileName: PlaylistText.allFileName) }
+        Button("Export All Playlists…") { model.askToExport(nil, fileName: PlaylistText.allFileName) }
             .disabled(model.playlists.items.isEmpty)
     }
 }
