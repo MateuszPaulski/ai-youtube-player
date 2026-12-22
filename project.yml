@@ -74,3 +74,4 @@ targets:
       - Sources/YTPlayer/SavedPlaylists.swift
       - Sources/YTPlayer/AppFiles.swift
       - Sources/YTPlayer/PlaylistStore.swift
+      - Sources/YTPlayer/PlaylistText.swift
