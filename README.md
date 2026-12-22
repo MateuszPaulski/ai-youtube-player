@@ -69,7 +69,7 @@ open -g 'aiytplayer://add?playlist=Hip%20hop'                   # queue all of i
 open -g 'aiytplayer://play?playlist=Hip%20hop'                  # play it: the first starts, the rest are queued
 ```
 
-Only an `add` with videos creates a playlist that is missing. In a name, percent-encode (as UTF-8) anything but the letters A-Z and a-z, digits, `-`, `.` and `_`: a space is `%20`, and a `+` is not read as a space. Upper and lower case match. Playlist links need version 1.3 or later: an older copy puts the videos of `add?playlist=…&url=…` in the queue and ignores the other two.
+Only an `add` with videos creates a playlist that is missing. In a name, percent-encode (as UTF-8) anything but the letters A-Z and a-z, digits, `-`, `.` and `_`: a space is `%20`, and a `+` is not read as a space. Names that differ only in case or in invisible characters are the same playlist; accents and look-alike letters make a different one. Playlist links need version 1.3 or later: an older copy puts the videos of `add?playlist=…&url=…` in the queue and ignores the other two.
 
 ## More
 
