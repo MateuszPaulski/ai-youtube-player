@@ -86,6 +86,7 @@ struct YTPlayerApp: App {
             CommandGroup(replacing: .newItem) {
                 Button("Open URL…") { delegate.model.showURLField() }
                     .keyboardShortcut("l")
+                NewPlaylistItem(model: delegate.model)
             }
             CommandGroup(after: .appInfo) {
                 CheckForUpdatesItem(updater: delegate.updater)

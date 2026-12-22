@@ -1,12 +1,12 @@
 import SwiftUI
 
-/// The URL field, the queue and History: the window's content with nothing playing, a panel over the video otherwise.
+/// The URL field, the queue, History and Playlists: the window's content with nothing playing, a panel over the video otherwise.
 struct QueueView: View {
     enum Placement { case window, panel }
-    enum ListChoice { case queue, history }
+    enum ListChoice: CaseIterable { case queue, history, playlists }
 
     /// The width inside the padding from which the lists sit side by side; each column then keeps about 224 pt.
-    static let twoColumnMinWidth: CGFloat = 460
+    static let columnsMinWidth: CGFloat = 696
     static let closeWidth: CGFloat = 20
 
     @Environment(PlayerModel.self) private var model
@@ -24,7 +24,10 @@ struct QueueView: View {
                     .textFieldStyle(.roundedBorder)
                     .focused($focused)
                     .onSubmit { submit(queue: false) }
-                    .onChange(of: text) { parseError = nil }
+                    .onChange(of: text) {
+                        parseError = nil
+                        model.clearNotice()
+                    }
                 Button("Play") { submit(queue: false) }
                     .buttonStyle(.borderedProminent)
                 Button("Add to Queue") { submit(queue: true) }
@@ -32,21 +35,31 @@ struct QueueView: View {
             }
             .frame(maxWidth: 560)
             .padding(.trailing, placement == .panel ? Self.closeWidth + 6 : 0)
-            Text(parseError ?? error ?? " ")
+            Text(parseError ?? model.notice ?? error ?? " ")
                 .font(.caption)
                 .foregroundStyle(.red)
+            if let file = model.keptPlaylistsFile {
+                HStack(spacing: 8) {
+                    Text(verbatim: "The playlists file could not be read. It was kept as \(file).")
+                        .fixedSize(horizontal: false, vertical: true)
+                    Button("Dismiss") { model.dismissKeptPlaylistsFile() }.buttonStyle(.borderless)
+                }
+                .font(.caption)
+            }
             if hasRows {
                 GeometryReader { proxy in
-                    if proxy.size.width >= Self.twoColumnMinWidth {
+                    if proxy.size.width >= Self.columnsMinWidth {
                         HStack(alignment: .top, spacing: 12) {
                             column(.queue) { header("Queue") }
                             column(.history) { header("History") }
+                            column(.playlists) { header("Playlists") }
                         }
                     } else {
                         column(shown) {
                             Picker("List", selection: $shown) {
                                 Text("Queue").tag(ListChoice.queue)
                                 Text("History").tag(ListChoice.history)
+                                Text("Playlists").tag(ListChoice.playlists)
                             }
                             .pickerStyle(.segmented)
                             .labelsHidden()
@@ -76,43 +89,57 @@ struct QueueView: View {
         .onAppear { focused = true }
         .onChange(of: model.queue.items.isEmpty, initial: true) { showNonEmptyList() }
         .onChange(of: model.history.items.isEmpty) { showNonEmptyList() }
+        .onChange(of: model.playlists.items.isEmpty) { showNonEmptyList() }
     }
 
-    /// In the narrow layout, leaves a list that has just run empty for the other one if that has rows.
+    /// In the narrow layout, leaves a list that has just run empty for the first one that has rows.
     private func showNonEmptyList() {
-        if shown == .queue, model.queue.items.isEmpty, !model.history.items.isEmpty { shown = .history }
-        if shown == .history, model.history.items.isEmpty, !model.queue.items.isEmpty { shown = .queue }
+        guard !hasRows(shown), let list = ListChoice.allCases.first(where: hasRows) else { return }
+        shown = list
     }
 
-    private var hasRows: Bool { !model.queue.items.isEmpty || !model.history.items.isEmpty }
+    private var hasRows: Bool { ListChoice.allCases.contains(where: hasRows) }
+
+    /// The message that playlists are off counts as a row, so that it can be seen.
+    private func hasRows(_ list: ListChoice) -> Bool {
+        switch list {
+        case .queue: !model.queue.items.isEmpty
+        case .history: !model.history.items.isEmpty
+        case .playlists: !model.playlists.items.isEmpty || model.playlistsOff == .newer || model.playlistsOff == .unreadable
+        }
+    }
 
     private func header(_ title: String) -> some View {
         Text(title).font(.caption.weight(.semibold)).foregroundStyle(.secondary).accessibilityAddTraits(.isHeader)
     }
 
+    @ViewBuilder
     private func column<Title: View>(_ list: ListChoice, @ViewBuilder title: () -> Title) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            HStack(spacing: 8) {
-                clearButton(list)
-                title()
-            }
-            ScrollView {
-                LazyVStack(spacing: 2) {
-                    switch list {
-                    case .queue:
-                        ForEach(model.queue.items) { item in
-                            ListRow(request: item.request, title: item.title, played: item.played, current: item.id == model.currentItem,
-                                    play: { model.playQueued(item.id) }, remove: { model.removeQueued(item.id) })
-                        }
-                    case .history:
-                        ForEach(model.history.items) { item in
-                            ListRow(request: item.request, title: item.title, play: { model.play(item.request) })
+        if list == .playlists {
+            PlaylistsColumn(title: title())
+        } else {
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(spacing: 8) {
+                    clearButton(list)
+                    title()
+                }
+                ScrollView {
+                    LazyVStack(spacing: 2) {
+                        if list == .queue {
+                            ForEach(model.queue.items) { item in
+                                ListRow(request: item.request, title: item.title, played: item.played, current: item.id == model.currentItem,
+                                        play: { model.playQueued(item.id) }, remove: { model.removeQueued(item.id) })
+                            }
+                        } else {
+                            ForEach(model.history.items) { item in
+                                ListRow(request: item.request, title: item.title, play: { model.play(item.request) })
+                            }
                         }
                     }
                 }
             }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
 
     @ViewBuilder
@@ -144,7 +171,7 @@ struct QueueView: View {
     }
 }
 
-/// A row of the queue or of History; History rows have no remove button.
+/// A row of the queue, History or a playlist; History rows have no remove button.
 struct ListRow: View {
     let request: VideoRequest
     let title: TitleState
@@ -152,6 +179,7 @@ struct ListRow: View {
     var current = false
     let play: () -> Void
     var remove: (() -> Void)? = nil
+    var removeLabel = "Remove from Queue"
 
     private var found: VideoTitle? { title.found }
 
@@ -179,7 +207,7 @@ struct ListRow: View {
             if let remove {
                 Button(action: remove) { Image(systemName: "xmark") }
                     .buttonStyle(.borderless)
-                    .accessibilityLabel("Remove from Queue")
+                    .accessibilityLabel(removeLabel)
             }
         }
         .padding(.vertical, 4)

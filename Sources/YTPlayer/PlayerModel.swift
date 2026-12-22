@@ -28,6 +28,12 @@ final class PlayerModel {
     private(set) var playlistsOff: PlaylistsOff?
     /// The name an unreadable playlists file was kept under at this launch.
     private(set) var keptPlaylistsFile: String?
+    /// The playlist open in the panel.
+    var openPlaylist: Playlist.ID? {
+        didSet { if openPlaylist != oldValue { rowsChanged(adding: openPlaylist.flatMap { playlists[$0] }?.rows.map(\.id) ?? []) } }
+    }
+    /// One line under the URL field.
+    private(set) var notice: String?
     /// The on-screen video's title from its History row: nil until looked up, nil again after History is cleared. Never logged.
     var nowPlayingTitle: VideoTitle? {
         guard case .playing(let play) = phase else { return nil }
@@ -36,7 +42,7 @@ final class PlayerModel {
     /// The queue row the video on screen came from; nil for a direct start or with nothing on screen.
     var currentItem: QueueItem.ID? { if case .playing(let play) = phase { play.item } else { nil } }
     /// Read only while `.playing`; every user play sets it to false, so no stale `true` survives a trip through `.input`.
-    var panelOpen = false
+    var panelOpen = false { didSet { if !panelOpen { notice = nil } } }
     /// True while Sparkle shows an update or alert window; the player window stops floating over it.
     var sparkleWindowShown = false
     let smokeTest: Bool
@@ -289,6 +295,63 @@ final class PlayerModel {
         return added
     }
 
+    func queuePlaylist(_ id: Playlist.ID) { sendFromPanel(id, play: false) }
+
+    func playPlaylist(_ id: Playlist.ID) { sendFromPanel(id, play: true) }
+
+    private func sendFromPanel(_ id: Playlist.ID, play: Bool) {
+        notice = nil
+        guard let playlist = playlists[id] else { return }
+        guard !playlist.rows.isEmpty else {
+            notice = "This playlist is empty."
+            return
+        }
+        notice = send(playlist, play: play).notice
+        // Starting a video closes the panel, which would hide the notice.
+        if play, notice != nil { panelOpen = true }
+    }
+
+    func clearNotice() { notice = nil }
+
+    func dismissKeptPlaylistsFile() { keptPlaylistsFile = nil }
+
+    /// With playlists off there are none, so the other edits find no id.
+    @discardableResult
+    func createPlaylist(_ name: PlaylistName) -> Playlist.ID? {
+        guard playlistsOff == nil, let id = playlists.create(name) else { return nil }
+        Log.event("playlist create count=\(playlists.items.count)")
+        saveNow()
+        return id
+    }
+
+    /// False when another playlist has the name, or the id is gone.
+    @discardableResult
+    func renamePlaylist(_ id: Playlist.ID, to name: PlaylistName) -> Bool {
+        guard playlists[id]?.name != name else { return true }
+        guard playlists.rename(id, to: name) else { return false }
+        Log.event("playlist rename")
+        saveNow()
+        return true
+    }
+
+    func deletePlaylist(_ id: Playlist.ID) {
+        guard let deleted = playlists.delete(id) else { return }
+        Log.event("playlist delete rows=\(deleted.rows.count)")
+        if openPlaylist == id { openPlaylist = nil }
+        dropUnneededLookup()
+        saveNow()
+    }
+
+    func removeFromPlaylist(_ videoID: String, _ id: Playlist.ID) {
+        guard playlists.removeRow(videoID, from: id) else { return }
+        Log.event("playlist remove")
+        dropUnneededLookup()
+    }
+
+    func movePlaylistRow(_ videoID: String, in id: Playlist.ID, toOffset: Int) {
+        if playlists.moveRow(videoID, in: id, toOffset: toOffset) { Log.event("playlist move") }
+    }
+
     func playQueued(_ id: QueueItem.ID) { playItem(queue.items.first { $0.id == id }, reason: "row") }
 
     func playNext() { playItem(queue.next(after: currentItem), reason: "next") }
@@ -361,10 +424,10 @@ final class PlayerModel {
         playlists.resolve(id, as: title)
     }
 
-    /// One lookup at a time, `lookupGap` apart, and none for a video whose title is already known; History rows come first, top-down, so the video on screen is asked about first. Smoke runs make none, and nothing is asked again once YouTube has refused.
+    /// One lookup at a time, `lookupGap` apart, and none for a video whose title is already known; History rows come first, top-down, so the video on screen is asked about first, then the queue, then the open playlist. Smoke runs make none, and nothing is asked again once YouTube has refused.
     private func lookUpNextTitle() {
         guard !smokeTest, !lookupsStopped, lookup == nil,
-              let id = history.nextLookup?.id ?? queue.nextLookup?.request.id else { return }
+              let id = history.nextLookup?.id ?? queue.nextLookup?.request.id ?? playlists.nextLookup(in: openPlaylist)?.id else { return }
         lookup = (id, Task { [weak self] in
             guard let due = self?.nextLookupAt else { return }
             try? await Task.sleep(until: due, clock: .continuous)
@@ -397,9 +460,9 @@ final class PlayerModel {
         })
     }
 
-    /// Cancels the lookup in flight once no row in either list still waits for that video, then moves on.
+    /// Cancels the lookup in flight once no row in History, the queue or the open playlist still waits for that video, then moves on.
     private func dropUnneededLookup() {
-        guard let id = lookup?.id, !queue.needsTitle(id), !history.needsTitle(id) else { return }
+        guard let id = lookup?.id, !queue.needsTitle(id), !history.needsTitle(id), !playlists.needsTitle(id, in: openPlaylist) else { return }
         lookup?.task.cancel()
         lookup = nil
         lookUpNextTitle()
