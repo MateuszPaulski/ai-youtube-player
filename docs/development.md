@@ -109,7 +109,7 @@ Playlists are kept in `playlists.json`, beside `lists.json` (ADR-0013). It looks
 | a file to set aside that cannot be renamed | leaves it; playlists are off for the run | `playlists unreadable reason=json\|size\|limits kept=no` |
 
 - With playlists off, nothing is written, playlist links are ignored, and New Playlist and Import are disabled.
-- The file is read once at launch and written whole and atomically, at most once a second after a change and on quit. Creating (in the app or by a link), renaming, deleting and importing write at once. A failed write is tried again at the next change or on quit.
+- The file is read once at launch and written whole and atomically, at most once a second after a change and on quit. Creating (in the app or by a link), renaming, deleting and importing write at once. A failed write is tried again at the next change or on quit. Until a write works, the Playlists column says that playlists could not be saved, and the alert after an import says so too.
 - Titles are looked up by the same worker as the queue's, for History first, then the queue, then the rows of the playlist that is open in the list; rows of other playlists wait until their playlist is opened or the video is queued or played. A title already known is copied into a playlist row as soon as the menu, a link or an import adds it.
 - Log lines, counts and reasons only, never a name, a title or a file name:
   - the file: `playlists none`, `playlists loaded count=… rows=… dropped=…`, `playlists unreadable reason=… kept=yes|no`, `playlists saved count=… rows=…`, `playlists save failed`, and `playlists off` (a smoke run without `-store`).

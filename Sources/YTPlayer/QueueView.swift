@@ -91,6 +91,7 @@ struct QueueView: View {
         .onChange(of: model.queue.items.isEmpty, initial: true) { showNonEmptyList() }
         .onChange(of: model.history.items.isEmpty) { showNonEmptyList() }
         .onChange(of: model.playlists.items.isEmpty) { showNonEmptyList() }
+        .onChange(of: model.playlistsSaveFailed) { showNonEmptyList() }
     }
 
     /// In the narrow layout, leaves a list that has just run empty for the first one that has rows.
@@ -101,12 +102,12 @@ struct QueueView: View {
 
     private var hasRows: Bool { ListChoice.allCases.contains(where: hasRows) }
 
-    /// The message that playlists are off counts as a row, so that it can be seen.
+    /// A message that playlists are off or unsaved counts as a row, so that it can be seen.
     private func hasRows(_ list: ListChoice) -> Bool {
         switch list {
         case .queue: !model.queue.items.isEmpty
         case .history: !model.history.items.isEmpty
-        case .playlists: !model.playlists.items.isEmpty || model.playlistsOff == .newer || model.playlistsOff == .unreadable
+        case .playlists: !model.playlists.items.isEmpty || model.playlistsSaveFailed || model.playlistsOff == .newer || model.playlistsOff == .unreadable
         }
     }
 

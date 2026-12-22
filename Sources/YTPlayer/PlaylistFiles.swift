@@ -11,7 +11,7 @@ extension PlayerModel {
         switch parseImport(url) {
         case .success(let parsed):
             let report = importPlaylists(parsed)
-            tell(report.title, report.details)
+            tell(report.title, importDetails(report))
         case .failure(let refusal):
             Log.event("import refused reason=\(refusal.rawValue)")
             tell("The file could not be imported", refusal.message)

@@ -33,6 +33,7 @@ struct PlaylistsColumn<Title: View>: View {
                 .font(.caption)
             title
         }
+        saveWarning
         ScrollView {
             LazyVStack(spacing: 2) {
                 if model.playlists.items.isEmpty { note("No playlists yet.") }
@@ -73,6 +74,7 @@ struct PlaylistsColumn<Title: View>: View {
         }
         .buttonStyle(.borderless)
         .font(.caption)
+        saveWarning
         if playlist.rows.isEmpty {
             note("No videos yet.")
         } else {
@@ -100,6 +102,17 @@ struct PlaylistsColumn<Title: View>: View {
             .scrollContentBackground(.hidden)
             // A plain `List` insets its rows by about this much; the other columns do not.
             .padding(.horizontal, -8)
+        }
+    }
+
+    @ViewBuilder
+    private var saveWarning: some View {
+        if model.playlistsSaveFailed {
+            Text("Playlists could not be saved. The app tries again when you change one and when it quits.")
+                .font(.caption)
+                .foregroundStyle(.red)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.horizontal, 6)
         }
     }
 

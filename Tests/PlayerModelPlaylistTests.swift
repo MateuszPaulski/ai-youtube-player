@@ -141,4 +141,72 @@ final class PlayerModelPlaylistTests: XCTestCase {
         XCTAssertEqual(queue.items.map(\.request.id), [b, c])
         XCTAssertEqual(model.queue, queue)
     }
+
+    private func setWritable(_ writable: Bool) throws {
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try FileManager.default.setAttributes([.posixPermissions: writable ? 0o755 : 0o555], ofItemAtPath: folder.path)
+    }
+
+    private func makeReadOnly() throws {
+        try setWritable(false)
+        addTeardownBlock { [folder] in try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: folder!.path) }
+    }
+
+    func testAFailedWriteIsReportedUntilTheNextChangeWritesIt() throws {
+        let model = model()
+        XCTAssertNotNil(model.createPlaylist(PlaylistName("One")!))
+        XCTAssertFalse(model.playlistsSaveFailed)
+
+        try makeReadOnly()
+        XCTAssertNotNil(model.createPlaylist(PlaylistName("Two")!))
+        XCTAssertTrue(model.playlistsSaveFailed)
+        XCTAssertEqual(try stored().map(\.name.text), ["One"])
+
+        try setWritable(true)
+        XCTAssertNotNil(model.createPlaylist(PlaylistName("Six")!))
+        XCTAssertFalse(model.playlistsSaveFailed)
+        XCTAssertEqual(try stored().map(\.name.text), ["One", "Six", "Two"])
+    }
+
+    /// `saveNow` is what quitting calls.
+    func testAFailedWriteIsTriedAgainAtQuit() throws {
+        let model = model()
+        try makeReadOnly()
+        XCTAssertNotNil(model.createPlaylist(PlaylistName("One")!))
+
+        try setWritable(true)
+        model.saveNow()
+
+        XCTAssertFalse(model.playlistsSaveFailed)
+        XCTAssertEqual(try stored().map(\.name.text), ["One"])
+    }
+
+    func testAFailedDeleteOfTheLastPlaylistIsReported() throws {
+        let model = model()
+        let id = try XCTUnwrap(model.createPlaylist(PlaylistName("One")!))
+        try makeReadOnly()
+
+        model.deletePlaylist(id)
+
+        XCTAssertEqual(model.playlists.items, [])
+        XCTAssertTrue(model.playlistsSaveFailed)
+    }
+
+    func testTheImportAlertSaysWhenImportedPlaylistsWereNotSaved() throws {
+        let model = model()
+        try makeReadOnly()
+
+        let report = model.importPlaylists(try parsed("# Jazz\nhttps://youtu.be/\(b)\n"))
+
+        XCTAssertEqual(model.importDetails(report), "Videos: 1\nThey could not be saved yet.")
+        XCTAssertEqual(model.importDetails(ImportReport()), "Videos: 0")
+    }
+
+    func testTheImportAlertAddsNothingAfterAWriteThatWorked() throws {
+        let model = model()
+
+        let report = model.importPlaylists(try parsed("# Jazz\nhttps://youtu.be/\(b)\n"))
+
+        XCTAssertEqual(model.importDetails(report), "Videos: 1")
+    }
 }

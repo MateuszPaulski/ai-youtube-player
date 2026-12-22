@@ -28,6 +28,8 @@ final class PlayerModel {
     private(set) var playlistsOff: PlaylistsOff?
     /// The name an unreadable playlists file was kept under at this launch.
     private(set) var keptPlaylistsFile: String?
+    /// True from a playlists write that failed until one that works.
+    private(set) var playlistsSaveFailed = false
     /// The playlist open in the panel.
     var openPlaylist: Playlist.ID? {
         didSet { if openPlaylist != oldValue { rowsChanged(adding: openPlaylist.flatMap { playlists[$0] }?.rows.map(\.id) ?? []) } }
@@ -166,7 +168,10 @@ final class PlayerModel {
         saveTask?.cancel()
         saveTask = nil
         if let store, unsaved { unsaved = !store.save(queue: queue, history: history) }
-        if let playlistStore, playlistsUnsaved { playlistsUnsaved = !playlistStore.save(playlists) }
+        if let playlistStore, playlistsUnsaved {
+            playlistsUnsaved = !playlistStore.save(playlists)
+            playlistsSaveFailed = playlistsUnsaved
+        }
     }
 
     /// A smoke run plays what `-player` says (the embed without it), never the choice stored by the menu.
@@ -351,6 +356,10 @@ final class PlayerModel {
         saveNow()
         Log.event("import playlists=\(report.playlists) rows=\(report.rows) renamed=\(report.renamed) lines-skipped=\(report.linesSkipped) rows-skipped=\(report.rowsSkipped) over-limit=\(report.overLimit)")
         return report
+    }
+
+    func importDetails(_ report: ImportReport) -> String {
+        playlistsSaveFailed && report.playlists > 0 ? "\(report.details)\nThey could not be saved yet." : report.details
     }
 
     /// False when another playlist has the name, or the id is gone.
