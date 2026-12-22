@@ -1,11 +1,11 @@
 # Playlists — design
 
 Date: 2026-12-21
-Status: draft, awaiting the owner's review
+Status: approved by the owner on 2026-12-22
 
 Choices the owner made in conversation are stated as decided. Everything else is marked:
 
-- **Proposal (owner to confirm):** a choice the owner may want to overrule. All of these are listed again at the end.
+- **Decided (owner, 2026-12-22):** a choice proposed in the draft and confirmed by the owner when approving it. All of these are listed again at the end.
 - **Builder's call:** a choice that is safe to leave to whoever builds it, within the rules given.
 
 ## Intent and why
@@ -101,12 +101,16 @@ Anti-goals:
 
    Reason: the owner said "the player shouldn't allow to add duplicates". Queueing a playlist twice then adds nothing new, while a video picked on purpose can still be queued again.
 7. **Limits.** A playlist holds at most 100 videos. When a playlist is queued, the queue's 100-row limit applies, and played rows make room first, as today. Reason: it matches the queue's own limit, so a full playlist fits a queue of played rows.
+8. **Release** (2026-12-22, after the builder's check). The feature ships as app version 1.3.
+   - The agent skill update and the `plugin.json` version bump go in a follow-up PR after the 1.3 release, not in the feature PR. Reason: until 1.3 is out, agents could send playlist links to 1.2 copies, which would put the videos of `add?playlist=N&url=…` into the queue instead of the playlist.
+   - The skill text names 1.3 as the minimum app version for playlist links.
+   - `MARKETING_VERSION` follows the repository's practice: a release bumps it in its own PR (as "Version 1.2" did), not in the feature PR.
 
 ## Approaches
 
 The owner's choice between files on disk and in-app storage is covered under Decision 1. Two approaches remained open for storage.
 
-**A. A sibling file, `playlists.json`, with its own version 1. (Proposal, owner to confirm.)** `lists.json` stays exactly as it is.
+**A. A sibling file, `playlists.json`, with its own version 1. (Chosen; confirmed by the owner on 2026-12-22.)** `lists.json` stays exactly as it is.
 - Older builds never open the new file. A downgrade leaves it in place, and the next upgrade finds it again.
 - Its bad-file rule can differ from the queue's (see Saved data), which suits lists the owner built by hand.
 - It gets its own size cap, larger than 4 MiB.
@@ -121,17 +125,17 @@ The owner's choice between files on disk and in-app storage is covered under Dec
 
 - A playlist has a name and an ordered list of rows. A row holds a video id, a start time and a title state, like a History row. There is no played mark.
 - Playlists and the queue are independent. Queueing a playlist copies its rows into the queue. Editing or deleting a playlist never changes the queue, and queue actions never change a playlist.
-- **At most 50 playlists.** Proposal (owner to confirm): a web page could otherwise create playlists without end. 50 × 100 rows also keeps the file to a size whose worst case can be tested. At the limit, New Playlist is disabled with a short explanation, links that would create a playlist are ignored, and an import creates playlists only up to the limit.
+- **At most 50 playlists.** Decided (owner, 2026-12-22): a web page could otherwise create playlists without end. 50 × 100 rows also keeps the file to a size whose worst case can be tested. At the limit, New Playlist is disabled with a short explanation, links that would create a playlist are ignored, and an import creates playlists only up to the limit.
 - **Rows are kept in the order they were added.** New rows go to the end, whether they come from the app, a link or an import, and the owner can reorder them. Decided by the owner's request for reordering.
-- **Playlists are listed by name.** Proposal (owner to confirm): case-insensitive and in Finder's order (`localizedStandardCompare`), so a playlist is easy to find and no reorder control is needed for playlists. The alternative is creation order with drag to reorder.
+- **Playlists are listed by name.** Decided (owner, 2026-12-22): case-insensitive and in Finder's order (`localizedStandardCompare`), so a playlist is easy to find and no reorder control is needed for playlists. The alternative is creation order with drag to reorder.
 
 ### Names
 
 Names arrive from links and import files, so they are untrusted.
 
-- **Cleaning.** Proposal (owner to confirm): a name is cleaned as a title is (`TitleLookup.clean`). Control characters become spaces. Format and private-use characters are removed. Runs of combining marks are capped. Whitespace is collapsed and trimmed. The result is cut to 50 characters. A name with nothing visible left is refused. Any other visible text is allowed, emoji included, because names are only shown and never used as paths.
+- **Cleaning.** Decided (owner, 2026-12-22): a name is cleaned as a title is (`TitleLookup.clean`). Control characters become spaces. Format and private-use characters are removed. Runs of combining marks are capped. Whitespace is collapsed and trimmed. The result is cut to 50 characters. A name with nothing visible left is refused. Any other visible text is allowed, emoji included, because names are only shown and never used as paths.
 - **One rule everywhere.** The same cleaning applies to typed names, link names, import names and renames. So a long link name always becomes the same cut name, and it always matches the same playlist.
-- **Matching.** Proposal (owner to confirm): two names are the same playlist when their cleaned forms are equal, ignoring case, with canonically equivalent Unicode treated as equal (Swift `String` equality already does this). Accents still count. Agents cannot read names back, so "hip hop old school" in a link should reach the owner's "Hip Hop Old School" and not create a near-copy. Folding accents was not chosen, because it would merge names that are different words in some languages.
+- **Matching.** Decided (owner, 2026-12-22): two names are the same playlist when their cleaned forms are equal, ignoring case, with canonically equivalent Unicode treated as equal (Swift `String` equality already does this). Accents still count. Agents cannot read names back, so "hip hop old school" in a link should reach the owner's "Hip Hop Old School" and not create a near-copy. Folding accents was not chosen, because it would merge names that are different words in some languages.
 - **Display.** The name is shown as it was typed when the playlist was created or last renamed.
 - **Uniqueness.** No two playlists share a name under the match rule. A rename to a name that is taken is refused with a message, except a rename that only changes the case of the same playlist's name.
 - **" 2", " 3" suffixes** (imports only). Use the first free number from 2. If the result would pass 50 characters, cut the base name first.
@@ -146,9 +150,9 @@ Names arrive from links and import files, so they are untrusted.
   - Clicking a playlist opens its rows in the same column, with a way back to the list, and with **Queue all** and **Play all**.
 - **When the lists area shows.** Today it shows only when the queue or History has rows. It now also shows when at least one playlist exists. Before the first playlist exists, File ▸ New Playlist… and the "New Playlist…" item in every "Add to Playlist ▸" menu create it.
 - **Create.** New Playlist… in the File menu and in the Playlists column header asks for a name. Builder's call: a sheet or an inline field.
-- **Rename and delete.** Both are in the playlist's context menu. Proposal (owner to confirm): delete asks first, naming the playlist and its number of videos and saying it cannot be undone. A playlist is lists the owner built by hand, and no other action in the app destroys one.
+- **Rename and delete.** Both are in the playlist's context menu. Decided (owner, 2026-12-22): delete asks first, naming the playlist and its number of videos and saying it cannot be undone. A playlist is lists the owner built by hand, and no other action in the app destroys one.
 - **Rows.**
-  - Clicking a row plays that video now, like a History row. The queue is not touched. Proposal (owner to confirm): this is consistent with the other lists.
+  - Clicking a row plays that video now, like a History row. The queue is not touched. Decided (owner, 2026-12-22): this is consistent with the other lists.
   - An × removes a row, like a queue row, without asking.
   - Rows can be reordered by dragging. Builder's call on how: today's rows are a `LazyVStack`, which has no built-in move.
 - **Add to Playlist ▸.**
@@ -165,8 +169,8 @@ Both are used by the app's buttons and by the links.
   - Appends the playlist's rows to the end of the queue, in order.
   - Skips a video that already has an unplayed row in the queue (Decision 6).
   - Each add goes through `PlayQueue.add`, so played rows that are not on screen make room first.
-  - **When the queue fills partway.** Proposal (owner to confirm): queue as many as fit, in order, and stop at the first that does not. The panel then says "Queued N of M: the queue is full." This matches today's links, which queue until the queue is full and count the rest. The alternative, all or nothing, would add nothing to a nearly full queue.
-- **Play all.** Proposal (owner to confirm):
+  - **When the queue fills partway.** Decided (owner, 2026-12-22): queue as many as fit, in order, and stop at the first that does not. The panel then says "Queued N of M: the queue is full." This matches today's links, which queue until the queue is full and count the rest. The alternative, all or nothing, would add nothing to a nearly full queue.
+- **Play all.** Decided (owner, 2026-12-22):
   1. Run Queue all, except that the first video always gets its own new row at the end of the queue, even if it is already waiting elsewhere.
   2. Start the first video from that row, as clicking a queue row does.
 
@@ -193,7 +197,7 @@ The parser grows one optional parameter, `playlist`. Everything in ADR-0005 stil
 | `add?playlist=N` | Queue all for N. |
 | `play?playlist=N` | Play all for N, subject to `PlayPacing`. |
 
-The link is ignored whole (logged with a reason, without the name) in the cases below. Proposal (owner to confirm): when a link is unclear it should change nothing, rather than fall back to a queue add or play.
+The link is ignored whole (logged with a reason, without the name) in the cases below. Decided (owner, 2026-12-22): when a link is unclear it should change nothing, rather than fall back to a queue add or play.
 
 - `playlist` appears more than once;
 - the name is refused by the cleaning rule;
@@ -207,9 +211,9 @@ The link is ignored whole (logged with a reason, without the name) in the cases 
 Other rules:
 
 - `add?playlist=N&url=…` on a full playlist adds what fits and counts the rest as dropped. Videos already in N are skipped.
-- **`PlayPacing`.** Proposal (owner to confirm): `play?playlist=` shares the clock with `play?url=`. Within 5 s of the last honoured `play`, it becomes `add?playlist=` (Queue all without starting). An honoured one restarts the 5 s. This gives the same protection against a page replacing what is on screen again and again.
-- **Beyond 20 videos.** Queueing or playing a playlist by link can queue up to 100 videos from one link, past ADR-0005's 20 per link. Proposal (owner to confirm): the playlist itself was filled 20 per link at most, or by the owner, and a cap below 100 would make the link queue only part of a playlist. The ADR must record this.
-- **Older app copies.** An app from before playlists ignores the unknown `playlist` parameter. So `add?playlist=N&url=…` queues the videos instead, and `add?playlist=N` or `play?playlist=N` (no video) is ignored. The skill must say which version is needed and what an older one does.
+- **`PlayPacing`.** Decided (owner, 2026-12-22): `play?playlist=` shares the clock with `play?url=`. Within 5 s of the last honoured `play`, it becomes `add?playlist=` (Queue all without starting). An honoured one restarts the 5 s. This gives the same protection against a page replacing what is on screen again and again.
+- **Beyond 20 videos.** Queueing or playing a playlist by link can queue up to 100 videos from one link, past ADR-0005's 20 per link. Decided (owner, 2026-12-22): the playlist itself was filled 20 per link at most, or by the owner, and a cap below 100 would make the link queue only part of a playlist. The ADR must record this.
+- **Older app copies.** An app from before playlists ignores the unknown `playlist` parameter. So `add?playlist=N&url=…` queues the videos instead, and `add?playlist=N` or `play?playlist=N` (no video) is ignored. The skill names 1.3 as the minimum version and says what an older one does (Decision 8).
 - **Encoding a name in a link.** The skill keeps its rule that the quoted address holds only letters, digits and `: / ? = & % . _ -`. A name is encoded as UTF-8, with every byte other than `A–Z a–z 0–9 - . _` written as `%XX`. A space becomes `%20`, never `+`, because the app does not read `+` as a space. The name is the only value an agent encodes itself. It comes only from the user's own words in the conversation, never from a search result or a web page.
 - The `-openURL` failure text in smoke runs changes to cover playlist links.
 
@@ -223,7 +227,7 @@ Other rules:
   - a playlist row stores its title only if title and channel together fit in 1 KiB of UTF-8, and otherwise stores none and is looked up again. Real titles fit easily;
   - the cap is 16 MiB, refused unread above that, as `ListStore` does;
   - a test builds the worst case (50 full playlists, the longest names, 1 KiB titles made of characters that need escaping) and checks it fits.
-- **Bad files: nothing is overwritten unseen.** Proposal (owner to confirm). `lists.json` keeps its own rule.
+- **Bad files: nothing is overwritten unseen.** Decided (owner, 2026-12-22). `lists.json` keeps its own rule.
   - **Missing file:** start with no playlists.
   - **Not JSON, over the cap, wrong structure, or a structural limit broken** (more than 50 playlists, a playlist over 100 rows, or two names that match): rename the file to `playlists-unreadable-<UTC date and time>.json` in the same folder and start empty. The panel then shows a one-time notice that the file could not be read and was kept under that name. The app never deletes these copies. Treating a broken limit as unreadable, rather than cutting the extras, means a hand-edited file loses nothing. If the rename fails, the file is left untouched and playlists are off for this run, as for a read error, so a save can never overwrite it.
   - **A version higher than 1** (written by a newer build): leave the file untouched and turn playlists off for this run. No writes happen, playlist links are ignored, and the Playlists list says the playlists were saved by a newer version. A later upgrade finds them intact.
@@ -235,7 +239,7 @@ Other rules:
 
 - Playlist rows use the same lookup worker and pacing, and the same 429 stop.
 - A known title is copied across the queue, History and every playlist, so a video added from a queue row, a History row or the screen never needs a request.
-- **Order and laziness.** Proposal (owner to confirm):
+- **Order and laziness.** Decided (owner, 2026-12-22):
   - History rows come first, then queue rows, as today.
   - After those, only the rows of the playlist that is open in the panel are looked up, top-down.
   - Rows in other playlists wait until that playlist is opened, or until the video is queued or played.
@@ -244,13 +248,13 @@ Other rules:
 ### Export and import
 
 - **Menu.** The File menu gets "Import Playlists…", "Export Playlist ▸" (one item per playlist) and "Export All Playlists…". The playlist's context menu also gets "Export…". Builder's call on placing them beside Open URL….
-- **File name.** Proposal (owner to confirm):
+- **File name.** Decided (owner, 2026-12-22):
   - extension `.txt`, so the file opens in any text editor and can be shared as is;
   - one playlist: `<name>.txt`, with `/`, `:` and a leading `.` replaced by `-`;
   - all playlists: `AI YouTube Player playlists.txt`.
 
   The alternative, a custom extension, would need a declared file type and gains nothing here.
-- **Layout.** Proposal (owner to confirm): a `#` marks a name line, because a name could otherwise pass as a bare video id, and full links make the file usable outside the app. UTF-8 with no byte-order mark, LF line endings, and a final newline. Each playlist is a name line, `# ` followed by the name, then one link per line. A blank line separates playlists. Links have the form `https://www.youtube.com/watch?v=<id>`, plus `&t=<seconds>` when the start is not 0. Titles are not written. An empty playlist is just its name line. Playlists and rows are written in list order.
+- **Layout.** Decided (owner, 2026-12-22): a `#` marks a name line, because a name could otherwise pass as a bare video id, and full links make the file usable outside the app. UTF-8 with no byte-order mark, LF line endings, and a final newline. Each playlist is a name line, `# ` followed by the name, then one link per line. A blank line separates playlists. Links have the form `https://www.youtube.com/watch?v=<id>`, plus `&t=<seconds>` when the start is not 0. Titles are not written. An empty playlist is just its name line. Playlists and rows are written in list order.
 
   ```
   # Hip hop old school
@@ -265,13 +269,13 @@ Other rules:
   - **Refused whole, changing nothing:** a file over 1 MiB, or text that is not valid UTF-8. A byte-order mark is skipped. Builder's call on the cap: 50 full playlists come to about 300 KB.
   - **Line endings:** LF and CRLF.
   - **Name lines.** A line whose first non-space character is `#` starts a new playlist. The name is the rest of the line, cleaned.
-  - **Links before any name line,** or after a name line whose name cleans to nothing, go into a playlist named after the file (the file name without its extension, cleaned, or "Imported" if that is empty too). Proposal (owner to confirm): so a plain list of links, written by hand or by another tool, can be imported.
+  - **Links before any name line,** or after a name line whose name cleans to nothing, go into a playlist named after the file (the file name without its extension, cleaned, or "Imported" if that is empty too). Decided (owner, 2026-12-22): so a plain list of links, written by hand or by another tool, can be imported.
   - **Other lines** are read with `YouTubeURL.parseURL`, not `parse`. Only a visible link counts, because an 11-character name or word could pass as a bare id. Anything else is dropped and counted, including lines over 2,048 bytes.
   - **Every playlist in the file is new.** A taken name gets " 2", " 3"…, and so does a name that appears twice in the same file. Playlists are never merged.
   - **Duplicates and limits.** A repeated video in a playlist is skipped. The first 100 distinct videos are kept and the rest counted. Playlists past the 50 limit are not created and are counted. Empty playlists are created, so an export of one round-trips.
   - **All or nothing.** The whole file is read and checked before anything changes, then applied in one step and saved at once.
   - **Report.** A short alert gives counts: playlists imported, videos, renamed, lines skipped, videos skipped, and playlists not created because of the limit. Names are not shown.
-- **Sandbox entitlement.** The open and save panels in a sandboxed app need `com.apple.security.files.user-selected.read-write` (the builder confirms this, and whether `read-only` would do). It is a new entitlement, where ADR-0006 said "No new entitlement". The entitlements file and the ADR change. `release.sh check()` compares the signed app with the entitlements file, so it follows the file with no change. The app gets access only to the files the user picks in a panel.
+- **Sandbox entitlement.** Decided (owner, 2026-12-22): the app takes `com.apple.security.files.user-selected.read-write`, used only for export and import through the Open and Save panels. It is a new entitlement, where ADR-0006 said "No new entitlement". The entitlements file and the ADR change. `release.sh check()` compares the signed app with the entitlements file, so it follows the file with no change. The app gets access only to the files the user picks in a panel.
 
 ### Logs
 
@@ -340,14 +344,13 @@ It cannot remove, rename, reorder or delete anything, or read anything back. The
   - what an older app does with the new links;
   - the user-selected file entitlement;
   - how to remove it all.
-- **`plugin/skills/ai-youtube-player/SKILL.md`:**
-  - the three new links;
-  - the name encoding rule;
-  - names come only from the user, never from web text;
-  - the minimum app version;
-  - links cannot remove or rename, and nothing reads playlists back.
-- **`README.md`:** features, the link commands, and the "No telemetry" paragraph (playlists are kept in the container, and links can add to them).
-- **`docs/development.md`:** the saved-data section (the new file, its checks, bad-file rule and log lines), the smoke hooks below, and the unit test list.
+- **In the feature PR:**
+  - **`README.md`:** features, the link commands, and the "No telemetry" paragraph (playlists are kept in the container, and links can add to them).
+  - **`docs/development.md`:** the saved-data section (the new file, its checks, bad-file rule and log lines), the smoke hooks below, and the unit test list.
+- **In a follow-up PR after the 1.3 release** (Decision 8):
+  - **`plugin/skills/ai-youtube-player/SKILL.md`:** the three new links; the name encoding rule; names come only from the user, never from web text; 1.3 as the minimum app version for playlist links; links cannot remove or rename, and nothing reads playlists back.
+  - **`plugin.json`:** the version bump.
+- **`MARKETING_VERSION`** moves to 1.3 in the release's own PR, not in the feature PR.
 - **Review.** This change parses untrusted input (links and import files) and adds an entitlement, so it meets the trigger for a security review before merge.
 
 ## Verification
@@ -411,16 +414,10 @@ It cannot remove, rename, reorder or delete anything, or read anything back. The
 - Whether create and rename use a sheet or an inline field.
 - Extra places for "Add to Playlist ▸", such as the control bar.
 - The exact JSON keys, the 16 MiB and 1 KiB numbers (keeping the worst-case test), the import caps, and the log spelling.
-- Whether the panels need `read-write` or only `read-only` plus the save panel's own access.
 - Whether playlist saves share the queue's once-a-second timer or have their own.
 - Exact wording of messages, the README, the skill and `docs/development.md`, in the repository's existing tone.
 
-## Open questions for the owner
-
-1. **Play all order.** Should Play all give the first video its own queue row, so the playlist plays through in order before older waiting rows? Or should it start the first video directly, as `play?url=` does today, so older waiting rows play first? This design proposes the first.
-2. **New entitlement.** Export and import need the sandbox's user-selected file entitlement, which the app has never had. Is that acceptable? The alternative, copying to and pasting from the clipboard, needs no entitlement but gives no file to keep as a backup.
-
-## Owner's calls to confirm
+## Owner's calls (confirmed 2026-12-22)
 
 1. Playlists in a sibling file, `playlists.json`, not version 2 of `lists.json`.
 2. At most 50 playlists.
@@ -429,11 +426,11 @@ It cannot remove, rename, reorder or delete anything, or read anything back. The
 5. Deleting a playlist asks first.
 6. Clicking a playlist row plays that video now, without touching the queue.
 7. Queue all queues as many as fit and says how many. Alternative: all or nothing.
-8. Play all gives the first video its own queue row (open question 1).
+8. Play all gives the first video its own queue row, so the playlist plays in order before older waiting rows.
 9. `play?playlist=N&url=…` is ignored whole.
 10. `play?playlist=` shares the 5 s `PlayPacing` clock with `play?url=`.
 11. A bad `playlists.json` is renamed aside and reported. A newer-version or unreadable-on-disk file is left alone, and playlists are off for that run.
 12. An unclear playlist link is ignored whole. Queueing a playlist by link may queue up to 100 videos.
 13. Titles of playlist rows are looked up only for the playlist that is open, after History and the queue.
 14. Export files are `.txt`, named after the playlist, or `AI YouTube Player playlists.txt` for all. A `#` marks a name line. Links outside any named playlist import into a playlist named after the file.
-15. The user-selected file entitlement (open question 2).
+15. The user-selected read-write file entitlement, for export and import through the Open and Save panels.
