@@ -41,7 +41,7 @@ final class PlayerModel {
     }
     /// The queue row the video on screen came from; nil for a direct start or with nothing on screen.
     var currentItem: QueueItem.ID? { if case .playing(let play) = phase { play.item } else { nil } }
-    /// Read only while `.playing`; every user play sets it to false, so no stale `true` survives a trip through `.input`.
+    /// Read only while `.playing`. `play` closes it, so no stale `true` survives a trip through `.input`; Play all with a notice opens it again.
     var panelOpen = false { didSet { if !panelOpen { notice = nil } } }
     /// True while Sparkle shows an update or alert window; the player window stops floating over it.
     var sparkleWindowShown = false
@@ -482,6 +482,7 @@ final class PlayerModel {
 
     func fail(_ message: String) {
         Log.event("failed: \(message)")
+        notice = nil
         phase = .input(error: message)
         if smokeTest { exit(2) }
     }

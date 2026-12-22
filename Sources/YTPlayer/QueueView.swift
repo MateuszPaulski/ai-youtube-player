@@ -87,6 +87,7 @@ struct QueueView: View {
         .background { if placement == .panel { Rectangle().fill(.regularMaterial).ignoresSafeArea() } }
         .contentShape(Rectangle())
         .onAppear { focused = true }
+        .onChange(of: model.notice) { if model.notice != nil { parseError = nil } }
         .onChange(of: model.queue.items.isEmpty, initial: true) { showNonEmptyList() }
         .onChange(of: model.history.items.isEmpty) { showNonEmptyList() }
         .onChange(of: model.playlists.items.isEmpty) { showNonEmptyList() }
@@ -155,6 +156,8 @@ struct QueueView: View {
     }
 
     private func submit(queue: Bool) {
+        // So that the same notice, set again, still counts as a change and clears this attempt's error.
+        model.clearNotice()
         guard let request = YouTubeURL.parse(text) else {
             parseError = "Not a YouTube URL"
             return

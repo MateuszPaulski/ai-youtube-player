@@ -19,7 +19,8 @@ extension PlayerModel {
         delete.keyEquivalent = ""
         alert.addButton(withTitle: "Cancel")
         NSApp.activate()
-        guard alert.runModal() == .alertFirstButtonReturn, playlists[playlist.id]?.name == playlist.name else { return }
+        guard alert.runModal() == .alertFirstButtonReturn, let current = playlists[playlist.id], current.name == playlist.name else { return }
+        guard current.rows.count == playlist.rows.count else { return askToDelete(current) }
         deletePlaylist(playlist.id)
     }
 
