@@ -44,3 +44,5 @@ Rejected:
 **Correction (2026-12-16).** Title lookups are now shared by the queue and History (none for a video already titled in either list), every started video gets at most one lookup for its History row, and a `play` link's replaced video stays in History. A link sender can now also push rows out: a full queue drops its oldest played rows on an add, and History keeps the newest 100; and each honoured `play` link costs one title lookup.
 
 **Correction (2026-12-17).** The bundle id is now `pl.com.c1.ytplayer` (ADR-0007); a test build uses `PRODUCT_BUNDLE_IDENTIFIER=pl.com.c1.ytplayer.dbg`.
+
+**Correction (2026-12-22).** Links take a `playlist` parameter for named playlists kept in the app ([ADR-0013](0013-playlists-kept-in-the-app-filled-by-add-only-links.md)). Through a playlist, one link can queue up to 100 videos, past the 20 above, and such a link needs no video. A playlist link that cannot be used as sent is ignored whole, never treated as a plain `add` or `play`.

@@ -11,10 +11,13 @@ A small macOS app that plays YouTube videos in a bare window, with a queue that 
 - Paste a YouTube link or a video id to play it.
 - Queue with Play, Add to Queue, Next and Clear; the next unplayed video starts when one ends; played rows stay in the queue, dimmed, and the queue is still there after you quit and reopen the app.
 - History list next to the queue with every video you started, kept between launches like the queue, and its own Clear.
+- Named playlists in a third list: create one, add a video with a right-click on a queue or History row or with "Add Playing Video to Playlist", drag rows to reorder them, rename or delete it. Up to 50 playlists of 100 videos each, and no video twice in one.
+- Queue all adds a playlist to the queue and Play all starts it; videos already waiting in the queue are not added again.
+- Export one playlist or all of them to a text file, and import such a file (File menu). An import only adds new playlists.
 - Three players you can switch between: YouTube's embed (the default), a native player, and a music player with a live spectrum. Every player shows the title of what is playing.
 - Clipboard offer (Watch Clipboard, on by default): copy a YouTube link and the app offers to play it or queue it.
 - Menu-bar icon with the same options as the menus.
-- Control from AI agents and scripts through `aiytplayer://` links; a ready-made agent skill is included.
+- Control from AI agents and scripts through `aiytplayer://` links, playlists included; a ready-made agent skill is included.
 - Links from other apps can be ignored with "Allow Links from Other Apps" in the Edit menu or the menu-bar icon's menu.
 
 ## Install the app
@@ -61,12 +64,17 @@ Scripts and other agents can run the commands directly (single-quote the address
 ```sh
 open -g 'aiytplayer://add?url=ID1&url=ID2'    # add to the queue; nothing starts playing
 open -g 'aiytplayer://play?url=ID1&url=ID2'   # play the first, queue the rest
+open -g 'aiytplayer://add?playlist=Hip%20hop&url=ID1&url=ID2'   # add to the playlist "Hip hop"; nothing plays
+open -g 'aiytplayer://add?playlist=Hip%20hop'                   # queue all of it
+open -g 'aiytplayer://play?playlist=Hip%20hop'                  # play it: the first starts, the rest are queued
 ```
+
+Only an `add` with videos creates a playlist that is missing. In a name, write a space as `%20` (a `+` stays a plus) and other characters as percent-encoded UTF-8; upper and lower case match. Playlist links need version 1.3 or later: an older copy puts the videos of `add?playlist=…&url=…` in the queue and ignores the other two.
 
 ## More
 
 The native and music players fetch streams directly, which goes against YouTube's Terms of Service and can break whenever YouTube changes; you are responsible for how you use them. The embed, the default, uses YouTube's official player, keeps YouTube's ads and cannot play videos whose owners disabled embedding. It hides YouTube's title bar and the "More videos" button, "Watch on YouTube" logo and share button along the bottom, a change to YouTube's own player UI ([ADR-0010](docs/adr/0010-hide-embed-chrome.md)).
 
-No telemetry. From the first version with the updater, the app fetches the update feed from github.com at launch when a day has passed since the last check, and once a day while it runs: one request with no parameters or identifiers beyond the app's and Sparkle's names and versions. The update itself is downloaded only when you choose to install it. The title of each queued or started video is looked up at `youtube.com/oembed`; the clipboard text is looked at only after the clipboard changes; while links are allowed, any app on your Mac, or a web page your browser lets open the link, can add or play videos. The queue and History are kept in a file in the app's container until you clear them. Building, testing and the rules for test builds are in [docs/development.md](docs/development.md); decisions are in [ADR.md](ADR.md).
+No telemetry. From the first version with the updater, the app fetches the update feed from github.com at launch when a day has passed since the last check, and once a day while it runs: one request with no parameters or identifiers beyond the app's and Sparkle's names and versions. The update itself is downloaded only when you choose to install it. The title of each queued or started video, and of the videos in a playlist you open, is looked up at `youtube.com/oembed`; the clipboard text is looked at only after the clipboard changes; while links are allowed, any app on your Mac, or a web page your browser lets open the link, can add or play videos, and can add to your playlists, queue them and play them, but cannot read them, remove or reorder their videos, or rename or delete them. The queue and History are kept in a file in the app's container until you clear them, and playlists in another one until you delete them (a playlists file the app cannot use is kept, not overwritten). Building, testing and the rules for test builds are in [docs/development.md](docs/development.md); decisions are in [ADR.md](ADR.md).
 
 MIT. See [LICENSE](LICENSE); third-party licences are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). This project is not affiliated with, endorsed by or sponsored by YouTube or Google.

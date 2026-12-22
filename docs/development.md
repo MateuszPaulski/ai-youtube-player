@@ -30,7 +30,7 @@ xcodegen generate
 xcodebuild -project YTPlayer.xcodeproj -scheme YTPlayerTests -destination 'platform=macOS,arch=arm64' -derivedDataPath build test
 ```
 
-The unit tests cover the pure parts: the URL parser, agent links, the queue, its next-row and auto-advance rules, History, the saved-lists file and its checks, title parsing, drag decisions, clipboard decisions, key commands, control-bar visibility, player kinds, playback rules, the updater's start decision, log lines and window-level rule, time formatting, stream-address helpers, byte ranges and chunk dropping, the box scan, fetch recovery and the spectrum.
+The unit tests cover the pure parts: the URL parser, agent links, the queue, its next-row and auto-advance rules, History, the saved-lists file and its checks, playlists, their file, store and text format, title parsing, drag decisions, clipboard decisions, key commands, control-bar visibility, player kinds, playback rules, the updater's start decision, log lines and window-level rule, time formatting, stream-address helpers, byte ranges and chunk dropping, the box scan, fetch recovery and the spectrum.
 
 ## Updates
 
@@ -90,12 +90,41 @@ The queue and History are kept in one file in the app's container: `~/Library/Co
 - Nothing starts at launch and no row is current.
 - Log lines, counts and reasons only: `store none`, `store loaded queue=… played=… history=… dropped=…`, `store unreadable reason=json|version|size|read`, `store saved queue=… played=… history=…`, `store save failed`, and `store off` (a smoke run without `-store`).
 
+## Saved playlists
+
+Playlists are kept in `playlists.json`, beside `lists.json` (ADR-0013). It looks like `{"version":1,"playlists":[{"name","rows":[{"id","start","title","author","untitled"}]}]}`; the row fields mean what they do in `lists.json`, and there is no `played`.
+
+- On load each row is checked as a `lists.json` row is: a row with an invalid video id is dropped and counted, as is a repeated video in one playlist. Names are cleaned as typed ones are.
+- A row keeps its title only if title and channel fit in 1,024 bytes of UTF-8 together; otherwise it is saved and loaded without one and looked up again. The file is refused unread over 16 MiB, and a test builds the largest file the limits allow.
+- A file that cannot be used:
+
+| The app finds | It does | Log |
+| --- | --- | --- |
+| no file | starts with no playlists | `playlists none` |
+| not JSON, a missing field, a wrong type or a `version` below 1 | renames it to `playlists-unreadable-<yyyyMMdd-HHmmss>.json` (UTC), starts empty and says so under the URL field | `playlists unreadable reason=json kept=yes` |
+| a file over 16 MiB | the same | `playlists unreadable reason=size kept=yes` |
+| over 50 playlists, a playlist over 100 rows, two names that match, or a name with nothing visible | the same | `playlists unreadable reason=limits kept=yes` |
+| a `version` above 1 | leaves it; playlists are off for the run | `playlists unreadable reason=version kept=no` |
+| something it cannot read, or that is not a regular file | leaves it; playlists are off for the run | `playlists unreadable reason=read kept=no` |
+| a file to set aside that cannot be renamed | leaves it; playlists are off for the run | `playlists unreadable reason=json\|size\|limits kept=no` |
+
+- With playlists off, nothing is written, playlist links are ignored, and New Playlist and Import are disabled.
+- The file is read once at launch and written whole and atomically, at most once a second after a change and on quit. Creating (in the app or by a link), renaming, deleting and importing write at once. A failed write is tried again at the next change or on quit.
+- Titles are looked up by the same worker as the queue's, for History first, then the queue, then the rows of the playlist that is open in the list; rows of other playlists wait until it is opened or the video is queued or played. A title already known is copied into a playlist row as soon as the menu, a link or an import adds it.
+- Log lines, counts and reasons only, never a name, a title or a file name:
+  - the file: `playlists none`, `playlists loaded count=… rows=… dropped=…`, `playlists unreadable reason=… kept=yes|no`, `playlists saved count=… rows=…`, `playlists save failed`, and `playlists off` (a smoke run without `-store`).
+  - changes: `playlist create count=…`, `playlist rename`, `playlist delete rows=…`, `playlist add added=… skipped=… full=…` (from a menu), `playlist remove`, `playlist move`.
+  - queueing: `playlist queue added=… skipped=… full=…`, `playlist play added=… skipped=… full=…`.
+  - links: `link add playlist added=… skipped=… dropped=…`, `link add playlist queued=…`, `link play playlist queued=…`; a `play` link treated as `add` logs `link add playlist queued=… paced`. An ignored one logs `link ignored reason=playlist-repeated|playlist-name|playlist-novideo|playlist-mixed|playlist-missing|playlist-empty|playlist-limit|playlists-off`.
+  - files: `import playlists=… rows=… renamed=… lines-skipped=… rows-skipped=… over-limit=…`, `import refused reason=size|encoding|read`, `export playlists=… rows=…`, `export failed`.
+
 ## Smoke run
 
 `YTPlayer.app/Contents/MacOS/YTPlayer -url <url> -smokeTest YES` is the hidden test launch. It runs invisibly (transparent window, no Dock or menu-bar icon), muted, without ever taking focus and without touching the clipboard. On PLAYING it logs what it checked and `smoke ok` and exits 0. Any failure, including the app becoming active or terminating early, exits 2, and a run never outlives 30 seconds. The lines, in order:
 
 ```
 store off
+playlists off
 history add id=… count=1
 updater skipped reason=smoke
 clipboard watch=off
@@ -110,7 +139,7 @@ teardown ok
 smoke ok
 ```
 
-A smoke run neither reads nor writes the saved lists unless `-store` is given; `store off` says so. `teardown ok` comes after the player has been torn down as it is when you switch players, followed by a 300 ms wait for cancellations and callbacks to land; a crash there fails the run. `embed controls=0 iframe=true` is read back from the embedded player's own address, so a build that failed to hide YouTube's bar fails the run. `hitContent` says a click at the centre of the video would reach the player, `hitControls` that a click on the control bar (forced visible in a smoke run) would not; `hitBack` that a click on the back button's spot would not either; `hitTitle` that a click on the spot of the title label still reaches the player, because the label lets clicks through; `title=known` or `none` says whether the video on screen has a title, and the text is never logged; the run fails if any of the four checks is wrong.
+A smoke run neither reads nor writes the saved lists or playlists unless `-store` is given; `store off` and `playlists off` say so. `teardown ok` comes after the player has been torn down as it is when you switch players, followed by a 300 ms wait for cancellations and callbacks to land; a crash there fails the run. `embed controls=0 iframe=true` is read back from the embedded player's own address, so a build that failed to hide YouTube's bar fails the run. `hitContent` says a click at the centre of the video would reach the player, `hitControls` that a click on the control bar (forced visible in a smoke run) would not; `hitBack` that a click on the back button's spot would not either; `hitTitle` that a click on the spot of the title label still reaches the player, because the label lets clicks through; `title=known` or `none` says whether the video on screen has a title, and the text is never logged; the run fails if any of the four checks is wrong.
 
 <details>
 <summary>Native run (<code>-player native</code>)</summary>
@@ -176,9 +205,9 @@ It logs `music ready … budget=2MiB scan=done pinned=0.11MB kept=2.1MB dropped=
 YTPlayer.app/Contents/MacOS/YTPlayer -url "https://youtu.be/aqz-KE-bpKQ" -player music -musicSource "http://127.0.0.1:8765/tone8.m4a?dur=8" -openURL "aiytplayer://add?url=https%3A%2F%2Fyoutu.be%2FjNQXAC9IVRw" -smokeTest YES
 ```
 
-The first start logs `smoke waits for the queue` instead of finishing, then `queue play id=… reason=ended` and a second `load`; the run ends at the first start that leaves no unplayed row in the queue (played rows stay, so the queue is not empty then). A link that holds no YouTube video, or names an action other than `add` or `play`, exits 2 with `failed: -openURL needs an add or play link with a YouTube video.` A run makes no title lookups.
+The first start logs `smoke waits for the queue` instead of finishing, then `queue play id=… reason=ended` and a second `load`; the run ends at the first start that leaves no unplayed row in the queue (played rows stay, so the queue is not empty then). A link that is not honoured (no YouTube video, an action other than `add` or `play`, or a playlist link this run's playlists cannot take) exits 2 with `failed: -openURL needs an add or play link with a YouTube video, or one that this run's playlists can honour.` A run makes no title lookups. The link runs during start-up, which ends by copying known titles across the lists, so a smoke run does not show which titles a link arriving later copies.
 
-`-store <name>` (smoke runs only; 1 to 32 letters, digits or dashes) reads and writes `smoke-<name>.json` next to the real file instead of no file, so two runs can check the round trip. A `-store` run plays every restored unplayed row before it can end, so reusing a name whose queue holds unplayed rows can run into the 30-second deadline. The first run adds a row and plays it; the second finds both lists back, replays nothing, and starts a video of its own (use a new name for each check, so the first line is `store none`):
+`-store <name>` (smoke runs only; 1 to 32 letters, digits or dashes) reads and writes `smoke-<name>.json` and `smoke-<name>-playlists.json` next to the real files instead of no files, so two runs can check the round trip. Do not end a name in `-playlists`: `-store x-playlists` would use the file where `-store x` keeps its playlists. A `-store` run plays every restored unplayed row before it can end, so reusing a name whose queue holds unplayed rows can run into the 30-second deadline. The first run adds a row and plays it; the second finds both lists back, replays nothing, and starts a video of its own (use a new name for each check, so the first line is `store none`):
 
 ```sh
 YTPlayer.app/Contents/MacOS/YTPlayer -url "https://youtu.be/aqz-KE-bpKQ" -player music -musicSource "http://127.0.0.1:8765/tone8.m4a?dur=8" -openURL "aiytplayer://add?url=jNQXAC9IVRw" -store rt-a -smokeTest YES
@@ -186,6 +215,15 @@ YTPlayer.app/Contents/MacOS/YTPlayer -url "https://youtu.be/M7lc1UVf-VE" -player
 ```
 
 The first run ends with `store saved queue=1 played=1 history=2`; the second starts with `store loaded queue=1 played=1 history=2 dropped=0`, logs one `load` and ends with `store saved queue=1 played=1 history=3`. `-smokeTitle <text>` (smoke runs only) gives the first video a title, so a run checks the label's placement in every player.
+
+Two runs check playlists the same way (again with a new name for each check). The first fills a playlist through a link, the second queues it:
+
+```sh
+YTPlayer.app/Contents/MacOS/YTPlayer -url "https://youtu.be/aqz-KE-bpKQ" -player music -musicSource "http://127.0.0.1:8765/tone8.m4a?dur=8" -openURL "aiytplayer://add?playlist=Smoke&url=jNQXAC9IVRw" -store pl-a -smokeTest YES
+YTPlayer.app/Contents/MacOS/YTPlayer -url "https://youtu.be/aqz-KE-bpKQ" -player music -musicSource "http://127.0.0.1:8765/tone8.m4a?dur=8" -openURL "aiytplayer://add?playlist=Smoke" -store pl-a -smokeTest YES
+```
+
+The first run logs `playlists none`, `playlist create count=1`, `link add playlist added=1 skipped=0 dropped=0` and `playlists saved count=1 rows=1`, and ends in `smoke ok`. The second logs `playlists loaded count=1 rows=1 dropped=0`, `playlist queue added=1 skipped=0 full=0` and `link add playlist queued=1`, then `smoke waits for the queue`, `queue play id=jNQXAC9IVRw reason=ended` and `smoke ok`.
 
 ## Package pin
 
