@@ -33,6 +33,18 @@ struct QueueItem: Identifiable, Equatable, Sendable {
     var played = false
 }
 
+struct BulkAdd: Equatable {
+    var ids: [QueueItem.ID] = []
+    var skipped = 0
+    var full = 0
+    var dropped: [QueueItem] = []
+
+    var notice: String? {
+        if full > 0 { return "Queued \(ids.count) of \(ids.count + full): the queue is full." }
+        return ids.isEmpty && skipped > 0 ? "These videos are already waiting in the queue." : nil
+    }
+}
+
 struct PlayQueue: Equatable {
     static let limit = 100
     private(set) var items: [QueueItem] = []
@@ -48,6 +60,23 @@ struct PlayQueue: Equatable {
         lastID += 1
         items.append(QueueItem(id: lastID, request: request))
         return (lastID, dropped)
+    }
+
+    /// Videos already waiting are skipped; `firstAlways` still gives the first a new row, so it can be played.
+    mutating func addAll(_ requests: [VideoRequest], keeping current: QueueItem.ID?, firstAlways: Bool = false) -> BulkAdd {
+        let waiting = Set(items.filter { !$0.played }.map(\.request.id))
+        var result = BulkAdd()
+        for (index, request) in requests.enumerated() {
+            if waiting.contains(request.id), !(firstAlways && index == 0) {
+                result.skipped += 1
+            } else if let added = add(request, keeping: current) {
+                result.ids.append(added.id)
+                if let row = added.dropped { result.dropped.append(row) }
+            } else {
+                result.full += 1
+            }
+        }
+        return result
     }
 
     /// Nil when the item is already gone.
