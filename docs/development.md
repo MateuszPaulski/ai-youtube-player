@@ -30,7 +30,7 @@ xcodegen generate
 xcodebuild -project YTPlayer.xcodeproj -scheme YTPlayerTests -destination 'platform=macOS,arch=arm64' -derivedDataPath build test
 ```
 
-The unit tests cover the pure parts: the URL parser, agent links, the queue, its next-row and auto-advance rules, History, the saved-lists file and its checks, playlists, their file, store and text format, title parsing, drag decisions, clipboard decisions, key commands, control-bar visibility, player kinds, playback rules, the updater's start decision, log lines and window-level rule, time formatting, stream-address helpers, byte ranges and chunk dropping, the box scan, fetch recovery and the spectrum. They also cover what the model does with playlists, run on a temporary folder with no network, player or window.
+The unit tests cover the pure parts: the URL parser, agent links, the queue, its next-row and auto-advance rules, History, the saved-lists file and its checks, the saved position and its file, playlists, their file, store and text format, title parsing, drag decisions, clipboard decisions, key commands, control-bar visibility, player kinds, playback rules, the updater's start decision, log lines and window-level rule, time formatting, stream-address helpers, byte ranges and chunk dropping, the box scan, fetch recovery and the spectrum. They also cover what the model does with playlists and with the saved position, run on a temporary folder with no network, player or window.
 
 ## Updates
 
@@ -87,8 +87,21 @@ The queue and History are kept in one file in the app's container: `~/Library/Co
 
 - The app reads it once at launch and writes it whole and atomically, at most once a second after a change and on quit, so a crash loses at most the last second. A smoke run that passes also writes before it exits. Clear Queue and Clear History write at once. A write that fails logs `store save failed` and is tried again at the next change or on quit, not on a timer.
 - The file is input, and `SavedLists.decode` checks every row as a pasted link is checked: the video id, a start time outside the allowed range becomes 0, titles are cleaned as a looked-up title is (a title and channel over 16,384 bytes together, more than one lookup can return, count as no title), at most 100 rows are kept per list, and History duplicates collapse to the newest. A bad row is dropped and counted. A file that is not JSON, has a missing list, a wrong type or a `version` other than 1, or is over 4 MiB is ignored whole; it is overwritten at the next change, not moved aside, so that Clear leaves no second copy.
-- Nothing starts at launch and no row is current.
+- At launch no queue row is current, unless a saved position names one (see [Saved position](#saved-position)).
 - Log lines, counts and reasons only: `store none`, `store loaded queue=… played=… history=… dropped=…`, `store unreadable reason=json|version|size|read`, `store saved queue=… played=… history=…`, `store save failed`, and `store off` (a smoke run without `-store`).
+
+## Saved position
+
+The video that was on screen at quit is kept in `resume.json`, beside `lists.json` (ADR-0014). It looks like `{"version":1,"id","start","position","volume","muted","row"}`: `start` is the link's start time and `position` the spot reached, both in seconds, `volume` is 0 to 1, and `row` is the index of the queue row, left out when the video has none.
+
+- It is written only on a normal quit (`applicationWillTerminate`: Quit, closing the window, Sparkle's Install and Relaunch). A quit event reaches it, `kill -TERM` does not, and neither does a crash or a force-quit.
+- The position saved is the current one, or `start` when less than 1 s from a known end or past it, as at a live edge. A restored video that no player has loaded yet is saved as it was, with its current row.
+- Nothing is written with no video on screen (none opened, or it failed), for a finished one (ENDED was reported and it is still within 5 s of the end, or its length is unknown), or for a newly started video that no player has loaded yet.
+- An ordinary launch reads the file once and deletes it, whether or not it can be used, also when `-url` wins over it. The video opens paused; History, `lists.json` and the panel are left alone. A play link replaces it, an add link only queues.
+- The file is input. `ResumePoint.decode` checks the video id as a `lists.json` row's is checked; a `start` or `position` below 0, or 1,000,000,000 or more, becomes 0, and a `volume` outside 0 to 1 becomes 1. A file that is not a regular file, is over 4 KiB, is not JSON of this shape, or has another `version` or an invalid id is not used.
+- `row` counts only if the queue row at that index holds the same video (row ids are reassigned at launch, the order is kept). Otherwise the video opens with no row, and Next counts from the top.
+- Log lines, ids and reasons only: `resume id=… row=yes|no`, `resume saved`, `resume save failed`, `resume unreadable reason=read|size|json`, and ` paused` at the end of the `load` line until the restored video first plays.
+- Smoke runs neither read nor write it, with or without `-store`.
 
 ## Saved playlists
 
