@@ -134,6 +134,8 @@ final class EmbedBackend: NSObject, PlayerBackend, WKScriptMessageHandler, WKNav
             state.isLoading = false
             let reported = (body["v"] as? Double).flatMap { $0.isFinite ? min(max($0, 0), 100) : nil } ?? 100
             state.volume = carriedVolume ?? reported / 100
+            // A mute pressed while loading never reached the page, and a cued video sends no state event to correct the icon.
+            if cuedID != nil { setMuted(state.isMuted) }
             if state.isPlaying { play() }
             wakeTask?.cancel()
             wakeTask = Task { [weak self] in
