@@ -25,3 +25,5 @@ This amends the first consequence of ADR-0001: YouTube's control bar no longer s
 - Native playback through stream extraction is a separate decision, to be recorded in a later ADR.
 
 **Amended (2026-12-17).** The sentence that YouTube's overlays stay no longer holds for the bottom row and the title bar: see ADR-0010.
+
+**Amended (2026-12-23).** While a video restored after a quit ([ADR-0014](0014-come-back-to-the-video-on-screen-paused.md)) has not yet played and play is not asked for, a plain click on it goes to the app, which plays it, and never reaches the page. Every other click reaches the embed's page as before.

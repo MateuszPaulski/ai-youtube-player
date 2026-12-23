@@ -28,3 +28,5 @@ A native player, `NativeVideoBackend`, plays the video in an `AVPlayer` inside a
 - Some videos (age-restricted, private, members-only) will not play natively; the app shows an error and returns to the URL field.
 - The YouTubeKit licence and the licences of the JavaScript it bundles ship in `THIRD_PARTY_NOTICES.md`.
 - If the trial ends in favour of the embed, deleting the native player means removing the native backend, driver and extractor files with the pure helpers and tests that only they use, the `native` case with its factory arm, the Player picker and `-player`, `ownsContentClick`, the package entry, the pin check and the notices file.
+
+**Correction (2026-12-23).** The embed uses `ownsContentClick` too ([ADR-0002](0002-own-controls-behind-player-backend.md)), so removing the native player no longer means removing it.

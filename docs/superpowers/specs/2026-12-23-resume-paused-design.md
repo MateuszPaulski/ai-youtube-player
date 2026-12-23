@@ -97,7 +97,7 @@ Closing the window can tear the player down before that. The order does not matt
 | Still loading | The spot it was loading at. Every backend now sets `currentTime` on load; the embed did not |
 | Restored and never played | The same position again |
 | Less than 1 s from the end, not finished | The video's own start time (`PlaybackRules.resumeTime`, as a player switch does) |
-| Finished: ENDED was reported and the time is still within 5 s of the end | Nothing |
+| Finished: ENDED was reported, it has not played again and the time is still within 5 s of the end | Nothing |
 | Live stream | The position; at the live edge the start time, which plays live |
 | Failed, or nothing opened | Nothing. Only a failure leads from a video back to the start screen |
 | The panel is open over the video | The video, as above; the panel is not restored |
@@ -109,8 +109,8 @@ Closing the window can tear the player down before that. The order does not matt
 - `Play` gains `resume`, the saved point it was made from. The model makes that play without `start()`, so History is not touched, no panel opens or closes, and `lists.json` is not rewritten. The clipboard watcher only reacts to changes after launch, so it offers nothing by itself; copying the restored video offers nothing either.
 - `PlayerStart` gains `paused`. The session sets it for a play with `resume` until that play first reaches PLAYING. So switching the player before play keeps it paused. Today a switch starts a paused video; that stays as it is for every other case.
 - The stored Player preference picks the player, as for any video.
-- Paused pins the control bar and the title, from the first moment. The play button and the space key start it.
-- **Embed:** `autoplay:0` and no `playVideo()`. Until the first play, the app's own position counts and the page's time is ignored, and a seek re-cues. The page has no player yet while it loads, so play pressed then is carried out at `ready`. A seek while loading is ignored.
+- Paused pins the control bar and the title, from the first moment. The play button, the space key and a click on the video start it.
+- **Embed:** `autoplay:0` and no `playVideo()`. Until the first PLAYING, the app's own position counts and the page's time is ignored, and the play button shows what was asked for, not what the page reports. A seek re-cues until play is asked for and uses `seekTo` after that. Until then a plain click on the video is the app's, so it plays the same way the button does. The page has no player yet while it loads, so play pressed then is carried out at `ready`. A seek while loading is ignored.
 - **Native and music:** `isPaused` is set before `load`, which the driver already honours.
 
 ### Links at launch

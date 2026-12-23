@@ -8,14 +8,16 @@ final class EmbedBackend: NSObject, PlayerBackend, WKScriptMessageHandler, WKNav
     let state = PlaybackState()
     var onEvent: (@MainActor (PlayerEvent) -> Void)?
     var view: NSView { webView }
+    /// A cued video's first click has to come through `play()`: one that reached the page would start it with nothing asked here, and a seek before PLAYING would then cancel it.
+    var ownsContentClick: Bool { cuedID != nil && !state.isPlaying }
     private let webView: WKWebView
     private let origin = "https://" + (Bundle.main.bundleIdentifier ?? "ytplayer").lowercased()
-    /// The IFrame API may answer `getVolume()` with the old level right after `setVolume`, so a carried level wins over the one `ready` reports.
+    /// The IFrame API may answer `getVolume()` with the old level right after `setVolume`, so a carried level, or one set while loading, wins over the one `ready` reports.
     private var carriedVolume: Double?
     private var iframeFact: (iframe: Bool, controls: String)?
     /// Poll replies from before a seek lands would move the slider back, so they are ignored until one is near the target or the deadline passes.
     private var pendingSeek: (target: Double, deadline: Date)?
-    /// Set from a paused load until the first play; meanwhile the app's own position counts, not the page's.
+    /// Set from a paused load until the first PLAYING; meanwhile the app's own position counts, not the page's, and `isPlaying` says what was asked for, not what the page does.
     private var cuedID: String?
     /// A hidden or covered page is suspended by WebKit, and its own messages, the end of the video included, stop until native code touches it; this asks the page to post its time once a second, which wakes it.
     private var wakeTask: Task<Void, Never>?
@@ -48,21 +50,13 @@ final class EmbedBackend: NSObject, PlayerBackend, WKScriptMessageHandler, WKNav
 
     func play() {
         state.isPlaying = true
-        // The page can't take a command yet; `ready` carries the press out.
-        guard !state.isLoading else { return }
-        leaveCue()
+        if cuedID != nil { state.isPaused = false }
         run("ytp.playVideo()")
-    }
-
-    private func leaveCue() {
-        guard cuedID != nil else { return }
-        cuedID = nil
-        // The page reports time 0 for a moment as play begins.
-        pendingSeek = (state.currentTime, Date().addingTimeInterval(3))
     }
 
     func pause() {
         state.isPlaying = false
+        if cuedID != nil { state.isPaused = true }
         run("ytp.pauseVideo()")
     }
 
@@ -71,8 +65,9 @@ final class EmbedBackend: NSObject, PlayerBackend, WKScriptMessageHandler, WKNav
         if let cuedID {
             guard !state.isLoading else { return }
             state.currentTime = max(0, seconds)
-            // `seekTo` would start a cued video.
-            run("ytp.cueVideoById({videoId:'\(cuedID)',startSeconds:\(String(format: "%.3f", state.currentTime))})")
+            let time = String(format: "%.3f", state.currentTime)
+            // `seekTo` starts a cued video, which is right only once play has been asked for.
+            run(state.isPlaying ? "ytp.seekTo(\(time),true)" : "ytp.cueVideoById({videoId:'\(cuedID)',startSeconds:\(time)})")
             return
         }
         state.currentTime = seconds
@@ -83,6 +78,7 @@ final class EmbedBackend: NSObject, PlayerBackend, WKScriptMessageHandler, WKNav
     func setVolume(_ volume: Double) {
         guard volume.isFinite else { return }
         state.volume = (min(max(volume, 0), 1) * 100).rounded() / 100
+        if state.isLoading { carriedVolume = state.volume }
         run("ytp.setVolume(\(Int((state.volume * 100).rounded())))")
     }
 
@@ -118,10 +114,15 @@ final class EmbedBackend: NSObject, PlayerBackend, WKScriptMessageHandler, WKNav
         switch event {
         case "state":
             let code = data ?? -2
-            // A click on the page starts a cued video without `play()`.
-            if code == 1 { leaveCue() }
-            state.isPlaying = code == 1 || code == 3
-            state.isPaused = code == 0 || code == 2 || cuedID != nil
+            if code == 1, cuedID != nil {
+                cuedID = nil
+                // A seek sent just before may not have landed yet.
+                pendingSeek = (state.currentTime, Date().addingTimeInterval(3))
+            }
+            if cuedID == nil {
+                state.isPlaying = code == 1 || code == 3
+                state.isPaused = code == 0 || code == 2
+            }
             state.isMuted = body["muted"] as? Bool ?? false
             // The last poll can be stale when WebKit throttles the page's timer, and the end rule reads the time.
             if (body["d"] as? Double ?? 0) > 0 { applyTime(body) }
@@ -133,10 +134,13 @@ final class EmbedBackend: NSObject, PlayerBackend, WKScriptMessageHandler, WKNav
         case "ready":
             state.isLoading = false
             let reported = (body["v"] as? Double).flatMap { $0.isFinite ? min(max($0, 0), 100) : nil } ?? 100
-            state.volume = carriedVolume ?? reported / 100
-            // A mute pressed while loading never reached the page, and a cued video sends no state event to correct the icon.
-            if cuedID != nil { setMuted(state.isMuted) }
-            if state.isPlaying { play() }
+            // A level set while loading never reached the page.
+            if let carriedVolume { setVolume(carriedVolume) } else { state.volume = reported / 100 }
+            // Nor did a mute or a press on a cued video, and no state event would correct the icons.
+            if cuedID != nil {
+                setMuted(state.isMuted)
+                if state.isPlaying { play() }
+            }
             wakeTask?.cancel()
             wakeTask = Task { [weak self] in
                 while !Task.isCancelled {

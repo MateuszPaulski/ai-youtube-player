@@ -40,7 +40,7 @@ protocol PlayerBackend: AnyObject {
     var state: PlaybackState { get }
     /// The host pins this view edge to edge; hit-tests on it decide what counts as "the video".
     var view: NSView { get }
-    /// True when a plain click on the video toggles play/pause here; false when the click is replayed to the page.
+    /// True when a plain click on the video toggles play/pause here; false when the click is replayed to the page. Read at each click.
     var ownsContentClick: Bool { get }
     var onEvent: (@MainActor (PlayerEvent) -> Void)? { get set }
     func load(_ start: PlayerStart)
