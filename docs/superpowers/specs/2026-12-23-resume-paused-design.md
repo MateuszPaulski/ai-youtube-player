@@ -110,7 +110,7 @@ Closing the window can tear the player down before that. The order does not matt
 - `PlayerStart` gains `paused`. The session sets it for a play with `resume` until that play first reaches PLAYING. So switching the player before play keeps it paused. Today a switch starts a paused video; that stays as it is for every other case.
 - The stored Player preference picks the player, as for any video.
 - Paused pins the control bar and the title, from the first moment. The play button, the space key and a click on the video start it.
-- **Embed:** `autoplay:0` and no `playVideo()`. Until the first PLAYING, the app's own position counts and the page's time is ignored, and the play button shows what was asked for, not what the page reports. A seek re-cues until play is asked for and uses `seekTo` after that. Until then a plain click on the video is the app's, so it plays the same way the button does. The page has no player yet while it loads, so play pressed then is carried out at `ready`. A seek while loading is ignored.
+- **Embed:** `autoplay:0` and no `playVideo()`. Until the first PLAYING, the app's own position counts and the page's time is ignored, and the play button shows what was asked for; a pause or end that the page reports takes that back. A seek uses `seekTo` while play is asked for and re-cues otherwise. A plain click on the video is the app's while play is not asked for, so it plays the same way the button does. The page has no player yet while it loads, so play pressed then is carried out at `ready`. A seek while loading is ignored.
 - **Native and music:** `isPaused` is set before `load`, which the driver already honours.
 
 ### Links at launch

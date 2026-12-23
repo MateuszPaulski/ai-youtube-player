@@ -17,7 +17,7 @@ final class EmbedBackend: NSObject, PlayerBackend, WKScriptMessageHandler, WKNav
     private var iframeFact: (iframe: Bool, controls: String)?
     /// Poll replies from before a seek lands would move the slider back, so they are ignored until one is near the target or the deadline passes.
     private var pendingSeek: (target: Double, deadline: Date)?
-    /// Set from a paused load until the first PLAYING; meanwhile the app's own position counts, not the page's, and `isPlaying` says what was asked for, not what the page does.
+    /// Set from a paused load until the first PLAYING; meanwhile the app's own position counts, not the page's, and `isPlaying` says what was asked for, until the page reports a pause or the end.
     private var cuedID: String?
     /// A hidden or covered page is suspended by WebKit, and its own messages, the end of the video included, stop until native code touches it; this asks the page to post its time once a second, which wakes it.
     private var wakeTask: Task<Void, Never>?
@@ -119,7 +119,7 @@ final class EmbedBackend: NSObject, PlayerBackend, WKScriptMessageHandler, WKNav
                 // A seek sent just before may not have landed yet.
                 pendingSeek = (state.currentTime, Date().addingTimeInterval(3))
             }
-            if cuedID == nil {
+            if cuedID == nil || code == 0 || code == 2 {
                 state.isPlaying = code == 1 || code == 3
                 state.isPaused = code == 0 || code == 2
             }
