@@ -50,14 +50,12 @@ struct ResumeStore {
             Log.event("resume unreadable reason=\(reason)")
             return nil
         }
-        let found: Data?
         do {
-            found = try AppFiles.read(url, maxBytes: Self.maxBytes)
+            guard let data = try AppFiles.read(url, maxBytes: Self.maxBytes) else { return nil }
+            return ResumePoint.decode(data) ?? refuse("json")
         } catch {
             return refuse(error.rawValue)
         }
-        guard let data = found else { return nil }
-        return ResumePoint.decode(data) ?? refuse("json")
     }
 
     func save(_ point: ResumePoint) {

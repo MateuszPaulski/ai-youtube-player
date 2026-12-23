@@ -49,6 +49,8 @@ final class PlayerModelResumeTests: XCTestCase {
 
     private func write(_ point: ResumePoint) throws { try point.encoded().write(to: file) }
 
+    private func saved() throws -> ResumePoint? { ResumePoint.decode(try Data(contentsOf: file)) }
+
     func testARestartComesBackToTheSameVideoAndRow() throws {
         try seed(queue: [a, b, a, c])
         let first = launch()
@@ -92,7 +94,7 @@ final class PlayerModelResumeTests: XCTestCase {
 
         state.currentTime = 10
         model.saveForQuit()
-        XCTAssertEqual(ResumePoint.decode(try Data(contentsOf: file))?.position, 10)
+        XCTAssertEqual(try saved()?.position, 10)
     }
 
     func testAFinishedVideoThatPlaysAgainIsSavedEvenNearTheEnd() throws {
@@ -105,7 +107,7 @@ final class PlayerModelResumeTests: XCTestCase {
             model.playerPlaying()
             (state.currentTime, state.duration) = (996, duration)
             model.saveForQuit()
-            XCTAssertEqual(ResumePoint.decode(try Data(contentsOf: file))?.position, 996, "duration \(duration)")
+            XCTAssertEqual(try saved()?.position, 996, "duration \(duration)")
         }
     }
 
@@ -117,7 +119,7 @@ final class PlayerModelResumeTests: XCTestCase {
         model.playerEnded(try play(model), time: 999.6, duration: 1000)
         model.playerLoaded(try play(model), state: PlaybackState())
         model.saveForQuit()
-        XCTAssertEqual(ResumePoint.decode(try Data(contentsOf: file))?.position, 0)
+        XCTAssertEqual(try saved()?.position, 0)
     }
 
     func testAfterAnAutoAdvanceTheNewRowIsSaved() throws {
@@ -128,7 +130,7 @@ final class PlayerModelResumeTests: XCTestCase {
         model.playerEnded(try play(model), time: 999.6, duration: 1000)
         try load(model, at: 10)
         model.saveForQuit()
-        XCTAssertEqual(ResumePoint.decode(try Data(contentsOf: file)), ResumePoint(request: b, position: 10, volume: 0.4, muted: true, row: 1))
+        XCTAssertEqual(try saved(), ResumePoint(request: b, position: 10, volume: 0.4, muted: true, row: 1))
     }
 
     func testAVideoWhoseRowWasRemovedIsSavedWithoutOne() throws {
@@ -138,7 +140,7 @@ final class PlayerModelResumeTests: XCTestCase {
         try load(model, at: 10)
         model.removeQueued(model.queue.items[1].id)
         model.saveForQuit()
-        XCTAssertEqual(ResumePoint.decode(try Data(contentsOf: file)), ResumePoint(request: b, position: 10, volume: 0.4, muted: true, row: nil))
+        XCTAssertEqual(try saved(), ResumePoint(request: b, position: 10, volume: 0.4, muted: true, row: nil))
     }
 
     func testALiveStreamAtItsEdgeIsKept() throws {
@@ -147,7 +149,7 @@ final class PlayerModelResumeTests: XCTestCase {
         model.play(a)
         try load(model, at: 16_347_812.1, of: 16_347_811.3)
         model.saveForQuit()
-        XCTAssertEqual(ResumePoint.decode(try Data(contentsOf: file)), ResumePoint(request: a, position: 0, volume: 0.4, muted: true, row: nil))
+        XCTAssertEqual(try saved(), ResumePoint(request: a, position: 0, volume: 0.4, muted: true, row: nil))
     }
 
     func testNothingIsSavedWithNoVideoOpen() throws {
