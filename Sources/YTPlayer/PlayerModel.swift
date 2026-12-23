@@ -193,6 +193,9 @@ final class PlayerModel {
         endedPlay = nil
     }
 
+    /// A finished video that plays again is no longer finished, even near its end or with no known length.
+    func playerPlaying() { endedPlay = nil }
+
     /// Also saves the video on screen for the next launch, unless it has finished.
     func saveForQuit() {
         saveNow()

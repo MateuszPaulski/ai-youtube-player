@@ -95,6 +95,20 @@ final class PlayerModelResumeTests: XCTestCase {
         XCTAssertEqual(ResumePoint.decode(try Data(contentsOf: file))?.position, 10)
     }
 
+    func testAFinishedVideoThatPlaysAgainIsSavedEvenNearTheEnd() throws {
+        try seed()
+        for duration in [1000.0, 0] {
+            let model = launch()
+            model.play(a)
+            let state = try load(model, at: 999.6)
+            model.playerEnded(try play(model), time: 999.6, duration: 1000)
+            model.playerPlaying()
+            (state.currentTime, state.duration) = (996, duration)
+            model.saveForQuit()
+            XCTAssertEqual(ResumePoint.decode(try Data(contentsOf: file))?.position, 996, "duration \(duration)")
+        }
+    }
+
     func testAFinishedVideoRestartedByAPlayerSwitchIsSaved() throws {
         try seed()
         let model = launch()

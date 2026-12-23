@@ -130,6 +130,7 @@ final class PlayerSession {
             if name == "PLAYING" {
                 reachedPlaying = true
                 heldPaused = false
+                model?.playerPlaying()
                 didStartPlaying()
             }
             if name == "ENDED", reachedPlaying, let loaded, let state = backend?.state {
