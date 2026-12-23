@@ -160,7 +160,8 @@ final class EmbedBackend: NSObject, PlayerBackend, WKScriptMessageHandler, WKNav
 
     private func applyTime(_ body: [String: Any]) {
         if cuedID != nil {
-            state.duration = body["d"] as? Double ?? 0
+            // The page reports 0 for a moment after each re-cue.
+            if let duration = body["d"] as? Double, duration > 0 { state.duration = duration }
             return
         }
         let time = body["t"] as? Double ?? 0
