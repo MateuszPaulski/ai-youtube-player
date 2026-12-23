@@ -77,3 +77,4 @@ targets:
       - Sources/YTPlayer/PlaylistText.swift
       - Sources/YTPlayer/ListStore.swift
       - Sources/YTPlayer/PlayerModel.swift
+      - Sources/YTPlayer/ResumePoint.swift

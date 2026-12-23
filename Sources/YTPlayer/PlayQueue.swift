@@ -6,6 +6,7 @@ struct Play: Equatable, Sendable {
     let serial: Int
     /// The queue row this start came from; nil for a direct start. Part of the identity.
     var item: QueueItem.ID? = nil
+    var resume: ResumePoint? = nil
 }
 
 enum TitleState: Equatable, Sendable {
@@ -104,6 +105,12 @@ struct PlayQueue: Equatable {
         return items[index - 1]
     }
 
+    /// Row ids are reassigned at launch but the order is kept, so a saved index counts only if that row holds the video.
+    func item(at row: Int?, for videoID: String) -> QueueItem.ID? {
+        guard let row, items.indices.contains(row), items[row].request.id == videoID else { return nil }
+        return items[row].id
+    }
+
     /// The first found title of that video.
     func title(for videoID: String) -> VideoTitle? {
         items.lazy.compactMap { $0.request.id == videoID ? $0.title.found : nil }.first
@@ -125,8 +132,13 @@ struct PlayQueue: Equatable {
 enum AutoAdvance {
     static let endTolerance = 5.0
 
-    /// The IFrame API documents nothing about ads, so ENDED counts only for the play on screen and near its end; an unknown duration counts as the end.
+    /// An unknown duration counts as the end.
+    static func atEnd(time: Double, duration: Double) -> Bool {
+        duration <= 0 || time >= duration - endTolerance
+    }
+
+    /// The IFrame API documents nothing about ads, so ENDED counts only for the play on screen and near its end.
     static func shouldAdvance(ended: Play, current: Play?, hasNext: Bool, time: Double, duration: Double) -> Bool {
-        ended == current && hasNext && (duration <= 0 || time >= duration - endTolerance)
+        ended == current && hasNext && atEnd(time: time, duration: duration)
     }
 }
