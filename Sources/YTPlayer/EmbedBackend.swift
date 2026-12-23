@@ -119,7 +119,7 @@ final class EmbedBackend: NSObject, PlayerBackend, WKScriptMessageHandler, WKNav
         case "state":
             let code = data ?? -2
             // A click on the page starts a cued video without `play()`.
-            if code == 1 || code == 3 { leaveCue() }
+            if code == 1 { leaveCue() }
             state.isPlaying = code == 1 || code == 3
             state.isPaused = code == 0 || code == 2 || cuedID != nil
             state.isMuted = body["muted"] as? Bool ?? false
