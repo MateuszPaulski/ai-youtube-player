@@ -14,7 +14,7 @@ final class PlayerModel {
         return (arguments["smokeTest"] as? String).map { NSString(string: $0).boolValue } ?? false
     }
 
-    /// Every start reaches `.playing` here (a typed or copied link, a pushed link, a queue row, a History row, Next, an auto-advance); `didSet` clears the offer for that video.
+    /// Every start reaches `.playing` here (a typed or copied link, a pushed link, a queue row, a History row, Next, an auto-advance, a restored video); `didSet` clears the offer for that video.
     var phase: Phase = .input(error: nil) {
         didSet {
             if case .playing(let play) = phase, play.request.id == clipboardOffer?.id { dismissOffer(reason: "playing") }
@@ -70,7 +70,7 @@ final class PlayerModel {
     @ObservationIgnored private var endedPlay: Play?
     private static let lookupGap = Duration.milliseconds(750)
 
-    /// Read from the argument domain only, so a stored default can't change a normal launch: `-url <string> -smokeTest YES`. `-openURL <aiytplayer://…>` (smoke runs only) runs a link through the same parser and model path as one from another app, so the run can check the advance. `-smokeTitle <text>` (smoke runs only) gives the first video a title, since smoke runs look none up and the label could not be checked otherwise. `-store <name>` (smoke runs only) reads and writes `smoke-<name>.json` and `smoke-<name>-playlists.json` in place of no files; a normal launch uses `lists.json` and `playlists.json`.
+    /// Read from the argument domain only, so a stored default can't change a normal launch: `-url <string> -smokeTest YES`. `-openURL <aiytplayer://…>` (smoke runs only) runs a link through the same parser and model path as one from another app, so the run can check the advance. `-smokeTitle <text>` (smoke runs only) gives the first video a title, since smoke runs look none up and the label could not be checked otherwise. `-store <name>` (smoke runs only) reads and writes `smoke-<name>.json` and `smoke-<name>-playlists.json` in place of no files; a normal launch uses `lists.json`, `playlists.json` and `resume.json`.
     /// Tests pass `fileURL`, so they never touch the app's own folder.
     init(fileURL: (String) -> URL? = AppFiles.url(fileName:)) {
         let arguments = UserDefaults.standard.volatileDomain(forName: UserDefaults.argumentDomain)
@@ -187,7 +187,11 @@ final class PlayerModel {
         }
     }
 
-    func playerLoaded(_ play: Play, state: PlaybackState) { loadedPlayer = (play, state) }
+    func playerLoaded(_ play: Play, state: PlaybackState) {
+        loadedPlayer = (play, state)
+        // A player switch restarts a finished video, and its new state has no duration yet, which reads as the end.
+        endedPlay = nil
+    }
 
     /// Also saves the video on screen for the next launch, unless it has finished.
     func saveForQuit() {
