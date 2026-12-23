@@ -31,6 +31,8 @@ struct PlayerStart: Sendable {
     /// 0...1, or nil to leave the player's own level.
     var volume: Double?
     var muted: Bool
+    /// A restored video waits for its first play.
+    var paused = false
 }
 
 @MainActor

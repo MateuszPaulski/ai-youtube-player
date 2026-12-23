@@ -15,6 +15,8 @@ final class EmbedBackend: NSObject, PlayerBackend, WKScriptMessageHandler, WKNav
     private var iframeFact: (iframe: Bool, controls: String)?
     /// Poll replies from before a seek lands would move the slider back, so they are ignored until one is near the target or the deadline passes.
     private var pendingSeek: (target: Double, deadline: Date)?
+    /// Set from a paused load until the first play; meanwhile the app's own position counts, not the page's.
+    private var cuedID: String?
     /// A hidden or covered page is suspended by WebKit, and its own messages, the end of the video included, stop until native code touches it; this asks the page to post its time once a second, which wakes it.
     private var wakeTask: Task<Void, Never>?
 
@@ -36,6 +38,9 @@ final class EmbedBackend: NSObject, PlayerBackend, WKScriptMessageHandler, WKNav
         carriedVolume = start.volume
         if let volume = start.volume { state.volume = volume }
         state.isMuted = start.muted
+        state.currentTime = start.position
+        state.isPaused = start.paused
+        cuedID = start.paused ? start.request.id : nil
         wakeTask?.cancel()
         wakeTask = nil
         webView.loadHTMLString(Self.html(for: start, origin: origin), baseURL: URL(string: origin + "/"))
@@ -43,7 +48,17 @@ final class EmbedBackend: NSObject, PlayerBackend, WKScriptMessageHandler, WKNav
 
     func play() {
         state.isPlaying = true
+        // The page can't take a command yet; `ready` carries the press out.
+        guard !state.isLoading else { return }
+        leaveCue()
         run("ytp.playVideo()")
+    }
+
+    private func leaveCue() {
+        guard cuedID != nil else { return }
+        cuedID = nil
+        // The page reports time 0 for a moment as play begins.
+        pendingSeek = (state.currentTime, Date().addingTimeInterval(3))
     }
 
     func pause() {
@@ -53,6 +68,13 @@ final class EmbedBackend: NSObject, PlayerBackend, WKScriptMessageHandler, WKNav
 
     func seek(to seconds: Double) {
         guard seconds.isFinite else { return }
+        if let cuedID {
+            guard !state.isLoading else { return }
+            state.currentTime = max(0, seconds)
+            // `seekTo` would start a cued video.
+            run("ytp.cueVideoById({videoId:'\(cuedID)',startSeconds:\(String(format: "%.3f", state.currentTime))})")
+            return
+        }
         state.currentTime = seconds
         pendingSeek = (seconds, Date().addingTimeInterval(3))
         run("ytp.seekTo(\(String(format: "%.3f", max(0, seconds))),true)")
@@ -96,8 +118,10 @@ final class EmbedBackend: NSObject, PlayerBackend, WKScriptMessageHandler, WKNav
         switch event {
         case "state":
             let code = data ?? -2
+            // A click on the page starts a cued video without `play()`.
+            if code == 1 || code == 3 { leaveCue() }
             state.isPlaying = code == 1 || code == 3
-            state.isPaused = code == 0 || code == 2
+            state.isPaused = code == 0 || code == 2 || cuedID != nil
             state.isMuted = body["muted"] as? Bool ?? false
             // The last poll can be stale when WebKit throttles the page's timer, and the end rule reads the time.
             if (body["d"] as? Double ?? 0) > 0 { applyTime(body) }
@@ -110,6 +134,7 @@ final class EmbedBackend: NSObject, PlayerBackend, WKScriptMessageHandler, WKNav
             state.isLoading = false
             let reported = (body["v"] as? Double).flatMap { $0.isFinite ? min(max($0, 0), 100) : nil } ?? 100
             state.volume = carriedVolume ?? reported / 100
+            if state.isPlaying { play() }
             wakeTask?.cancel()
             wakeTask = Task { [weak self] in
                 while !Task.isCancelled {
@@ -132,6 +157,10 @@ final class EmbedBackend: NSObject, PlayerBackend, WKScriptMessageHandler, WKNav
     }
 
     private func applyTime(_ body: [String: Any]) {
+        if cuedID != nil {
+            state.duration = body["d"] as? Double ?? 0
+            return
+        }
         let time = body["t"] as? Double ?? 0
         if let pending = pendingSeek {
             guard abs(time - pending.target) <= 1.5 || Date() >= pending.deadline else { return }
@@ -184,14 +213,14 @@ final class EmbedBackend: NSObject, PlayerBackend, WKScriptMessageHandler, WKNav
         function tick(){post({event:"time",t:Number(ytp.getCurrentTime())||0,d:Number(ytp.getDuration())||0})}
         function onYouTubeIframeAPIReady(){
           ytp=new YT.Player('p',{width:'100%',height:'100%',videoId:'\(start.request.id)',
-            playerVars:{autoplay:1,playsinline:1,controls:0,rel:0,iv_load_policy:3,fs:0,disablekb:1,\(start.muted ? "mute:1," : "")start:\(Int(max(start.position, 0))),origin:'\(origin)',widget_referrer:'\(origin)'},
+            playerVars:{autoplay:\(start.paused ? 0 : 1),playsinline:1,controls:0,rel:0,iv_load_policy:3,fs:0,disablekb:1,\(start.muted ? "mute:1," : "")start:\(Int(max(start.position, 0))),origin:'\(origin)',widget_referrer:'\(origin)'},
             events:{
               onReady:function(e){
                 \(start.volume.map { "e.target.setVolume(\(Int(($0 * 100).rounded())));" } ?? "")
                 post({event:"ready",v:Number(e.target.getVolume())||0});
                 var f=document.querySelector('iframe'),m=f&&/[?&]controls=([^&]*)/.exec(f.src);
                 post({event:"fact",iframe:!!f,controls:m?m[1]:""});
-                \(start.muted ? "e.target.mute();" : "")e.target.playVideo();
+                \(start.muted ? "e.target.mute();" : "")\(start.paused ? "" : "e.target.playVideo();")
                 setInterval(tick,250)},
               onStateChange:function(e){post({event:"state",data:e.data,muted:e.target.isMuted(),t:Number(e.target.getCurrentTime())||0,d:Number(e.target.getDuration())||0})},
               onError:function(e){post({event:"error",data:e.data})}}})}
