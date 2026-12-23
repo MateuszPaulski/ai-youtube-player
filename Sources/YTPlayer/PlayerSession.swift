@@ -42,6 +42,7 @@ final class PlayerSession {
         let backend = kind.makeBackend()
         backend.onEvent = { [weak self] in self?.handle($0) }
         self.backend = backend
+        model.playerLoaded(play, state: backend.state)
         Log.event("load id=\(request.id) start=\(request.start) player=\(kind.rawValue)\(heldPaused ? " paused" : "")")
         startedWith = (carried.volume, smoke || carried.muted)
         backend.load(PlayerStart(request: request, position: position, volume: carried.volume, muted: smoke || carried.muted, paused: heldPaused))

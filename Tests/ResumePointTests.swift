@@ -20,6 +20,8 @@ final class ResumePointTests: XCTestCase {
         var direct = point
         direct.row = nil
         XCTAssertEqual(ResumePoint.decode(try direct.encoded()), direct)
+        let file = try XCTUnwrap(JSONSerialization.jsonObject(with: direct.encoded()) as? [String: Any])
+        XCTAssertNil(file["row"])
     }
 
     func testShapeIsVersion1() throws {
@@ -58,6 +60,7 @@ final class ResumePointTests: XCTestCase {
             store.save(point)
             try bytes.write(to: store.url)
             XCTAssertNil(store.take())
+            XCTAssertFalse(FileManager.default.fileExists(atPath: store.url.path))
             store.save(point)
             XCTAssertEqual(store.take(), point)
         }

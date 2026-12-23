@@ -43,8 +43,9 @@ struct ResumeStore {
     static let maxBytes = 4096
     let url: URL
 
-    /// The file is deleted once read, whether or not it decodes.
+    /// The file never outlives the launch that looked for it, whether or not it can be read or decoded.
     func take() -> ResumePoint? {
+        defer { try? FileManager.default.removeItem(at: url) }
         func refuse(_ reason: String) -> ResumePoint? {
             Log.event("resume unreadable reason=\(reason)")
             return nil
@@ -56,7 +57,6 @@ struct ResumeStore {
             return refuse(error.rawValue)
         }
         guard let data = found else { return nil }
-        try? FileManager.default.removeItem(at: url)
         return ResumePoint.decode(data) ?? refuse("json")
     }
 
