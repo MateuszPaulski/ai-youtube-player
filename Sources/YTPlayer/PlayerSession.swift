@@ -15,23 +15,26 @@ final class PlayerSession {
     @ObservationIgnored private var loaded: Play?
     /// An ENDED before the first PLAYING says nothing about the end of the video.
     @ObservationIgnored private var reachedPlaying = false
+    /// True for a restored play until it first plays, so a player switch before then stays paused.
+    @ObservationIgnored private var heldPaused = false
     /// What the current backend was started with; its own state holds placeholders until it has loaded.
     @ObservationIgnored private var startedWith: (volume: Double?, muted: Bool) = (nil, false)
     var panelOpen: Bool { model?.panelOpen ?? false }
     var smoke: Bool { model?.smokeTest ?? false }
 
-    /// Volume and mute carry over while a video is on screen, even one still loading (a player switch, a queued or copied link started mid-video); a video started with nothing on screen starts at full volume. The position carries only when the same play restarts in another player after its first load.
+    /// Volume and mute carry over while a video is on screen, even one still loading (a player switch, a queued or copied link started mid-video); a video started with nothing on screen starts at full volume, or at its saved level if restored. The position carries only when the same play restarts in another player after its first load.
     func start(_ play: Play, kind: PlayerKind, model: PlayerModel) {
         let request = play.request
         let outgoing = backend?.state
         let settled = outgoing?.isLoading == false ? outgoing : nil
-        var position = Double(request.start)
+        var position = play.resume?.position ?? Double(request.start)
         if loaded == play, let settled {
-            position = PlaybackRules.resumeTime(currentTime: settled.currentTime, duration: settled.duration, fallback: position)
+            position = PlaybackRules.resumeTime(currentTime: settled.currentTime, duration: settled.duration, fallback: Double(request.start))
         }
-        var carried: (volume: Double?, muted: Bool) = (nil, false)
+        var carried: (volume: Double?, muted: Bool) = (play.resume?.volume, play.resume?.muted ?? false)
         if let outgoing { carried = outgoing.isLoading ? startedWith : (outgoing.volume, outgoing.isMuted) }
         tearDown()
+        if loaded != play { heldPaused = play.resume != nil }
         loaded = play
         self.model = model
         smokeStarted = false
@@ -39,9 +42,10 @@ final class PlayerSession {
         let backend = kind.makeBackend()
         backend.onEvent = { [weak self] in self?.handle($0) }
         self.backend = backend
-        Log.event("load id=\(request.id) start=\(request.start) player=\(kind.rawValue)")
+        model.playerLoaded(play, state: backend.state)
+        Log.event("load id=\(request.id) start=\(request.start) player=\(kind.rawValue)\(heldPaused ? " paused" : "")")
         startedWith = (carried.volume, smoke || carried.muted)
-        backend.load(PlayerStart(request: request, position: position, volume: carried.volume, muted: smoke || carried.muted))
+        backend.load(PlayerStart(request: request, position: position, volume: carried.volume, muted: smoke || carried.muted, paused: heldPaused))
         loadTimeout = kind.loadTimeout
         armWatchdog()
     }
@@ -125,6 +129,8 @@ final class PlayerSession {
             Log.event("state=\(name)")
             if name == "PLAYING" {
                 reachedPlaying = true
+                heldPaused = false
+                model?.playerPlaying()
                 didStartPlaying()
             }
             if name == "ENDED", reachedPlaying, let loaded, let state = backend?.state {

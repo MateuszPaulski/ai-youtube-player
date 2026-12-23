@@ -54,7 +54,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationWillTerminate(_ notification: Notification) {
-        model.saveNow()
+        model.saveForQuit()
         guard PlayerModel.smokeTestRequested else { return }
         Log.event("failed: terminated before playing")
         exit(2)

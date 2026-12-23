@@ -359,4 +359,18 @@ final class PlayQueueTests: XCTestCase {
         XCTAssertFalse(AutoAdvance.shouldAdvance(ended: p1, current: p1, hasNext: true, time: 3, duration: 100))
         XCTAssertTrue(AutoAdvance.shouldAdvance(ended: p1, current: p1, hasNext: true, time: 0, duration: 0))
     }
+
+    func testARowCountsOnlyForItsOwnVideo() throws {
+        var queue = PlayQueue()
+        _ = fill(&queue, [a, b, a])
+        XCTAssertEqual(queue.item(at: 2, for: a.id), queue.items[2].id)
+        XCTAssertEqual(queue.item(at: 0, for: a.id), queue.items[0].id)
+        for row in [1, 3, -1, nil] { XCTAssertNil(queue.item(at: row, for: a.id)) }
+    }
+
+    func testAtEndIsWithinFiveSecondsOrAnUnknownDuration() {
+        XCTAssertTrue(AutoAdvance.atEnd(time: 95, duration: 100))
+        XCTAssertFalse(AutoAdvance.atEnd(time: 94.9, duration: 100))
+        XCTAssertTrue(AutoAdvance.atEnd(time: 0, duration: 0))
+    }
 }

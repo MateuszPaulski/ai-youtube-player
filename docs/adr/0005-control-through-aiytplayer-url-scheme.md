@@ -46,3 +46,5 @@ Rejected:
 **Correction (2026-12-17).** The bundle id is now `pl.com.c1.ytplayer` (ADR-0007); a test build uses `PRODUCT_BUNDLE_IDENTIFIER=pl.com.c1.ytplayer.dbg`.
 
 **Correction (2026-12-22).** Links take a `playlist` parameter for named playlists kept in the app ([ADR-0013](0013-playlists-kept-in-the-app-filled-by-add-only-links.md)). Through a playlist, one link can queue up to 100 videos, past the 20 above, and such a link needs no video. A playlist link that cannot be used as sent is ignored whole, never treated as a plain `add` or `play`.
+
+**Correction (2026-12-23).** A video started by a link is kept over a quit like any other: it reopens paused at every launch after a normal quit until another video is played or it finishes or fails, and each such launch contacts YouTube for it ([ADR-0014](0014-come-back-to-the-video-on-screen-paused.md)).

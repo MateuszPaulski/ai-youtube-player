@@ -14,7 +14,7 @@ final class PlayerModel {
         return (arguments["smokeTest"] as? String).map { NSString(string: $0).boolValue } ?? false
     }
 
-    /// Every start reaches `.playing` here (a typed or copied link, a pushed link, a queue row, a History row, Next, an auto-advance); `didSet` clears the offer for that video.
+    /// Every start reaches `.playing` here (a typed or copied link, a pushed link, a queue row, a History row, Next, an auto-advance, a restored video); `didSet` clears the offer for that video.
     var phase: Phase = .input(error: nil) {
         didSet {
             if case .playing(let play) = phase, play.request.id == clipboardOffer?.id { dismissOffer(reason: "playing") }
@@ -63,9 +63,14 @@ final class PlayerModel {
     @ObservationIgnored private var unsaved = false
     @ObservationIgnored private var playlistStore: PlaylistStore?
     @ObservationIgnored private var playlistsUnsaved = false
+    /// Nil in a smoke run.
+    @ObservationIgnored private var resumeStore: ResumeStore?
+    /// Closing the window tears the player down before the app terminates, but the kept state keeps its values.
+    @ObservationIgnored private var loadedPlayer: (play: Play, state: PlaybackState)?
+    @ObservationIgnored private var endedPlay: Play?
     private static let lookupGap = Duration.milliseconds(750)
 
-    /// Read from the argument domain only, so a stored default can't change a normal launch: `-url <string> -smokeTest YES`. `-openURL <aiytplayer://…>` (smoke runs only) runs a link through the same parser and model path as one from another app, so the run can check the advance. `-smokeTitle <text>` (smoke runs only) gives the first video a title, since smoke runs look none up and the label could not be checked otherwise. `-store <name>` (smoke runs only) reads and writes `smoke-<name>.json` and `smoke-<name>-playlists.json` in place of no files; a normal launch uses `lists.json` and `playlists.json`.
+    /// Read from the argument domain only, so a stored default can't change a normal launch: `-url <string> -smokeTest YES`. `-openURL <aiytplayer://…>` (smoke runs only) runs a link through the same parser and model path as one from another app, so the run can check the advance. `-smokeTitle <text>` (smoke runs only) gives the first video a title, since smoke runs look none up and the label could not be checked otherwise. `-store <name>` (smoke runs only) reads and writes `smoke-<name>.json` and `smoke-<name>-playlists.json` in place of no files; a normal launch uses `lists.json`, `playlists.json` and `resume.json`.
     /// Tests pass `fileURL`, so they never touch the app's own folder.
     init(fileURL: (String) -> URL? = AppFiles.url(fileName:)) {
         let arguments = UserDefaults.standard.volatileDomain(forName: UserDefaults.argumentDomain)
@@ -81,9 +86,13 @@ final class PlayerModel {
         }
         var chosen: ListStore?
         var playlistsFile: String?
+        var resumed: ResumePoint?
         if !smokeTest {
             chosen = fileURL("lists.json").map(ListStore.init(url:))
             playlistsFile = "playlists.json"
+            resumeStore = fileURL("resume.json").map(ResumeStore.init(url:))
+            // Taken even when `-url` wins, so the point is used up.
+            resumed = resumeStore?.take()
         } else if let name = arguments["store"] as? String {
             if name.range(of: "^[A-Za-z0-9-]{1,32}$", options: .regularExpression) == nil { fail("-store must be 1 to 32 letters, digits or dashes.") }
             chosen = fileURL("smoke-\(name).json").map(ListStore.init(url:))
@@ -105,6 +114,8 @@ final class PlayerModel {
             }
         } else if smokeTest {
             fail("-smokeTest needs a valid -url.")
+        } else if let resumed {
+            restore(resumed)
         }
         if smokeTest, let value = arguments["openURL"] as? String {
             let honoured = URL(string: value).map { open($0) } ?? false
@@ -112,6 +123,14 @@ final class PlayerModel {
         }
         // A title that only a playlist knows is copied to the restored rows here, so it costs no request.
         rowsChanged(adding: history.items.map(\.id) + queue.items.map(\.request.id))
+    }
+
+    /// Not through `start`: History and the lists stay as they were.
+    private func restore(_ point: ResumePoint) {
+        plays += 1
+        let item = queue.item(at: point.row, for: point.request.id)
+        phase = .playing(Play(request: point.request, serial: plays, item: item, resume: point))
+        Log.event("resume id=\(point.request.id) row=\(item == nil ? "no" : "yes")")
     }
 
     /// Called once per launch. A nil name is a smoke run without `-store`.
@@ -165,6 +184,31 @@ final class PlayerModel {
         if let playlistStore, playlistsUnsaved {
             playlistsUnsaved = !playlistStore.save(playlists)
             playlistsSaveFailed = playlistsUnsaved
+        }
+    }
+
+    func playerLoaded(_ play: Play, state: PlaybackState) {
+        loadedPlayer = (play, state)
+        // A player switch restarts a finished video, and its new state has no duration yet, which reads as the end.
+        endedPlay = nil
+    }
+
+    /// A finished video that plays again is no longer finished, even near its end or with no known length.
+    func playerPlaying() { endedPlay = nil }
+
+    /// Also saves the video on screen for the next launch, unless it has finished.
+    func saveForQuit() {
+        saveNow()
+        guard let resumeStore, case .playing(let play) = phase else { return }
+        let row = queue.items.firstIndex { $0.id == play.item }
+        if let loadedPlayer, loadedPlayer.play == play {
+            let state = loadedPlayer.state
+            guard endedPlay != play || !AutoAdvance.atEnd(time: state.currentTime, duration: state.duration) else { return }
+            let position = PlaybackRules.resumeTime(currentTime: state.currentTime, duration: state.duration, fallback: Double(play.request.start))
+            resumeStore.save(ResumePoint(request: play.request, position: position, volume: state.volume, muted: state.isMuted, row: row))
+        } else if var point = play.resume {
+            point.row = row
+            resumeStore.save(point)
         }
     }
 
@@ -418,6 +462,7 @@ final class PlayerModel {
 
     /// Called by the session on ENDED; the panel is left alone, so a list being edited stays open while the next item starts behind it.
     func playerEnded(_ play: Play, time: Double, duration: Double) {
+        endedPlay = play
         guard case .playing(let current) = phase else { return }
         let next = queue.next(after: current.item)
         guard AutoAdvance.shouldAdvance(ended: play, current: current, hasNext: next != nil, time: time, duration: duration),
